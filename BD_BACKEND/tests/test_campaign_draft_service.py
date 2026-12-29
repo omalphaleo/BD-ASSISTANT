@@ -1,7 +1,7 @@
 """Tests for the draft job's service, campaigns.drafting.run_draft, on a real PostgreSQL (M4-B3).
 
 Needed because the draft job is the state machine of a campaign: pass or warning goes to Ready,
-a failed check triggers exactly one regeneration and then Needs attention, a provider outage
+a failed check gives Needs attention without a second draft (T-703), a provider outage
 writes nothing and stays retryable, a repeated run changes nothing, and the campaign moves to
 awaiting review only when its last sequence is done. Only a scripted fake engine is used (never
 Gemini); all leads are synthetic.
@@ -123,29 +123,26 @@ def test_warning_goes_to_ready_with_the_warning_kept(db_session: Session) -> Non
     assert len(warnings) == 3
 
 
-def test_failed_check_regenerates_once_and_then_passes(db_session: Session) -> None:
-    """Fail then pass: the engine drafts twice and the sequence ends Ready with passed drafts."""
+def test_a_failed_check_is_flagged_and_not_redrafted(db_session: Session) -> None:
+    """A failing check: one engine call, even when a second draft would have passed."""
     sequence = make_generating_sequence(db_session)
     engine = FakeDraftingEngine(attempt_statuses=[FAILED, PASSED])
 
     status = run_draft(db_session, sequence.id, engine)
 
-    assert status is SequenceStatus.READY
-    assert len(engine.draft_requests) == 2
-    assert {d.validation_status for d in _drafts(db_session, sequence)} == {
-        DraftValidationStatus.PASSED
-    }
+    assert status is SequenceStatus.NEEDS_ATTENTION
+    assert len(engine.draft_requests) == 1
 
 
-def test_failing_twice_needs_attention_and_keeps_the_drafts(db_session: Session) -> None:
-    """Fail twice: exactly two drafting calls, Needs attention, failing results stored."""
+def test_failed_checks_need_attention_and_keep_the_drafts(db_session: Session) -> None:
+    """Failed checks: one drafting call, Needs attention, failing results stored."""
     sequence = make_generating_sequence(db_session)
     engine = FakeDraftingEngine(attempt_statuses=[FAILED])
 
     status = run_draft(db_session, sequence.id, engine)
 
     assert status is SequenceStatus.NEEDS_ATTENTION
-    assert len(engine.draft_requests) == 2  # never a third try
+    assert len(engine.draft_requests) == 1
     assert {d.validation_status for d in _drafts(db_session, sequence)} == {
         DraftValidationStatus.FAILED
     }
@@ -156,25 +153,15 @@ def test_failing_twice_needs_attention_and_keeps_the_drafts(db_session: Session)
     assert all(result.message for result in failed)
 
 
-def test_invalid_output_once_then_good_becomes_ready(db_session: Session) -> None:
-    """Unusable output counts as a failed try; the one regeneration succeeds."""
+def test_invalid_output_needs_attention_with_no_drafts(db_session: Session) -> None:
+    """Unusable output: one engine call, Needs attention and no draft or result rows."""
     sequence = make_generating_sequence(db_session)
     engine = FakeDraftingEngine(draft_script=[AiInvalidOutputError()])
 
     status = run_draft(db_session, sequence.id, engine)
 
-    assert status is SequenceStatus.READY
-    assert len(engine.draft_requests) == 2
-
-
-def test_invalid_output_twice_needs_attention_with_no_drafts(db_session: Session) -> None:
-    """Unusable output twice: Needs attention and no draft or result rows at all."""
-    sequence = make_generating_sequence(db_session)
-    engine = FakeDraftingEngine(draft_script=[AiInvalidOutputError(), AiInvalidOutputError()])
-
-    status = run_draft(db_session, sequence.id, engine)
-
     assert status is SequenceStatus.NEEDS_ATTENTION
+    assert len(engine.draft_requests) == 1
     assert _drafts(db_session, sequence) == []
     assert _result_count(db_session) == 0
 
@@ -191,21 +178,6 @@ def test_provider_outage_writes_nothing_and_stays_generating(db_session: Session
     assert sequence.status is SequenceStatus.GENERATING
     assert _drafts(db_session, sequence) == []
     assert sequence.guidance is None
-
-
-def test_outage_on_the_regeneration_keeps_the_sequence_generating(db_session: Session) -> None:
-    """Fail, then the provider goes down: nothing from the first try is stored either."""
-    sequence = make_generating_sequence(db_session)
-    engine = FakeDraftingEngine(
-        draft_script=[None, AiUnavailableError()], attempt_statuses=[FAILED]
-    )
-
-    with pytest.raises(AiUnavailableError):
-        run_draft(db_session, sequence.id, engine)
-
-    db_session.refresh(sequence)
-    assert sequence.status is SequenceStatus.GENERATING
-    assert _drafts(db_session, sequence) == []
 
 
 def test_running_again_changes_nothing(db_session: Session) -> None:

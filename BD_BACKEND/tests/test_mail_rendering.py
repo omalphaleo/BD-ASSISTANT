@@ -18,6 +18,7 @@ from app.mail.rendering import (
     reply_subject,
     unsubscribe_mailto,
 )
+from app.mail.signature import SignatureData
 
 MAILBOX = "rep@alphaleo.example"
 FOOTER = "Alphaleo Technologies. Reply with 'unsubscribe' to opt out."
@@ -212,3 +213,13 @@ def test_no_button_is_added_and_the_plain_text_is_unchanged_by_the_footer_link()
     assert "border:1px solid" not in email.html_body
     stored = f"Hi Ada,\n\nA short opening.\n\n{NEW_FOOTER}"
     assert email.text_body == f"{stored}\n\nUnsubscribe: {mailto}"
+
+
+def test_the_sign_off_stays_above_the_signature_block() -> None:
+    """D-118: "Kind regards," survives the signature block replacing the name lines."""
+    body = f"Hi Ada,\n\nA short opening.\n\nKind regards,\nSam Rivera\nAlphaleo\n\n{NEW_FOOTER}"
+    email = _email(body_text=body, signature=SignatureData(rep_name="Sam Rivera", title_line="CEO"))
+
+    assert "<p>Kind regards,</p>" in email.html_body
+    assert "<table" in email.html_body
+    assert "\n\nKind regards,\nSam Rivera\nCEO\n\n" in email.text_body

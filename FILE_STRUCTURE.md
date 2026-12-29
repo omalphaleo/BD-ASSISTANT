@@ -16,7 +16,7 @@ BD ASSISTANT/                  # project root
 ├── database.md                # exists: beginner-friendly reference of every database model and field
 ├── Makefile                   # exists (B5): thin `make check` wrapper around scripts/check.sh
 ├── scripts/check.sh           # exists (B5): all lint, type and test steps; `bash scripts/check.sh` works without make
-├── docker-compose.yml         # exists: local dev (db pgvector/pg17, api, worker, optional frontend profile)
+├── docker-compose.yml         # exists: local dev (db pgvector/pg17, ollama, model-puller, api, worker, optional frontend profile)
 ├── .env.example               # exists: variables for compose (POSTGRES_*); real .env is git-ignored
 ├── .gitignore                 # exists
 ├── .claude/                   # exists: shared Claude Code config (settings.json, skills/ai-adapter, skills/outreach-compliance)
@@ -103,7 +103,7 @@ BD_BACKEND/
 └── tests/                     # exists: flat test_*.py files, conftest.py, matrix_routes_w1.py and matrix_routes_w2.py (M4-0: the permission matrix's lane-owned route sets), fixtures/ (M4-0: drafting, validators; campaigns), factories/ (`__init__`, `common`, `core`, `leads`, `imports`, `compliance` since A11, `search` since M3-A1; `content`, `campaigns`, `outreach`, `mail`, `notifications` since B11), test_factories.py, `test_import_*.py` (M2-A1 to A7, incl. `test_import_contract.py` and `test_import_e2e.py`), `test_leads_normalization.py`, `test_leads_validation.py`, `test_leads_reference_seed.py` (M2-B1), `test_leads_quarantine.py`, `test_leads_quarantine_api.py` (M2-B2), `test_leads_matching.py`, `test_leads_engagement.py` (M2-B3), `test_leads_ingest.py`, `test_leads_merge.py` (M2-B4), `test_leads_duplicates.py`, `test_leads_mappings.py` (M2-B5, M2-B6), `test_eligibility_*.py` (rules, parity, import guard; M3-A1), `test_search_*.py` (filters, query, default view, pagination, badges, api; M3-A2; `test_search_segments_api.py`, M3-A4; `test_search_export.py`, M3-A5), `test_csv_safety.py` (M3-A5), `test_ai_adapter.py`, `test_ai_nl_search.py`, `test_ai_imports.py` and `test_search_nl_api.py` (M3-A6), `test_opt_outs_api.py`, `test_opt_outs_service.py` (M3-B1), `test_lead_records_flags.py` (M3-B2), `test_lead_records_assignment.py` (M3-B3), `test_lead_records_notes_history.py` (M3-B4), `test_lead_records_pages.py` (M3-B5), `test_erase_person.py` (M3-B6), `test_eligibility_api.py` (M3-B7), `test_campaign_create_api.py` (M4-B1), `test_campaign_submit_jobs.py`, `test_campaign_draft_service.py`, `test_campaign_draft_race.py`, `test_campaign_sequences_migration.py` (M4-B3), `test_m3_scaffold.py`, `test_m3_lane_isolation.py` (M3-0), `test_m4_scaffold.py`, `test_m4_lane_isolation.py`, `test_m4_seam_imports.py` (M4-0), test_b_factories.py, test_b_schema_gaps.py, test_schema_rule_gaps.py, test_sample_job.py; per-module folders planned
 ```
 
-(T-680, exists: `BD_BACKEND/app/core/ai_email_logger.py`; `BD_BACKEND/tests/test_ai_email_logger.py`; T-687: `BD_BACKEND/app/core/{daily_call_logger,request_log_middleware}.py`, `BD_BACKEND/app/ai/call_logging.py`, `BD_BACKEND/tests/test_daily_call_logger.py`; T-686: `BD_BACKEND/app/core/ai_request_logger.py`, `BD_BACKEND/tests/test_ai_request_logger.py`; `BD_BACKEND/logs/` (daily call logs in `logs/api_calls/`), created at run time, ignored by git and Docker: the AI email generation log.)
+(T-680, exists: `BD_BACKEND/app/core/ai_email_logger.py`; `BD_BACKEND/tests/test_ai_email_logger.py`; T-687: `BD_BACKEND/app/core/{daily_call_logger,request_log_middleware}.py`, `BD_BACKEND/app/ai/call_logging.py`, `BD_BACKEND/tests/test_daily_call_logger.py`; T-686: `BD_BACKEND/app/core/ai_request_logger.py`, `BD_BACKEND/tests/test_ai_request_logger.py`; `BD_BACKEND/logs/` (daily call logs in `logs/api_calls/`), created at run time, ignored by git and Docker: the AI email generation log in `logs/email_generation/`, one `<campaign name>.md` file per campaign plus `uncategorized.md` (T-725).)
 
 Each module folder holds `models.py`, `schemas.py`, `services.py`, `api.py` (router), and `tasks.py` if it has background jobs.
 
@@ -143,7 +143,7 @@ BD_FRONTEND/
 │       ├── dashboard/         # M5-A10: api door, tile and bell wording, data hook for the dashboard and the notification bell
 │       ├── admin/             # M5-A9: api door, helpers (warnings, refusal sentences, clock wording) and the data hook for the admin sending screens
 │       ├── import/            # wording and helpers for the import screens (M2-A2 to A5: errors, messages, mapping-form, progress, report)
-│       ├── search/            # filters, selection, formatting and data hooks for the Leads search screen (M3-A3); `segments.ts` and `use-segments.ts` for saved segments (M3-A4), `export.ts` for the CSV export (M3-A5), `nl-search.ts` for sentence search (M3-A6)
+│       ├── search/            # filters, selection, formatting and data hooks for the Leads search screen (M3-A3); `matching.ts` loads every match for Select all (T-727); `segments.ts` and `use-segments.ts` for saved segments (M3-A4), `export.ts` for the CSV export (M3-A5), `nl-search.ts` for sentence search (M3-A6)
 │       ├── quality/quarantine.ts  # labels, filter options and messages for the quarantine screen (M2-B2)
 │       ├── quality/review.ts      # wording and merge-form helpers for the duplicate and mapping screens (M2-B5, M2-B6)
 │       ├── optouts/optouts.ts     # labels, status choices and date wording for the Opt-outs screen (M3-B1)
@@ -258,3 +258,11 @@ Names inside `BD_BACKEND/app/` and `BD_FRONTEND/src/` are proposals from the pla
 - `BD_BACKEND/tests/test_mail_reply_handling.py` (exists, T-675): tests of "Handle by AI" and "Handle manually".
 - `BD_FRONTEND/src/components/replies/HandleReplyDialog.tsx` (exists, T-675): the "Mark handled" dialog.
 - `BD_BACKEND/app/mail/open_tracking.py`, `open_tracking_api.py` (exist, T-629): open tracking option A: `classify_client`, `record_open`, and the public `GET /t/o/{token}.png` route; `rendering.py` gains the HMAC token helpers; `migrations/versions/0050_outreach_message_opens.py` creates `outreach_message_opens`; `tests/test_open_tracking.py`, `tests/matrix_routes_open_tracking.py` (the public route in the permission matrix).
+- `BD_BACKEND/migrations/versions/0053_greeting_wellbeing_and_sign_off.py` (exists, T-713): adds the wellbeing greeting line and the "Kind regards," sign-off to untouched fixed sections (D-118).
+- `BD_BACKEND/migrations/versions/0054_proof_point_optional.py` (exists, T-720): makes a stored `proof_point` section optional again.
+- `BD_BACKEND/migrations/versions/0055_proof_point_length.py` (exists, D-119): raises a short `proof_point` character limit to 300.
+- `BD_BACKEND/migrations/versions/0056_email_section_instructions.py` (exists, D-120): writes the new section instructions, character limits and word budgets into stored structures.
+- `BD_BACKEND/tests/test_ai_section_limits.py` (exists, D-120): within-limit and over-limit tests of every section's character limit.
+- `BD_BACKEND/tests/test_section_instructions_migration.py` (exists, D-120): test of migration 0056.
+- `BD_BACKEND/tests/test_greeting_sign_off_migration.py` (exists, T-713): tests of migration 0053.
+- `BD_BACKEND/tests/test_proof_point_optional_migration.py` (exists, T-720): test of migration 0054.

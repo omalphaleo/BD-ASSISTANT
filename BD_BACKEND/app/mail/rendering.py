@@ -197,22 +197,30 @@ def _paragraphs(body_text: str) -> list[str]:
 
 def _split_around_signature(
     paragraphs: list[str], signature: SignatureData | None
-) -> tuple[list[str], str] | None:
-    """Split the body into (paragraphs before the signature, the footer) when it has the shape
-    "..., signature, footer"; None when it does not (the body is then rendered as stored).
+) -> tuple[list[str], str | None, str] | None:
+    """Split the body into (paragraphs before the signature, the sign-off line, the footer) when
+    it has the shape "..., signature, footer"; None when it does not (the body is then rendered
+    as stored).
 
     The shape is: the last paragraph is the footer (it holds "unsubscribe", D-079) and the one
-    before it is the signature, whose first line is the rep's name. The name check keeps an
-    email without a signature section (or an unusual layout) from losing a real paragraph.
+    before it is the signature, whose first line is the rep's name, or whose second line is when
+    a sign-off such as "Kind regards," comes first (D-118). The sign-off is returned apart so it
+    survives the signature block replacing the rest; it is None for bodies composed without one.
+    The name check keeps an email without a signature section (or an unusual layout) from losing
+    a real paragraph.
     """
     if signature is None or len(paragraphs) < _MIN_PARAGRAPHS_WITH_SIGNATURE:
         return None
     footer, candidate = paragraphs[-1], paragraphs[-2]
     if _FOOTER_WORD not in footer.lower():
         return None
-    if candidate.strip().splitlines()[0].strip() != " ".join(signature.rep_name.split()):
+    lines = [line.strip() for line in candidate.strip().splitlines()]
+    rep_name = " ".join(signature.rep_name.split())
+    # Index 0: no sign-off (drafts composed before D-118); index 1: one sign-off line first.
+    if rep_name not in lines[:2]:
         return None
-    return paragraphs[:-2], footer
+    sign_off = lines[0] if lines.index(rep_name) == 1 else None
+    return paragraphs[:-2], sign_off, footer
 
 
 def render_html(body_text: str, mailto: str, signature: SignatureData | None = None) -> str:
@@ -238,9 +246,10 @@ def render_html(body_text: str, mailto: str, signature: SignatureData | None = N
         if paragraphs and _FOOTER_WORD in paragraphs[-1].lower():
             rendered[-1] = _footer_html(paragraphs[-1], href)
     else:
-        before, footer = split
+        before, sign_off, footer = split
         rendered = [
             *(_paragraph_html(p) for p in before),
+            *([_paragraph_html(sign_off)] if sign_off else []),
             build_signature(signature).html,
             _footer_html(footer, href),
         ]
@@ -258,10 +267,11 @@ def render_text(body_text: str, mailto: str, signature: SignatureData | None = N
     split = _split_around_signature(_paragraphs(body_text), signature)
     if split is None or signature is None:
         return f"{body_text.strip()}{_PARAGRAPH_SEPARATOR}Unsubscribe: {mailto}"
-    before, footer = split
-    body = _PARAGRAPH_SEPARATOR.join(
-        [*(p.strip() for p in before), build_signature(signature).text, footer.strip()]
-    )
+    before, sign_off, footer = split
+    block = build_signature(signature).text
+    if sign_off:
+        block = f"{sign_off}\n{block}"
+    body = _PARAGRAPH_SEPARATOR.join([*(p.strip() for p in before), block, footer.strip()])
     return f"{body}{_PARAGRAPH_SEPARATOR}Unsubscribe: {mailto}"
 
 

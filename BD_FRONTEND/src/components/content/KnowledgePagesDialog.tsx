@@ -62,6 +62,9 @@ export default function KnowledgePagesDialog({
   );
 
   useEffect(() => {
+    // Intentional: a page change clears the old rows and shows loading while the new page is
+    // fetched. load changes only with the source, so this cannot loop.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(page);
   }, [load, page]);
 

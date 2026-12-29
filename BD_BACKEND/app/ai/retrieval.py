@@ -5,15 +5,19 @@ must never be offered to the model. Candidates are approved items with a vector 
 current text and the configured model, whose size and industry tags match the lead. Every
 candidate is scored by cosine similarity to the lead's query text; only items at or above the
 configured threshold are kept. Case studies play the PROOF role (best two) and solutions the
-OFFERING role (best one), at most three in all. If nothing passes, or the query embedding is
-unavailable, NOTHING is supplied (fail closed) and the draft is written without knowledge; it is
-never blocked and never falls back to "the newest items".
+OFFERING role (best one), at most three in all. A lead with no known industry gives a thin query
+text that rarely reaches the threshold, so for such a lead the best-ranked candidates are supplied
+as a fallback when nothing passes (T-719). Otherwise, if nothing passes, or if the query embedding
+is unavailable, NOTHING is supplied (fail closed); the draft is written without knowledge and is
+never blocked. Nothing ever falls back to "the newest items". So that leads of one campaign do
+not all get the same proof point, items used less often in the campaign are ranked first (D-119).
 """
 
 import logging
 import time
-from collections.abc import Callable
-from dataclasses import dataclass
+import uuid
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 from sqlalchemy import Select, Text, and_, any_, func, literal, or_, select
@@ -41,6 +45,10 @@ RETRIEVAL_TASK_NAME = "embed_retrieval_query"
 REASON_NO_CANDIDATES = "no_candidates"
 REASON_NONE_PASSED = "none_above_threshold"
 REASON_EMBEDDING_FAILED = "query_embedding_failed"
+# Logged when items are supplied only because the industry is unknown and none passed (T-719).
+REASON_FALLBACK = "best_ranked_fallback"
+# How many best-ranked candidates a lead with an unknown industry may rotate through (D-119).
+ROTATION_POOL_SIZE = 6
 
 
 class KnowledgeRole(StrEnum):
@@ -73,9 +81,10 @@ class ScoredItem:
 
 @dataclass(frozen=True, slots=True)
 class RetrievalResult:
-    """What retrieval supplies: the chosen items (best first) and, when empty, why.
+    """What retrieval supplies: the chosen items (best first) and how it got there.
 
-    `reason` is a short code from the REASON_* constants, or None when something was supplied.
+    `reason` is a short code from the REASON_* constants: why nothing was supplied, or
+    REASON_FALLBACK; None when the supplied items passed the threshold.
     """
 
     items: tuple[ScoredItem, ...]
@@ -86,16 +95,21 @@ class RetrievalResult:
 class RetrievalQuery:
     """What retrieval needs about one lead: its size band, industry and a text to rank by.
 
-    `query_text` is built by the caller from company-level facts only (industry, size band, job
-    title, technologies); it must never hold a name, email address, phone number or LinkedIn URL.
+    `query_text` is built by the caller from company-level facts and the role only (industry, size
+    band, job title, role family, technologies); it must never hold a name, email address, phone
+    number or LinkedIn URL.
     A size or industry of None means the lead's value is unknown: such a lead matches only items
     that carry no tag of that kind, so an item meant for enterprises is never shown to a lead
-    whose size we cannot tell.
+    whose size we cannot tell. `allow_fallback` lets the best-ranked candidates through when none
+    passes the threshold; the tag rules above still apply to them. `usage` counts how often each
+    item was already used in the campaign.
     """
 
     size: SizeProfileKey | None
     industry: IndustryProfileKey | None
     query_text: str
+    allow_fallback: bool = False
+    usage: Mapping[uuid.UUID, int] = field(default_factory=dict)
 
 
 def _tag_matches(column: object, tag: str | None) -> object:
@@ -178,15 +192,32 @@ def score_candidates(db: Session, query: RetrievalQuery, vector: list[float]) ->
     ]
 
 
-def select_supplied(scored: list[ScoredItem], settings: Settings) -> tuple[ScoredItem, ...]:
+def select_supplied(
+    scored: list[ScoredItem],
+    settings: Settings,
+    *,
+    allow_fallback: bool = False,
+    usage: Mapping[uuid.UUID, int] | None = None,
+) -> tuple[ScoredItem, ...]:
     """Apply the threshold and the per-role and total caps to scored candidates.
 
     Keeps items at or above `knowledge_min_similarity`, then the best `knowledge_max_proof_items`
     proof items and the best `knowledge_max_offering_items` offering items, proof first, never
-    more than MAX_KNOWLEDGE_ITEMS in total.
+    more than MAX_KNOWLEDGE_ITEMS in total. With `allow_fallback`, when no item reaches the
+    threshold the same caps are applied to all the candidates instead (T-719). With `usage`, less
+    used items come first, and a lead allowed the fallback chooses among at least the
+    ROTATION_POOL_SIZE best candidates so there is something to rotate through (D-119).
+    `scored` must be ordered best first.
     """
+    used = usage or {}
     passing = [entry for entry in scored if entry.similarity >= settings.knowledge_min_similarity]
-    passing.sort(key=lambda entry: (-entry.similarity, str(entry.item.id)))
+    if allow_fallback and used and len(passing) < ROTATION_POOL_SIZE:
+        passing = scored[:ROTATION_POOL_SIZE]
+    elif allow_fallback and not passing:
+        passing = list(scored)
+    passing.sort(
+        key=lambda entry: (used.get(entry.item.id, 0), -entry.similarity, str(entry.item.id))
+    )
     limits = {
         KnowledgeRole.PROOF: settings.knowledge_max_proof_items,
         KnowledgeRole.OFFERING: settings.knowledge_max_offering_items,
@@ -218,7 +249,8 @@ def retrieve_knowledge(
 
     Returns:
         The chosen items best first, or an empty result with a short reason. A failed query
-        embedding never raises and never falls back to other items (T-618 decision 4).
+        embedding never raises and never falls back to other items (T-618 decision 4), even
+        when `query.allow_fallback` is set.
     """
     pool = _candidates(db, query).where(KnowledgeItem.type.in_(list(ROLE_BY_TYPE)))
     if db.scalar(select(func.count()).select_from(pool.order_by(None).subquery())) == 0:
@@ -228,5 +260,11 @@ def retrieve_knowledge(
     except AiError as error:
         logger.warning("retrieval_failed_closed error_class=%s", type(error).__name__)
         return RetrievalResult((), REASON_EMBEDDING_FAILED)
-    chosen = select_supplied(score_candidates(db, query, vector), settings)
-    return RetrievalResult(chosen, None if chosen else REASON_NONE_PASSED)
+    scored = score_candidates(db, query, vector)
+    chosen = select_supplied(
+        scored, settings, allow_fallback=query.allow_fallback, usage=query.usage
+    )
+    if not chosen:
+        return RetrievalResult((), REASON_NONE_PASSED)
+    below = all(entry.similarity < settings.knowledge_min_similarity for entry in chosen)
+    return RetrievalResult(chosen, REASON_FALLBACK if below else None)

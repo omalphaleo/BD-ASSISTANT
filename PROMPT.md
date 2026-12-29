@@ -117,20 +117,100 @@ All entries below are `draft`: the schemas come from the requirements, and the p
   - 2026-11-12 v1: Placeholder entry created from requirements; text pending.
   - 2026-11-29 v1: Superseded by v2 before any text was written: its input schema lacked the four offerings, the regenerate feedback and the per-email word budget, and typed `first_email_words` as a string (M4-A4 decision 2, approved by the user).
 
-### EMAIL_DRAFT_SEQUENCE_LOCAL v2
+### EMAIL_DRAFT_SEQUENCE_LOCAL v8
+- Status: draft (not yet evaluated).
+- Purpose: as v7, with the section instructions and lengths of D-120.
+- Used by: as v7. Hosted providers keep EMAIL_DRAFT_SEQUENCE@8.
+- Model compatibility, input and output: as v7, except that the relevance section now carries its stored instruction (no local replacement).
+- System prompt: the @8 `SYSTEM_PROMPT` followed by `LOCAL_RULES`, which is the v7 text with the start of the relevance rule replaced by:
+  ```
+  - "relevance": 50 to 65 words in 2 to 3 sentences, each 33 words or fewer.
+  ```
+- Change history:
+  - 2026-12-29 v8: requested by the user (T-724). Golden-set evaluation: not run.
+
+### EMAIL_DRAFT_SEQUENCE_LOCAL v7
+- Status: draft (not yet evaluated).
+- Purpose: as v6; the relevance no longer draws on knowledge items and the proof point must differ from it (D-119).
+- Used by: as v6. Hosted providers keep EMAIL_DRAFT_SEQUENCE@7.
+- Model compatibility, input and output: as v6.
+- System prompt: the @7 `SYSTEM_PROMPT` followed by `LOCAL_RULES`:
+  ```
+  More rules (where they differ from the rules above or a section instruction, these win):
+  - Address the reader as "you" and "your". Never write their name inside a section, with or without "Mr." or "Ms.", and never describe them in the third person.
+  - Forbidden: "where Mr. Zyxorin manages marketing initiatives". Required: "where you manage marketing initiatives".
+  - "subject": the subject text only, 60 characters or fewer, naming the company and the topic in "guidance" "angle". Never "sales visibility".
+  - "opening": 25 to 35 words in at most 2 sentences. Include the full "company" "name" exactly as written. When "lead" "job_title" is present, you must name that role and connect it to how the role works inside that company. When it is missing, start with a fact from "lead" or "company", or with a question. Never state a problem as fact. Never write "I hope you are doing well" or anything like it; the app adds it.
+  - When "company" "industry" is "Unknown" or missing, do not name an industry. You may refer to what the company name itself makes plain about its business, worded carefully; when the name makes nothing plain, do not guess. Never invent numbers, clients or tools.
+  - "relevance": 55 to 70 words in exactly 3 sentences, each 25 words or fewer. Stay on the "angle". Build it from what matters to this "job_title" and "role_family" and 1 or 2 points from "guidance" "details" reworded, never copied. Tie them to this role and company "name", and say what Alphaleo can set up and how the data moves. None of this is a fact about the lead.
+  - "proof_point" must add something "relevance" did not say, and must start with different words.
+  - Never use these words in the subject or any section: "likely", "streamline", "seamless", "boost", "operational efficiency".
+  - Never imply past clients, similar companies or results.
+  - Mention no number, tool, system, place, team or budget that is not in the message.
+  - "follow_up_1" and "follow_up_2": each must include the full "company" "name" exactly as written, add one new point, and contain no question, request or offer to talk.
+  ```
+- Change history:
+  - 2026-12-28 v7: requested by the user. Golden-set evaluation: not run.
+
+### EMAIL_DRAFT_SEQUENCE_LOCAL v6
 - Status: draft (not yet run on a model).
+- Purpose: as v5; the relevance draws one capability from the knowledge items and rewords the talking points.
+- Used by: `app.ai.drafting.draft_ai_output()` through `system_prompt_for()`. Hosted providers keep EMAIL_DRAFT_SEQUENCE@6.
+- Model compatibility, input and output: as v5.
+- System prompt: the @6 `SYSTEM_PROMPT` followed by `LOCAL_RULES`:
+  ```
+  More rules (where they differ from the rules above or a section instruction, these win):
+  - Address the reader as "you" and "your". Never write their name inside a section, with or without "Mr." or "Ms.", and never describe them in the third person.
+  - Forbidden: "where Mr. Zyxorin manages marketing initiatives". Required: "where you manage marketing initiatives".
+  - "subject": the subject text only, 60 characters or fewer, naming the company and the topic in "guidance" "angle". Never "sales visibility".
+  - "opening": 25 to 35 words in at most 2 sentences. Include the full "company" "name" exactly as written. When "lead" "job_title" is present, you must name that role and connect it to how the role works inside that company. When it is missing, start with a fact from "lead" or "company", or with a question. Never state a problem as fact. Never write "I hope you are doing well" or anything like it; the app adds it.
+  - When "company" "industry" is "Unknown" or missing, do not name an industry. You may refer to what the company name itself makes plain about its business, worded carefully; when the name makes nothing plain, do not guess. Never invent numbers, clients or tools.
+  - "relevance": 55 to 70 words in exactly 3 sentences, each 25 words or fewer. Stay on the "angle". Build it from what matters to this "job_title" and "role_family", one capability drawn from "knowledge_items" when one serves the angle, and 1 or 2 points from "guidance" "details" reworded, never copied. Tie them to this role and company "name", and say what Alphaleo can set up and how the data moves. None of this is a fact about the lead.
+  - Never use these words in the subject or any section: "likely", "streamline", "seamless", "boost", "operational efficiency".
+  - Never imply past clients, similar companies or results.
+  - Mention no number, tool, system, place, team or budget that is not in the message.
+  - "follow_up_1" and "follow_up_2": each must include the full "company" "name" exactly as written, add one new point, and contain no question, request or offer to talk.
+  ```
+- Change history:
+  - 2026-12-28 v6: only the "relevance" rule changed (T-720). Requested and approved by the user. Golden-set evaluation: not run.
+
+### EMAIL_DRAFT_SEQUENCE_LOCAL v5
+- Status: draft (v5 not yet run on a model).
+- Purpose: as v4; the opening ties the lead's role to the company, unknown industries are handled, and the relevance picks the most relevant talking points.
+- Used by: `app.ai.drafting.draft_ai_output()` through `system_prompt_for()`. Hosted providers keep EMAIL_DRAFT_SEQUENCE@5.
+- Model compatibility, input and output: as v4.
+- System prompt: the @5 `SYSTEM_PROMPT` followed by `LOCAL_RULES`:
+  ```
+  More rules (where they differ from the rules above or a section instruction, these win):
+  - Address the reader as "you" and "your". Never write their name inside a section, with or without "Mr." or "Ms.", and never describe them in the third person.
+  - Forbidden: "where Mr. Zyxorin manages marketing initiatives". Required: "where you manage marketing initiatives".
+  - "subject": the subject text only, 60 characters or fewer, naming the company and the topic in "guidance" "angle". Never "sales visibility".
+  - "opening": 25 to 35 words in at most 2 sentences. Include the full "company" "name" exactly as written. When "lead" "job_title" is present, you must name that role and connect it to how the role works inside that company. When it is missing, start with a fact from "lead" or "company", or with a question. Never state a problem as fact. Never write "I hope you are doing well" or anything like it; the app adds it.
+  - When "company" "industry" is "Unknown" or missing, do not name an industry. You may refer to what the company name itself makes plain about its business, worded carefully; when the name makes nothing plain, do not guess. Never invent numbers, clients or tools.
+  - "relevance": 55 to 70 words in exactly 3 sentences, each 25 words or fewer. Write only about the "angle". Choose the 2 or 3 points in "guidance" "details" that matter most for this "job_title" and "role_family", and tie them to this role and company "name". Use your own words, never copy the points, and say what Alphaleo can set up and how the data moves. The points are not facts about the lead.
+  - Never use these words in the subject or any section: "likely", "streamline", "seamless", "boost", "operational efficiency".
+  - Never imply past clients, similar companies or results.
+  - Mention no number, tool, system, place, team or budget that is not in the message.
+  - "follow_up_1" and "follow_up_2": each must include the full "company" "name" exactly as written, add one new point, and contain no question, request or offer to talk.
+  ```
+- Change history:
+  - 2026-12-28 v5: the opening must name the job title and the full company name and must not repeat the app's wellbeing line; rule for an "Unknown" industry; 2 or 3 of the three talking points instead of all three; banned words in one rule (T-713). Requested and approved by the user. Golden-set evaluation: not run.
+
+### EMAIL_DRAFT_SEQUENCE_LOCAL v4
+- Status: superseded by v5 (2026-12-28)
 - Purpose: the three-email draft when a local model answers (`AI_PROVIDER=ollama`).
 - Used by: `app.ai.drafting.draft_ai_output()` through `system_prompt_for()`. Hosted providers keep EMAIL_DRAFT_SEQUENCE@5.
 - Model compatibility: Ollama `/api/chat` with a JSON schema and the `EMAIL_SEQUENCE_DRAFT` profile (temperature 0.35, top_p 0.9, repeat penalty 1.0, context 8192, output limit 900, thinking off).
-- Input: as EMAIL_DRAFT_SEQUENCE@5, except that `guidance` holds only `angle` and `avoid`, `lead` adds `role_family`, values are cleaned and `first_name` is null when unusable. `feedback` carries the broken rules on a retry.
+- Input: as EMAIL_DRAFT_SEQUENCE@5, except that `guidance` holds only `angle`, `details` (three things Alphaleo can set up for that angle, `ROLE_DETAILS`) and `avoid`, `lead` adds `role_family`, values are cleaned and `first_name` is null when unusable. `feedback` holds only the rep's guidance; broken rules are never sent back, and a repeated call sends the same input (T-703).
 - Output: as EMAIL_DRAFT_SEQUENCE@5, with `used_knowledge_item_ids` required.
 - System prompt: the @5 `SYSTEM_PROMPT` followed by `LOCAL_RULES`:
   ```
   More rules (where they differ from the rules above or a section instruction, these win):
-  - Address the reader as "you". Never write their name inside a section.
+  - Address the reader as "you" and "your". Never write their name inside a section, with or without "Mr." or "Ms.", and never describe them in the third person.
+  - Forbidden: "where Mr. Zyxorin manages marketing initiatives". Required: "where you manage marketing initiatives".
   - "subject": the subject text only, 60 characters or fewer, naming the company and the topic in "guidance" "angle". Never "sales visibility".
   - "opening": 25 to 35 words in at most 2 sentences. Name the company. Start with a fact from "lead" or "company", or with a question. Never state a problem as fact.
-  - "relevance": 55 to 70 words in exactly 3 sentences, each 25 words or fewer. Write only about the "angle".
+  - "relevance": 55 to 70 words in exactly 3 sentences, each 25 words or fewer. Write only about the "angle": one sentence for each of the three points in "guidance" "details", in your own words, saying what Alphaleo can set up and how the data moves. They are not facts about the lead.
   - Never use the word "likely". Never imply past clients, similar companies or results.
   - Mention no number, tool, system, place, team or budget that is not in the message.
   - "follow_up_1" and "follow_up_2": name the company, add one new point, and contain no question, request or offer to talk.
@@ -139,9 +219,55 @@ All entries below are `draft`: the schemas come from the requirements, and the p
 - Change history:
   - v1: added rules and a worked example to the @5 prompt.
   - 2026-12-24 v2: example removed (drafts copied its sentences and claims); per-field word targets; role angle only (T-697).
+  - 2026-12-24 v3: the relevance rule ended at `Write only about the "angle".`; it now asks for one sentence per talking point, after a large model wrote short, thin paragraphs (T-700). Requested by the user.
+  - 2026-12-24 v4: third-person references to the reader forbidden, with one forbidden and one required clause; the invented name is in `EXAMPLE_ONLY_NAMES`, so a copied example is rejected (T-702). Requested by the user.
+
+### EMAIL_DRAFT_SEQUENCE v8
+- Status: draft (same golden-set caveat as v2).
+- Purpose: as v7, but the proof point is optional again and follows its stored section instruction (D-120).
+- Used by: as v6.
+- Model compatibility, user prompt/template, input and expected output schema: as v6. Section instructions and `max_chars` come from the email structures; the engine no longer replaces the `proof_point` instruction or makes it required.
+- System prompt: the constant `SYSTEM_PROMPT` in `app/ai/drafting.py`. It is the v7 text with the `proof_point` rule replaced by:
+  ```
+  - "proof_point" comes only from an item with role "proof", said in your own words; leave it null when no such item matches. Never copy the item's sentence.
+  ```
+- Change history:
+  - 2026-12-29 v8: requested by the user (T-724). Golden-set evaluation: not run.
+
+### EMAIL_DRAFT_SEQUENCE v7
+- Status: draft (same golden-set caveat as v2).
+- Purpose: as v6, but a proof point of 2 sentences is written whenever a proof item is supplied, taken from the first (least used) one (D-119).
+- Used by: as v6.
+- Model compatibility, user prompt/template, input and expected output schema: as v6. The engine marks `proof_point` required, with its own instruction, when a proof item is supplied.
+- System prompt: the constant `SYSTEM_PROMPT` in `app/ai/drafting.py`. It is the v6 text with the knowledge rules replaced by these:
+  ```
+  - "knowledge_items" are background reference only. Use them to shape the wording and the concrete capabilities so they suit this lead's role and company. Their facts are not facts about the lead, and their industry is not the lead's industry.
+  - Unless "feedback" explicitly asks for it, never tell a case study story, never name or describe a past client (not even anonymously, such as "a leading hotel chain"), and never cite a metric or result from an item.
+  - When "proof_point" is not optional, write 2 sentences of 30 to 45 words together, built from the FIRST item with role "proof": say in your own words what Alphaleo can set up and how it helps this lead's role at this company. Never copy the item's sentence.
+  - "relevance" links one Alphaleo offering, shaped around "job_title" and "role_family" when present, and does not repeat the proof point. "guidance" "details" are ideas to choose from: never repeat them word for word. Do not begin it with "We provide" or "We can set up".
+  ```
+- Change history:
+  - 2026-12-28 v7: requested by the user. Golden-set evaluation: not run.
+
+### EMAIL_DRAFT_SEQUENCE v6
+- Status: superseded by v7 (2026-12-28); was draft (same golden-set caveat as v2).
+- Purpose: as v5, but knowledge items are background reference only: no case study stories, past clients or metrics, and no proof point unless the rep's feedback asks for one (T-720).
+- Used by: as v5.
+- Model compatibility, user prompt/template, input and expected output schema: as v5. Items may also be the best-ranked fallback for a lead with an unknown industry (T-719).
+- System prompt: the constant `SYSTEM_PROMPT` in `app/ai/drafting.py`. It is the v5 text with the `proof_point` and `relevance` rules replaced by these, and "used" reworded to "drew on":
+  ```
+  - "knowledge_items" are background reference only. Use them to shape the relevance, the wording and the concrete capabilities so they suit this lead's role and company. Borrow at most one capability or piece of context, in 1 or 2 short phrases of your own. Their facts are not facts about the lead, and their industry is not the lead's industry.
+  - Unless "feedback" explicitly asks for it, never tell a case study story, never name or describe a past client (not even anonymously, such as "a leading hotel chain"), and never cite a metric or result from an item.
+  - Leave "proof_point" null. Write it only when "feedback" explicitly asks for a case study or result, using one item with role "proof" that directly fits this lead.
+  - "relevance" links one Alphaleo offering and may draw on an item of either role. Shape it around "job_title", "role_family" when present and the item drawn on, so different leads read differently. "guidance" "details" are ideas to choose from: never repeat them word for word.
+  - "follow_up_1" and "follow_up_2" must each include the full "company" "name" exactly as written and contain no question or request.
+  - The knowledge rules above win over any section instruction.
+  ```
+- Change history:
+  - 2026-12-28 v6: reference-only knowledge rules, proof point omitted by default, varied relevance, follow-ups name the company and ask nothing (T-720). Requested and approved by the user. Golden-set evaluation: not run.
 
 ### EMAIL_DRAFT_SEQUENCE v5
-- Status: draft (same golden-set caveat as v2: needs a live key, gate G4).
+- Status: superseded by v6 (2026-12-28); was draft (same golden-set caveat as v2: needs a live key, gate G4).
 - Purpose: Same as v4, with strict rules for knowledge items (T-618, Stage 3 of the company knowledge RAG). Each supplied item now has a role (`proof` for a case study, `offering` for a solution); the proof point section may use only a proof item and only when it directly fits the lead, otherwise it is left out; the model also returns `used_knowledge_item_ids`, the ids of the items it actually used.
 - Used by: `app.ai.drafting.draft_ai_output()` (and `draft_ai_sections()`), called from `AiDraftingEngine.draft_sequence()` in `app/ai/engine.py`; the answer's used ids are checked by `validate_used_knowledge()`.
 - Model compatibility, user prompt/template: as v2 (Groq/Gemini structured JSON; model from the `ai.draft_model` Setting).

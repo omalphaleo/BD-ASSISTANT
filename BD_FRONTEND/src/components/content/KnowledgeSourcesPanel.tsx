@@ -101,7 +101,9 @@ export default function KnowledgeSourcesPanel({
   }, []);
 
   useEffect(() => {
-    // The setter runs after the awaited call, not synchronously inside the effect.
+    // Fetch on mount and whenever refreshKey changes. A non-quiet load clears the old error
+    // first, which is intended and cannot loop.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(false);
   }, [load, refreshKey]);
 

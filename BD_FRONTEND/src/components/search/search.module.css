@@ -1494,6 +1494,15 @@ tr.rowSelected {
   white-space: nowrap;
 }
 
+/* "(5 not shown)": a second line under the count, so the narrow left column never overflows.
+ * Both lines fit inside the button height; the theme variable covers light and dark. */
+.selectionHidden {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
 /* Nothing ticked: the selection note is empty and must not add a gap in the row (T-635). */
 .selectionText:empty {
   display: none;

@@ -11,6 +11,8 @@ data only; defaults come from the real seed script.
 import dataclasses
 import hashlib
 import json
+import logging
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +31,12 @@ from factories.search import make_eligible_person
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.ai.adapter import AiInvalidOutputError, AiUnavailableError, GenerationTask
+from app.ai.adapter import (
+    AiDraftAttemptsExhaustedError,
+    AiInvalidOutputError,
+    AiUnavailableError,
+    GenerationTask,
+)
 from app.ai.contracts import CheckStatus, DraftRequest, ValidatorCheck
 from app.ai.drafting import (
     DEFAULT_DRAFT_MODEL,
@@ -37,15 +44,17 @@ from app.ai.drafting import (
     read_draft_max_concurrency,
     read_draft_model,
 )
-from app.ai.engine import AiDraftingEngine
+from app.ai.engine import AiDraftingEngine, retrieval_text
 from app.ai.fake import FakeEmbeddingProvider, FakeProvider, timeout_error
 from app.ai.resilience import DEFAULT_DRAFT_MAX_CONCURRENCY, DraftCallGuard
 from app.ai.validators import ValidatorSetupError
 from app.campaigns.models import EmailSequence
 from app.config import Settings
+from app.content.guidance import resolve_profiles
 from app.content.knowledge import DEFAULT_EMBEDDING_MODEL
 from app.content.models import EMBEDDING_DIMENSION, KnowledgeItemStatus, KnowledgeItemType
 from app.content.seed_defaults import seed_defaults
+from app.core import ai_email_logger
 from app.core.clock import now
 
 SETTINGS = Settings(database_url="postgresql+psycopg://x:y@localhost/z", ai_max_retries=1)
@@ -205,14 +214,15 @@ def test_feedback_reaches_the_ai_as_data(db_session: Session) -> None:
     assert json.loads(provider.calls[0].user_content)["feedback"] == "Make it shorter"
 
 
-def test_an_outage_raises_ai_unavailable_and_writes_nothing(db_session: Session) -> None:
-    """A provider outage leaves the sequence retryable: the error is raised, no row is written."""
+def test_an_outage_ends_after_three_calls_and_writes_nothing(db_session: Session) -> None:
+    """Three timeouts: the job is told not to draft again, and no row is written."""
     seed_defaults(db_session)
     provider = FakeProvider([timeout_error()])
 
-    with pytest.raises(AiUnavailableError):
+    with pytest.raises(AiDraftAttemptsExhaustedError):
         _engine(provider).draft_sequence(db_session, REQUEST)
 
+    assert len(provider.calls) == 3
     assert db_session.scalar(select(func.count()).select_from(EmailSequence)) == 0
 
 
@@ -347,16 +357,16 @@ def _answer_with_proof(used: list[str]) -> dict[str, Any]:
     return answer
 
 
-def test_the_prompt_version_is_five_and_registered_in_prompt_md() -> None:
-    """The drafting prompt is EMAIL_DRAFT_SEQUENCE@5 and PROMPT.md has its entry."""
-    assert PROMPT_VERSION == 5
+def test_the_prompt_version_is_eight_and_registered_in_prompt_md() -> None:
+    """The drafting prompt is EMAIL_DRAFT_SEQUENCE@8 and PROMPT.md has its entry."""
+    assert PROMPT_VERSION == 8
     # PROMPT.md is in the repository root. The backend container mounts only BD_BACKEND, so the
     # registry check runs only where the file is reachable.
     parents = Path(__file__).resolve().parents
     registry_file = parents[2] / "PROMPT.md" if len(parents) > 2 else None
     if registry_file is None or not registry_file.is_file():
         pytest.skip("PROMPT.md is not reachable here (only BD_BACKEND is mounted)")
-    assert "### EMAIL_DRAFT_SEQUENCE v5" in registry_file.read_text(encoding="utf-8")
+    assert "### EMAIL_DRAFT_SEQUENCE v8" in registry_file.read_text(encoding="utf-8")
 
 
 def test_the_payload_carries_roles_and_never_the_similarity_score(db_session: Session) -> None:
@@ -364,7 +374,7 @@ def test_the_payload_carries_roles_and_never_the_similarity_score(db_session: Se
     seed_defaults(db_session)
     offering = _approved_item(db_session, "OFFERING-BODY")
     proof = _approved_item(db_session, "PROOF-BODY", item_type=KnowledgeItemType.CASE_STUDY)
-    provider = FakeProvider([_model_answer()])
+    provider = FakeProvider([_answer_with_proof([str(proof.id)])])
 
     sequence = _engine(provider).draft_sequence(db_session, REQUEST)
 
@@ -388,6 +398,38 @@ def test_an_item_below_the_threshold_is_not_supplied(db_session: Session) -> Non
     assert sequence.knowledge_item_ids == ()
     assert json.loads(provider.calls[0].user_content)["knowledge_items"] == []
     assert "FAR-AWAY-BODY" not in provider.calls[0].user_content
+
+
+@pytest.mark.parametrize("industry", [None, "Unknown"])
+def test_an_unknown_industry_still_gets_the_best_ranked_item(
+    db_session: Session, industry: str | None
+) -> None:
+    """No industry and nothing above the threshold: the best candidate is still sent (T-719)."""
+    seed_defaults(db_session)
+    item = _approved_item(db_session, "FAR-AWAY-BODY", axis=5)
+    provider = FakeProvider([_model_answer()])
+    embedder = FakeEmbeddingProvider(default_vector=_axis(0))
+    request = replace(REQUEST, lead=replace(REQUEST.lead, industry=industry))
+
+    sequence = _engine(provider, embedder).draft_sequence(db_session, request)
+
+    assert sequence.knowledge_item_ids == (item.id,)
+    sent = json.loads(provider.calls[0].user_content)["knowledge_items"]
+    assert [entry["id"] for entry in sent] == [str(item.id)]
+
+
+def test_the_ranking_text_uses_the_role_and_drops_a_placeholder_industry(
+    db_session: Session,
+) -> None:
+    """ "Unknown" never reaches the ranking text; the role family and its angle do (T-719)."""
+    seed_defaults(db_session)
+    lead = replace(REQUEST.lead, industry="Unknown", job_title="Marketing Head", technologies=())
+    guidance = resolve_profiles(db_session, lead.industry, None)
+
+    text = retrieval_text(lead, guidance)
+
+    assert "Unknown" not in text
+    assert "Marketing Head | marketing | lead handoff to sales" in text
 
 
 def test_a_failed_query_embedding_supplies_nothing_and_the_draft_completes(
@@ -477,22 +519,75 @@ class _LocalProvider(FakeProvider):
     model_override = "local-model"
 
 
-def test_local_model_is_retried_with_feedback_and_flagged(db_session: Session) -> None:
-    """An unsupported statement: three drafts, feedback from the second on, flagged for review."""
+@pytest.mark.parametrize(
+    ("close", "code"),
+    [
+        ("We've seen similar teams do this.", "claim_phrase"),
+        (f"{REQUEST.lead.first_name} leads this work.", "third_person"),
+    ],
+)
+def test_local_model_is_called_once_and_a_serious_fault_is_flagged(
+    db_session: Session, close: str, code: str
+) -> None:
+    """An unsupported claim or a named reader: one call, the draft kept and flagged for review."""
     seed_defaults(db_session)
     answer = _model_answer()
-    answer["follow_up_2"] = {"close": "We've seen similar teams do this."}
+    answer["follow_up_2"] = {"close": close}
     provider = _LocalProvider([answer])
 
     sequence = _engine(provider).draft_sequence(db_session, REQUEST)
 
-    assert sequence.draft_attempts == 3
+    assert (sequence.draft_attempts, len(provider.calls)) == (1, 1)
+    assert code in sequence.violation_codes
     assert any(step == 3 for step, _ in sequence.review_flags)
-    first, second = (json.loads(call.user_content) for call in provider.calls[:2])
-    assert first["feedback"] is None
-    assert "similar teams" in second["feedback"]
-    assert first["guidance"].keys() == {"angle", "avoid"}
+    payload = json.loads(provider.calls[0].user_content)
+    assert payload["feedback"] is None
+    assert payload["guidance"].keys() == {"angle", "details", "avoid"}
     assert provider.calls[0].options.task == GenerationTask.EMAIL_SEQUENCE_DRAFT
+
+
+def test_local_model_call_is_logged_to_the_campaign_file(
+    db_session: Session, caplog: pytest.LogCaptureFixture
+) -> None:
+    """One entry, its codes and the kept attempt go to the campaign's log."""
+    seed_defaults(db_session)
+    caplog.set_level(logging.INFO, logger="app.ai.draft_retry")
+    campaign_name = "Synthetic campaign"
+    request = dataclasses.replace(REQUEST, campaign_name=campaign_name)
+
+    _engine(_LocalProvider([_model_answer()])).draft_sequence(db_session, request)
+
+    lines = [r.getMessage() for r in caplog.records if r.name == "app.ai.draft_retry"]
+    assert len(lines) == 1 and "attempt=1/3 opening_words=" in lines[0]
+    log_path = ai_email_logger.LOG_DIR / ai_email_logger.email_log_name(campaign_name)
+    text = log_path.read_text("utf-8")
+    assert text.count("## Entry") == 1
+    assert "violations=" in text and "**Selected** run" in text
+
+
+@pytest.mark.parametrize("failure", [timeout_error(), "this is not json"])
+def test_a_failed_call_or_bad_json_is_repeated_once_it_works(
+    db_session: Session, failure: object
+) -> None:
+    """A timeout or unreadable answer costs one more call, with the same feedback."""
+    seed_defaults(db_session)
+    provider = FakeProvider([failure, _model_answer()])
+
+    sequence = _engine(provider).draft_sequence(db_session, REQUEST)
+
+    assert (sequence.draft_attempts, len(provider.calls)) == (2, 2)
+
+
+@pytest.mark.parametrize("failure", [timeout_error(), "this is not json"])
+def test_three_unusable_calls_exhaust_the_attempts(db_session: Session, failure: object) -> None:
+    """Never a fourth call, and the job is told not to draft again."""
+    seed_defaults(db_session)
+    provider = FakeProvider([failure])
+
+    with pytest.raises(AiDraftAttemptsExhaustedError):
+        _engine(provider).draft_sequence(db_session, REQUEST)
+
+    assert len(provider.calls) == 3
 
 
 def test_hosted_model_is_drafted_once_without_local_checks(db_session: Session) -> None:
@@ -502,5 +597,25 @@ def test_hosted_model_is_drafted_once_without_local_checks(db_session: Session) 
 
     sequence = _engine(provider).draft_sequence(db_session, REQUEST)
 
-    assert (sequence.draft_attempts, len(provider.calls)) == (0, 1)
+    assert (sequence.draft_attempts, len(provider.calls)) == (1, 1)
     assert "pain_points" in json.loads(provider.calls[0].user_content)["guidance"]
+
+
+@pytest.mark.parametrize("item_type", [KnowledgeItemType.CASE_STUDY, KnowledgeItemType.SOLUTION])
+def test_the_proof_point_stays_optional_with_its_stored_instruction(
+    db_session: Session, item_type: KnowledgeItemType
+) -> None:
+    """With or without a proof item the payload holds the seeded, optional section (T-724)."""
+    seed_defaults(db_session)
+    item = _approved_item(db_session, "BODY", item_type=item_type)
+    proof = item_type is KnowledgeItemType.CASE_STUDY
+    answer = _answer_with_proof([str(item.id)]) if proof else _model_answer()
+    provider = FakeProvider([answer])
+
+    _engine(provider).draft_sequence(db_session, REQUEST)
+
+    sections = json.loads(provider.calls[0].user_content)["steps"]["first_email"]["sections"]
+    proof_point = next(s for s in sections if s["name"] == "proof_point")
+    assert proof_point["optional"] is True
+    assert proof_point["instruction"].startswith("Optionally add one short proof point")
+    assert proof_point["max_chars"] == 300

@@ -11,6 +11,7 @@
  * tints (amber for cooling off, green for a running campaign); the toolbar's info icon says what they mean.
  * Paging is done by the shared DataTable pager, fed by the screen. The table sits in a rounded card
  * with the pager as its footer, and an Action column holds an eye icon link to the lead page.
+ * The header checkbox reflects and changes only the rows shown; ticked leads elsewhere are kept (T-727).
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -38,7 +39,7 @@ import {
 } from "@/lib/search/format";
 import { NOT_STARTED_LABEL } from "@/lib/campaigns/campaigns";
 import type { LeadStatus } from "@/lib/search/filters";
-import { isPageSelected, isSelected, type Selection } from "@/lib/search/selection";
+import { isPagePartlySelected, isPageSelected, type Selection } from "@/lib/search/selection";
 import { isOwnedByAnotherRep, type UserIdentity } from "@/lib/search/ownership";
 
 type Row = SearchRow | AssignedSearchRow;
@@ -198,7 +199,6 @@ export default function ResultsTable({
   /** Count line, pager and page size, all drawn by the shared DataTable. */
   pagination?: Pagination;
 }>) {
-  const allMatching = selection.kind === "all";
   const pageIds = rows.map((row) => row.person_id);
 
   /** A text column that is cut with an ellipsis and shows its full value in a tooltip. */
@@ -228,8 +228,11 @@ export default function ResultsTable({
         <input
           type="checkbox"
           aria-label="Select all leads on this page"
+          // Indeterminate exists only as a DOM property, so it is set through a ref.
+          ref={(input) => {
+            if (input) input.indeterminate = isPagePartlySelected(selection, pageIds);
+          }}
           checked={isPageSelected(selection, pageIds)}
-          disabled={allMatching}
           onChange={onTogglePage}
         />
       ),
@@ -237,8 +240,7 @@ export default function ResultsTable({
         <input
           type="checkbox"
           aria-label={`Select ${displayName(row)}`}
-          checked={isSelected(selection, row.person_id)}
-          disabled={allMatching}
+          checked={selection.has(row.person_id)}
           onChange={() => onToggleRow(row.person_id)}
         />
       ),
@@ -349,7 +351,7 @@ export default function ResultsTable({
         columns={columns}
         rows={rows}
         rowId={(row) => row.person_id}
-        rowClassName={(row) => rowClass(row, isSelected(selection, row.person_id))}
+        rowClassName={(row) => rowClass(row, selection.has(row.person_id))}
         sort={{ key: sort, direction }}
         onSortChange={(key) => onSort(key as SortField)}
         noun={["lead", "leads"]}

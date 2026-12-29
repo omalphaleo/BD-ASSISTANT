@@ -3,7 +3,7 @@
 Needed so drafting runs in the worker, not in the request that submits a campaign. The task is a
 thin wrapper around campaigns.drafting.run_draft; app.worker already lists this module in
 import_paths. One job may wait in the queue per sequence (queueing lock on the sequence id), the
-service skips a finished sequence, and a provider outage is retried with growing waits.
+service skips a finished sequence, and a refused model call is retried with growing waits.
 """
 
 import asyncio
@@ -21,7 +21,7 @@ from sqlalchemy.orm import sessionmaker
 # NoReferencedTableError. Must stay before `from app.worker import app`, which rebinds `app`.
 import app.models  # noqa: F401
 from app.ai.adapter import AiUnavailableError
-from app.campaigns.drafting import run_draft
+from app.campaigns.drafting import campaign_name_of, run_draft
 from app.campaigns.wiring import get_drafting_engine
 from app.core.ai_email_logger import log_draft_job
 from app.db import get_engine
@@ -31,12 +31,12 @@ logger = logging.getLogger(__name__)
 
 DRAFT_SEQUENCE_TASK_NAME = "campaigns.draft_sequence"
 
-# Retries only for "the provider is down" (timeout, 429, 5xx after the adapter's own retries):
-# five tries with waits of about 1, 2, 4 and 8 minutes. Anything else fails at once, because
-# trying again cannot fix it. After the last try the sequence stays "generating" and the owner
-# can re-queue it (POST /campaigns/{id}/retry).
+# For a call the engine did not repeat itself: the breaker was open (nothing sent) or the provider
+# rejected the request. Three tries in all; a timeout the engine already tried three times ends as
+# "needs attention" instead. After the last try the sequence stays "generating" and the owner can
+# re-queue it (POST /campaigns/{id}/retry).
 DRAFT_RETRY = procrastinate.RetryStrategy(
-    max_attempts=5, exponential_wait=60, retry_exceptions={AiUnavailableError}
+    max_attempts=3, exponential_wait=60, retry_exceptions={AiUnavailableError}
 )
 
 
@@ -53,14 +53,19 @@ def draft_sequence(sequence_id: str, feedback: str | None = None) -> None:
     logger.info("draft_job_started sequence_id=%s has_feedback=%s", sequence_id, bool(feedback))
     started = time.perf_counter()
     outcome = "failed"
+    campaign_name = None
     try:
         with factory() as session:
+            campaign_name = campaign_name_of(session, uuid.UUID(sequence_id))
             status = run_draft(session, uuid.UUID(sequence_id), get_drafting_engine(), feedback)
         outcome = status.value if status else "skipped"
     finally:
         # In `finally` so a job that raises (provider down, rate limit) is timed too.
         log_draft_job(
-            sequence_id=sequence_id, seconds=time.perf_counter() - started, outcome=outcome
+            sequence_id=sequence_id,
+            seconds=time.perf_counter() - started,
+            outcome=outcome,
+            campaign_name=campaign_name,
         )
     # None means run_draft found nothing to do (already drafted, or no longer generating).
     logger.info(

@@ -12,7 +12,7 @@ import type { FilterSet } from "@/lib/search/filters";
 /** The one sessionStorage key used for the hand-off. */
 export const HANDOFF_KEY = "alphaleo.campaign-handoff";
 
-/** What the Leads page selected. `personIds` is null for "select all matching". */
+/** What the Leads page selected: ticked ids, or null for "these filters" (not sent since T-727). */
 export type CampaignHandoff = Readonly<{
   filters: FilterSet;
   personIds: string[] | null;

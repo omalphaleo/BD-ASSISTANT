@@ -274,7 +274,7 @@ def test_task_is_registered_and_retries_only_provider_outages() -> None:
 
     assert tasks.DRAFT_SEQUENCE_TASK_NAME in worker_app.tasks
     assert tasks.DRAFT_RETRY.retry_exceptions == {AiUnavailableError}
-    assert tasks.DRAFT_RETRY.max_attempts == 5
+    assert tasks.DRAFT_RETRY.max_attempts == 3
 
 
 def test_submit_only_queues_it_does_not_draft_in_the_request(

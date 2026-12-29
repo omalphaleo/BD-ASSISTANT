@@ -120,9 +120,9 @@ def test_structures_follow_d084(db_session: Session) -> None:
 
     structures = {s.step: s for s in db_session.scalars(select(EmailStructure))}
     first = structures[EmailStructureStep.FIRST_EMAIL]
-    assert (first.min_words, first.max_words) == (80, 120)
-    assert structures[EmailStructureStep.FOLLOW_UP_1].max_words == 70
-    assert structures[EmailStructureStep.FOLLOW_UP_2].max_words == 50
+    assert (first.min_words, first.max_words) == (80, 170)
+    assert structures[EmailStructureStep.FOLLOW_UP_1].max_words == 110
+    assert structures[EmailStructureStep.FOLLOW_UP_2].max_words == 95
 
     def layout(step: EmailStructureStep) -> list[tuple[str, SectionKind]]:
         rows = db_session.scalars(
@@ -249,8 +249,6 @@ def test_default_ai_section_instructions_forbid_duplicate_greetings(db_session: 
     fu1_body = by_step_and_name[(EmailStructureStep.FOLLOW_UP_1, "body")]
     fu2_close = by_step_and_name[(EmailStructureStep.FOLLOW_UP_2, "close")]
 
-    assert "Do not include a greeting or salutation" in opening
-    assert "fixed section" in opening
+    assert "Do not repeat the same opening sentence structure or include a greeting" in opening
     for text in (fu1_body, fu2_close):
-        assert "Do not start with a greeting or salutation" in text
-        assert "do not add a call to action or signature" in text
+        assert "include a greeting, call to action, or signature" in text

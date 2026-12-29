@@ -663,7 +663,7 @@ Nine deterministic checks (Q-CONTENT-09, D-086). `[AGREED]`
 | 8 | No ALL-CAPS words (acronyms allowed); at most one exclamation mark | |
 | 9 | Opt-out and eligibility re-checked | |
 
-- Statuses: Pass / Warning / Fail. Passes go to the review queue; warnings go there with the warning shown; failures are regenerated once, then land in the queue as "Needs attention" (D-086). Exactly which checks are Warning and which are Fail is `[UNRESOLVED]`; the only rule stated is that a first email outside its word range is a warning.
+- Statuses: Pass / Warning / Fail. Passes go to the review queue; warnings go there with the warning shown; failures are regenerated once, then land in the queue as "Needs attention" (D-086). Built differently since T-703, at the user's request: no automatic regeneration; D-086 is not yet amended. Exactly which checks are Warning and which are Fail is `[UNRESOLVED]`; the only rule stated is that a first email outside its word range is a warning.
 - On Fail: auto-retry once, then Needs Attention. Rep edits are revalidated before approval. `[AGREED]`
 - **Tests:** at least one passing and one failing fixture per check; retry flow; revalidation after edit.
 
@@ -1500,7 +1500,7 @@ Nine deterministic checks (Q-CONTENT-09, D-086). `[AGREED]`
 | 8 | No ALL-CAPS words (acronyms allowed); at most one exclamation mark | |
 | 9 | Opt-out and eligibility re-checked | |
 
-- Statuses: Pass / Warning / Fail. Passes go to the review queue; warnings go there with the warning shown; failures are regenerated once, then land in the queue as "Needs attention" (D-086). Exactly which checks are Warning and which are Fail is `[UNRESOLVED]`; the only rule stated is that a first email outside its word range is a warning.
+- Statuses: Pass / Warning / Fail. Passes go to the review queue; warnings go there with the warning shown; failures are regenerated once, then land in the queue as "Needs attention" (D-086). Built differently since T-703, at the user's request: no automatic regeneration; D-086 is not yet amended. Exactly which checks are Warning and which are Fail is `[UNRESOLVED]`; the only rule stated is that a first email outside its word range is a warning.
 - On Fail: auto-retry once, then Needs Attention. Rep edits are revalidated before approval. `[AGREED]`
 - **Tests:** at least one passing and one failing fixture per check; retry flow; revalidation after edit.
 

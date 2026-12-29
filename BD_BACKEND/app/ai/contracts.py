@@ -10,7 +10,7 @@ request both developers approve (m4.md sections 17 and 18).
 
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
 
@@ -113,11 +113,16 @@ class DraftRequest:
         lead: The lead's facts.
         rep: The rep whose signature fills the fixed sections.
         feedback: Optional rep guidance when a sequence is regenerated.
+        campaign_name: Names the generation log's file; never sent to the model.
+        knowledge_usage: How often each knowledge item was already used in the campaign, so
+            the engine can prefer others (D-119).
     """
 
     lead: LeadFacts
     rep: RepSignature
     feedback: str | None = None
+    campaign_name: str | None = None
+    knowledge_usage: Mapping[uuid.UUID, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

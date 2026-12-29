@@ -23,6 +23,7 @@ from app.ai.adapter import (
     TransientProviderError,
 )
 from app.ai.call_logging import logged_llm_call
+from app.config import DEFAULT_OLLAMA_NUM_CTX, DEFAULT_OLLAMA_NUM_THREAD
 
 # Ollama ignores the key, but OpenAI-compatible endpoints expect a bearer token to be present.
 OLLAMA_API_KEY = "ollama"
@@ -64,8 +65,8 @@ class TaskProfile:
         num_predict: most tokens the model may generate, reasoning included.
         response_format: "json", or None for plain text. A caller's JSON schema replaces it.
         think: whether the model reasons before answering.
-        num_ctx: context window; Ollama reloads the model when it changes.
-        num_thread: CPU threads.
+        num_ctx: context window, or None for OLLAMA_NUM_CTX; Ollama reloads the model when it
+            changes.
     """
 
     temperature: float
@@ -74,8 +75,7 @@ class TaskProfile:
     num_predict: int
     response_format: str | None
     think: bool = False
-    num_ctx: int = 4096
-    num_thread: int = 8
+    num_ctx: int | None = None
 
 
 # Tuned for a 9B model on a CPU-only machine (i5-13420H, 24 GB RAM).
@@ -101,7 +101,7 @@ TASK_PROFILES: Final = {
         repeat_penalty=1.0,  # penalties distort JSON and copied names
         num_predict=900,
         response_format=None,  # the caller always sends a JSON schema
-        num_ctx=8192,
+        num_ctx=8192,  # fixed: the long drafting prompt does not fit the email window
     ),
 }
 
@@ -132,6 +132,9 @@ def build_profile_body(
     system_prompt: str,
     user_content: str,
     response_schema: dict[str, Any] | None = None,
+    *,
+    num_ctx: int = DEFAULT_OLLAMA_NUM_CTX,
+    num_thread: int = DEFAULT_OLLAMA_NUM_THREAD,
 ) -> dict[str, Any]:
     """The /api/chat request for a task that has a profile.
 
@@ -144,6 +147,8 @@ def build_profile_body(
         user_content: the allow-listed payload.
         response_schema: JSON schema the answer must follow. It replaces the profile's format,
             because drafting reads JSON sections even though composition has no format of its own.
+        num_ctx: context window for a profile that does not fix its own.
+        num_thread: CPU threads.
 
     Returns:
         The request body; `format` is left out when neither the caller nor the profile sets one.
@@ -159,8 +164,8 @@ def build_profile_body(
         "model": model,
         "messages": _messages(system_prompt, user_content),
         "options": {
-            "num_ctx": profile.num_ctx,
-            "num_thread": profile.num_thread,
+            "num_ctx": profile.num_ctx or num_ctx,
+            "num_thread": num_thread,
             "temperature": profile.temperature,
             "top_p": profile.top_p,
             "repeat_penalty": profile.repeat_penalty,
@@ -184,6 +189,8 @@ class OllamaProvider:
         base_url: str,
         model: str,
         timeout_seconds: float,
+        num_ctx: int = DEFAULT_OLLAMA_NUM_CTX,
+        num_thread: int = DEFAULT_OLLAMA_NUM_THREAD,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         """Keep the connection settings.
@@ -192,6 +199,8 @@ class OllamaProvider:
             base_url: the server root, with or without the OpenAI-compatible /v1 suffix.
             model: the local model that answers every call.
             timeout_seconds: minimum wait per attempt; local inference is slow.
+            num_ctx: context window of the profiled tasks that do not fix their own.
+            num_thread: CPU threads of the profiled tasks.
             transport: replaces the network in tests.
         """
         self._url = base_url.rstrip("/").removesuffix(OPENAI_PATH_SUFFIX) + CHAT_PATH
@@ -199,6 +208,8 @@ class OllamaProvider:
         # the local model instead.
         self.model_override = model
         self._timeout_seconds = timeout_seconds
+        self._num_ctx = num_ctx
+        self._num_thread = num_thread
         self._transport = transport
 
     @logged_llm_call("ollama")
@@ -228,7 +239,13 @@ class OllamaProvider:
             body = self._default_body(system_prompt, user_content, response_schema, temperature)
         else:
             body = build_profile_body(
-                self.model_override, options, system_prompt, user_content, response_schema
+                self.model_override,
+                options,
+                system_prompt,
+                user_content,
+                response_schema,
+                num_ctx=self._num_ctx,
+                num_thread=self._num_thread,
             )
         response = self._post(body, max(timeout_seconds, self._timeout_seconds))
         return ProviderResult(

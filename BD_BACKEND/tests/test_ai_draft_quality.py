@@ -5,20 +5,27 @@ model is called.
 """
 
 import csv
+import dataclasses
+import logging
+import re
 from pathlib import Path
 
 import pytest
 
 from app.ai.adapter import (
+    AiCircuitOpenError,
     AiDraftAttemptsExhaustedError,
     AiInvalidOutputError,
+    AiRequestRejectedError,
     AiUnavailableError,
 )
 from app.ai.contracts import CheckOutcome, CheckStatus, LeadFacts, ValidatorCheck
-from app.ai.draft_retry import best_of_attempts
-from app.ai.draft_rules import Violation, validate_draft
+from app.ai.draft_retry import first_usable_answer
+from app.ai.draft_rules import BANNED_WORDS, CHECKED_TERMS, validate_draft
 from app.ai.drafting import LOCAL_RULES
 from app.ai.lead_cleaning import (
+    ROLE_ANGLES,
+    ROLE_DETAILS,
     RoleFamily,
     clean_first_name,
     clean_title,
@@ -125,10 +132,10 @@ def test_good_draft_passes() -> None:
         (1, "opening", "How do you track quotes?", "opening_company"),
         (1, "relevance", "Too short.", "first_length"),
         (1, "relevance", "Too short.", "relevance_sentences"),
-        (1, "relevance", "word " * 26 + ".", "sentence_long"),
+        (1, "relevance", "word " * 34 + ".", "sentence_long"),
         (2, "body", "A new point about quotes.", "follow_up_company"),
         (2, "body", "Zephyr Freight, are you open to it?", "follow_up_request"),
-        (2, "body", "Zephyr Freight " * 40, "follow_up_long"),
+        (2, "body", "Zephyr Freight " * 60, "follow_up_long"),
         (3, "close", "Zephyr Freight likely needs this.", "banned_word"),
         (3, "close", "Zephyr Freight peers, we\u2019ve seen this.", "claim_phrase"),
         (3, "close", "Zephyr Freight can save 30 percent.", "number"),
@@ -155,44 +162,59 @@ def test_copied_prompt_sentence_is_reported() -> None:
     assert "copied_prompt" in codes
 
 
-def test_retry_keeps_the_best_draft_and_stops_at_three() -> None:
-    """Three tries at most; the fewest violations win and feedback reaches the next try."""
-    seen: list[int] = []
-    results = iter([2, 1, 3, 0])
+def test_a_usable_first_answer_costs_one_call() -> None:
+    """The first answer is returned whatever its quality: nothing here inspects it."""
+    calls: list[int] = []
 
-    def draft(feedback: list[Violation]) -> int:
-        seen.append(len(feedback))
-        return next(results)
+    answered = first_usable_answer(lambda: calls.append(1))
 
-    checked = best_of_attempts(draft, lambda n: [Violation("x", 1, "x")] * n)
-
-    assert (checked.result, checked.attempts, seen) == (1, 3, [0, 2, 1])
+    assert (len(calls), answered.attempts) == (1, 1)
 
 
-def test_retry_raises_when_every_answer_is_unusable() -> None:
-    """Invalid answers use up the attempts and tell the job not to redraft."""
+@pytest.mark.parametrize("error", [AiUnavailableError, AiInvalidOutputError])
+def test_a_failed_call_or_bad_json_is_repeated_up_to_three_times(error: type[Exception]) -> None:
+    """A call that always fails is made three times, then no caller may try again."""
+    calls: list[int] = []
 
-    def draft(_feedback: list[Violation]) -> int:
-        raise AiInvalidOutputError("bad")
+    def draft() -> None:
+        calls.append(1)
+        raise error("x")
 
     with pytest.raises(AiDraftAttemptsExhaustedError):
-        best_of_attempts(draft, lambda _n: [])
+        first_usable_answer(draft, sleep=lambda _s: None)
+
+    assert len(calls) == 3
 
 
-def test_retry_keeps_an_earlier_draft_when_the_provider_fails() -> None:
-    """An outage on the second try does not lose the first draft."""
-    calls = 0
+def test_a_timeout_then_an_answer_stops_at_two_calls() -> None:
+    """The first good answer ends the loop, after one wait."""
+    answers = iter([AiUnavailableError("down"), 7])
+    waits: list[float] = []
 
-    def draft(_feedback: list[Violation]) -> int:
-        nonlocal calls
-        calls += 1
-        if calls > 1:
-            raise AiUnavailableError("down")
-        return 7
+    def draft() -> int:
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
-    checked = best_of_attempts(draft, lambda _n: [Violation("x", 1, "x")])
+    answered = first_usable_answer(draft, sleep=waits.append)
 
-    assert checked.result == 7
+    assert (answered.result, answered.attempts, len(waits)) == (7, 2, 1)
+
+
+@pytest.mark.parametrize("error", [AiCircuitOpenError, AiRequestRejectedError])
+def test_a_refused_first_call_is_left_to_the_queue(error: type[AiUnavailableError]) -> None:
+    """An open breaker or a rejected request is raised at once, still retryable by the job."""
+    calls: list[int] = []
+
+    def draft() -> None:
+        calls.append(1)
+        raise error("x")
+
+    with pytest.raises(error):
+        first_usable_answer(draft, sleep=lambda _s: None)
+
+    assert len(calls) == 1
 
 
 def test_scores_and_review_export(tmp_path: Path) -> None:
@@ -222,3 +244,51 @@ def test_review_flags_become_a_warning_on_the_right_email() -> None:
         CheckStatus.WARNING,
     ]
     assert "remove the claim" in result[2][0].message
+
+
+@pytest.mark.parametrize("text", ["where Mr. Zed manages campaigns", "where Zed manages campaigns"])
+def test_naming_a_titled_reader_is_rejected(text: str) -> None:
+    """A stored "Mr. Zed": the titled and the bare name are both third person."""
+    lead = dataclasses.replace(LEAD, first_name="Mr. Zed")
+    draft = _with(1, "opening", f"Zephyr Freight is a firm {text}.")
+
+    assert "third_person" in {v.code for v in validate_draft(draft, lead)}
+
+
+def test_naming_the_reader_forfeits_personalisation_points() -> None:
+    """The offline score gives a third-person draft nothing for personalisation."""
+    named = _with(3, "close", "Asha leads finance at Zephyr Freight.")
+
+    assert score_draft(named, LEAD).personalisation == 0.0
+
+
+def test_every_attempt_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    """Each call is numbered with its outcome under one run id."""
+    caplog.set_level(logging.INFO, logger="app.ai.draft_retry")
+    answers = iter([AiInvalidOutputError("bad"), 7])
+
+    def draft() -> int:
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    answered = first_usable_answer(draft, run="ab12", describe=lambda _r: "total_words=80")
+
+    assert [record.getMessage() for record in caplog.records] == [
+        "draft_attempt run=ab12 attempt=1/3 result=invalid_output",
+        "draft_attempt run=ab12 attempt=2/3 total_words=80",
+    ]
+    assert answered.history == (
+        "attempt=1/3 result=invalid_output",
+        "attempt=2/3 total_words=80",
+    )
+
+
+def test_role_talking_points_break_no_rule_when_repeated() -> None:
+    """Every role has three points, none using a banned word or a checked term."""
+    assert ROLE_DETAILS.keys() == ROLE_ANGLES.keys()
+    for points in ROLE_DETAILS.values():
+        assert len(points) == 3
+        text = " ".join(points).casefold()
+        assert not [t for t in (*CHECKED_TERMS, *BANNED_WORDS) if re.search(rf"\b(?:{t})\b", text)]

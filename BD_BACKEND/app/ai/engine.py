@@ -12,6 +12,7 @@ half-written sequence. Only campaigns/wiring.py may import this module (integrat
 M4-B6).
 """
 
+import dataclasses
 import logging
 import time
 import uuid
@@ -41,8 +42,8 @@ from app.ai.contracts import (
     RepSignature,
     ValidationRequest,
 )
-from app.ai.draft_retry import MAX_FEEDBACK_VIOLATIONS, best_of_attempts, draft_limits
-from app.ai.draft_rules import Violation, validate_draft
+from app.ai.draft_retry import MAX_DRAFT_ATTEMPTS, draft_limits, first_usable_answer
+from app.ai.draft_rules import Violation, first_email_word_counts, validate_draft
 from app.ai.drafting import (
     DraftedSections,
     DraftLogContext,
@@ -53,7 +54,13 @@ from app.ai.drafting import (
     validate_used_knowledge,
 )
 from app.ai.email_assist import assist_single_email
-from app.ai.lead_cleaning import clean_lead
+from app.ai.lead_cleaning import (
+    ROLE_ANGLES,
+    clean_lead,
+    clean_title,
+    known_industry,
+    role_family,
+)
 from app.ai.payloads import build_draft_payload, redact_contact_details
 from app.ai.resilience import DraftCallGuard, get_process_guard
 from app.ai.retrieval import (
@@ -70,6 +77,7 @@ from app.content.guidance import (
     pick_size_key,
     resolve_profiles,
 )
+from app.core.ai_email_logger import log_draft_selection
 
 logger = logging.getLogger(__name__)
 
@@ -77,12 +85,28 @@ logger = logging.getLogger(__name__)
 def retrieval_text(lead: LeadFacts, guidance: ResolvedGuidance) -> str:
     """The one text retrieval ranks by: company-level facts plus the role, no name or contact.
 
-    Public because the knowledge_probe tool builds the very same text.
+    Public because the knowledge_probe tool builds the very same text. The role family and its
+    angle are included so a lead with a missing industry or title still has something to rank by;
+    a placeholder industry ("Unknown") is left out (T-719).
 
     Redacted as well, because a job title is free text from an imported spreadsheet.
     """
-    parts = [lead.industry, guidance.size_profile, lead.job_title, ", ".join(lead.technologies)]
+    family = role_family(lead.job_title, lead.department)
+    parts = [
+        known_industry(lead.industry),
+        guidance.size_profile,
+        clean_title(lead.job_title),
+        family.value,
+        ROLE_ANGLES[family],
+        ", ".join(lead.technologies),
+    ]
     return redact_contact_details(" | ".join(part for part in parts if part))[0]
+
+
+def _describe_draft(drafted: tuple[DraftedSections, tuple[uuid.UUID, ...]]) -> str:
+    """First-email word counts of one attempt, for the logs; numbers only."""
+    opening, relevance, total = first_email_word_counts(drafted[0].sections[0])
+    return f"opening_words={opening} relevance_words={relevance} total_words={total}"
 
 
 class AiDraftingEngine:
@@ -130,7 +154,7 @@ class AiDraftingEngine:
 
         structures = [load_structure_spec(session, step) for step in range(1, SEQUENCE_LENGTH + 1)]
         guidance = resolve_profiles(session, lead.industry, lead.employee_count)
-        retrieved = self._retrieve(session, lead, guidance, settings)
+        retrieved = self._retrieve(session, lead, guidance, settings, request.knowledge_usage)
         knowledge_items = [entry.item for entry in retrieved.items]
         # Numbers and short codes only: never an item's or the lead's text (T-618 decision 5).
         logger.info(
@@ -142,7 +166,7 @@ class AiDraftingEngine:
                 "knowledge_reason": retrieved.reason,
             },
         )
-        # Only a local provider sets model_override; it gets checked, retried drafts.
+        # Only a local provider sets model_override; its drafts get the extra code checks.
         local = bool(getattr(provider, "model_override", None))
         supplied = {str(entry.item.id): entry.role.value for entry in retrieved.items}
         guard = self._guard or get_process_guard(read_draft_max_concurrency(session))
@@ -153,22 +177,23 @@ class AiDraftingEngine:
             company_size="unknown" if lead.employee_count is None else str(lead.employee_count),
             industry=lead.industry or "unknown",
             tone=guidance.tone or "not set",
+            campaign_name=request.campaign_name,
         )
 
-        def draft_once(
-            violations: list[Violation],
-        ) -> tuple[DraftedSections, tuple[uuid.UUID, ...]]:
-            # Violations go first: feedback is capped, and they matter most on a retry.
-            notes = [v.message for v in violations[:MAX_FEEDBACK_VIOLATIONS]]
-            if request.feedback:
-                notes.append(request.feedback)
+        # Ties the attempts of this lead together in the logs; holds no lead data.
+        run = uuid.uuid4().hex[:8]
+        attempt_number = 0
+
+        def draft_once() -> tuple[DraftedSections, tuple[uuid.UUID, ...]]:
+            nonlocal attempt_number
+            attempt_number += 1
             payload = build_draft_payload(
                 lead=lead,
                 rep=rep,
                 guidance=guidance,
                 knowledge_items=knowledge_items,
                 structures=structures,
-                feedback="; ".join(notes) or None,
+                feedback=request.feedback,
                 local_model=local,
             )
             # The count says how often redaction was needed, never what was removed.
@@ -181,7 +206,12 @@ class AiDraftingEngine:
                 payload_text=payload.text,
                 structures=structures,
                 sleep=self._sleep,
-                log_context=log_context,
+                log_context=dataclasses.replace(
+                    log_context,
+                    attempt=(
+                        f"run={run} attempt={attempt_number}/{MAX_DRAFT_ATTEMPTS}" if local else ""
+                    ),
+                ),
                 task=(
                     GenerationTask.EMAIL_SEQUENCE_DRAFT
                     if local
@@ -190,23 +220,32 @@ class AiDraftingEngine:
             )
             return output, validate_used_knowledge(output, supplied)
 
+        answered = first_usable_answer(
+            draft_once,
+            run=run,
+            describe=_describe_draft,
+            sleep=self._sleep,
+        )
+        drafted_output, used_ids = answered.result
+        violations: list[Violation] = []
         if local:
             sources = [f"{item.title} {item.body}" for item in knowledge_items]
             sources.append(guidance.company_description)
-            checked = best_of_attempts(
-                draft_once,
-                lambda drafted: validate_draft(
-                    drafted[0].sections,
-                    clean_lead(lead),
-                    limits=draft_limits(structures, lead, rep),
-                    system_prompt=system_prompt_for(provider)[0],
-                    sources=sources,
-                ),
+            violations = validate_draft(
+                drafted_output.sections,
+                clean_lead(lead),
+                limits=draft_limits(structures, lead, rep),
+                system_prompt=system_prompt_for(provider)[0],
+                sources=sources,
             )
-            drafted_output, used_ids = checked.result
-        else:
-            drafted_output, used_ids = draft_once([])
-            checked = None
+            codes = ",".join(v.code for v in violations) or "none"
+            log_draft_selection(
+                run,
+                answered.attempts,
+                "first usable answer",
+                (*answered.history, f"violations={codes}"),
+                campaign_name=request.campaign_name,
+            )
         emails = tuple(
             compose_email(structure, step, sections, lead, rep)
             for step, (structure, sections) in enumerate(
@@ -222,12 +261,11 @@ class AiDraftingEngine:
                 industry_profile=guidance.industry_profile,
             ),
             used_knowledge_item_ids=used_ids,
-            draft_attempts=checked.attempts if checked else 0,
-            draft_seconds=checked.seconds if checked else 0.0,
-            violation_codes=tuple(v.code for v in checked.violations) if checked else (),
-            review_flags=tuple((v.step, v.message) for v in checked.violations if v.unsupported)
-            if checked
-            else (),
+            draft_attempts=answered.attempts,
+            draft_seconds=answered.seconds,
+            violation_codes=tuple(v.code for v in violations),
+            # Nothing is redrafted, so every serious fault goes to a person.
+            review_flags=tuple((v.step, v.message) for v in violations if v.critical),
         )
 
     def _retrieve(
@@ -236,6 +274,7 @@ class AiDraftingEngine:
         lead: LeadFacts,
         guidance: ResolvedGuidance,
         settings: Settings,
+        usage: Mapping[uuid.UUID, int],
     ) -> RetrievalResult:
         """Pick the knowledge items for the lead; any embedding trouble supplies none.
 
@@ -246,6 +285,8 @@ class AiDraftingEngine:
             size=pick_size_key(session, lead.employee_count),
             industry=pick_industry_key(lead.industry),
             query_text=retrieval_text(lead, guidance),
+            allow_fallback=known_industry(lead.industry) is None,
+            usage=usage,
         )
         try:
             return retrieve_knowledge(

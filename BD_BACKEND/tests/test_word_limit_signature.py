@@ -9,7 +9,13 @@ shape. Pure text checks on synthetic emails; no database is used.
 
 from dataclasses import replace
 
-from factories.ai import DEFAULT_LEAD, DEFAULT_REP, make_email, structure_spec
+from factories.ai import (
+    DEFAULT_LEAD,
+    DEFAULT_REP,
+    make_email,
+    structure_spec,
+    word_limited_spec,
+)
 
 from app.ai import validators
 from app.ai.composer import fixed_word_count
@@ -62,7 +68,7 @@ def test_the_limit_is_judged_on_the_text_before_the_signature() -> None:
     """Exactly the accepted maximum before the signature passes even with a long signature;
     one more word is a length warning.
     """
-    spec = structure_spec(1)
+    spec = word_limited_spec(1)
     accepted = validators.max_accepted_words(spec.max_words)
     fixed = fixed_word_count(spec, DEFAULT_LEAD, LONG_SIGNATURE_REP)
 

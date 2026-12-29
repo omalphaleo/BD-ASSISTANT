@@ -31,6 +31,7 @@ from app.content.models import (
     EmailStructure,
     EmailStructureStep,
     KnowledgeItemStatus,
+    StructureSection,
     VoiceSetting,
 )
 from app.content.seed_defaults import seed_defaults
@@ -144,7 +145,7 @@ def test_missing_person_fails_check_9(db_session: Session) -> None:
 
 
 def test_an_admin_edit_of_the_word_limit_changes_the_length_verdict(db_session: Session) -> None:
-    """Lowering the first email's maximum words to 30 turns check 2 of a clean email to Warning."""
+    """A 30-word maximum warns a clean email once no section has its own character limit."""
     seed_defaults(db_session)
     person = make_eligible_person(db_session)
     structure = db_session.scalars(
@@ -153,6 +154,11 @@ def test_an_admin_edit_of_the_word_limit_changes_the_length_verdict(db_session: 
     # The database requires min_words <= max_words, so lower the minimum with the maximum.
     structure.min_words = 10
     structure.max_words = 30
+    # Section character limits would replace the word ceiling (T-724), so remove them.
+    for section in db_session.scalars(
+        select(StructureSection).where(StructureSection.structure_id == structure.id)
+    ):
+        section.max_chars = None
     db_session.flush()
 
     outcomes = run_validators(db_session, make_validation_request(person.id))

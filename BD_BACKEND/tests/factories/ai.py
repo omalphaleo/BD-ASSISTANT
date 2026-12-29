@@ -6,6 +6,7 @@ fills the default structures of app.content.defaults the same way (tokens substi
 value is missing dropped), so a "clean" email here passes every check. All data is synthetic.
 """
 
+import dataclasses
 import uuid
 from collections.abc import Mapping
 
@@ -72,6 +73,13 @@ def structure_spec(step: int) -> StructureSpec:
             for s in default.sections
         ),
     )
+
+
+def word_limited_spec(step: int) -> StructureSpec:
+    """A step's default structure without section character limits, so the word ceiling applies."""
+    spec = structure_spec(step)
+    sections = tuple(dataclasses.replace(section, max_chars=None) for section in spec.sections)
+    return dataclasses.replace(spec, sections=sections)
 
 
 def _fill_tokens(content: str, values: Mapping[str, str | None]) -> str:

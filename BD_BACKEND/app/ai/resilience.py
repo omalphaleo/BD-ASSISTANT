@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable
 from enum import StrEnum
 
-from app.ai.adapter import AiInvalidOutputError, AiUnavailableError
+from app.ai.adapter import AiCircuitOpenError, AiInvalidOutputError, AiUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +94,7 @@ class CircuitBreaker:
             if self._probe_in_flight or not self._cooled_down():
                 retry_after = self._seconds_until_probe()
                 logger.warning("ai_breaker_rejected_call retry_after_seconds=%d", retry_after)
-                raise AiUnavailableError(
+                raise AiCircuitOpenError(
                     f"AI circuit breaker open: retry after {retry_after} seconds"
                 )
             self._probe_in_flight = True

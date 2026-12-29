@@ -4,14 +4,16 @@
  * The slim toolbar row above the results (tasks M3-A3, T-212): the lead count and selection on the
  * left, the actions on the right.
  *
- * Needed so BD sees how many leads match and how many are chosen, can widen the choice to every
- * lead matching the filters (the filter is kept, not a list of leads, so the count is never stale)
+ * Needed so BD sees how many leads match and how many are chosen, can add every lead matching the
+ * filters to the selection (which also keeps leads ticked under other filters, T-727)
  * and can start a campaign from the selection ("Add to campaign", which only calls the handler the
  * screen passes). admins can also assign the selected leads to an active rep. A
  * disabled action explains itself in a tooltip that opens on hover and on keyboard focus, and an
- * info icon beside the count explains the green and amber rows. Assigned view uses page-scoped
- * selection so a campaign handoff cannot widen beyond the rep's explicitly selected rows. It holds
- * no rule: every handler and count comes from the screen.
+ * info icon beside the count explains the green and amber rows. In the Assigned view Select all
+ * adds only the rows on the page. It holds
+ * no rule: every handler and count comes from the screen. The count covers every ticked lead; a
+ * second line says how many have no row on screen, so a selection carried over from another filter
+ * or page is never invisible (T-728).
  * T-225/T-226: this is the ONE control row of the Leads page and it uses the same two columns as
  * the content below it: above the filter column the Hide filters button (`leading`) and the count;
  * above the table the status tabs (`tabs`) from the table's left edge, and the actions plus the
@@ -24,13 +26,15 @@ import type { AssignableUserResponse } from "@/lib/api-client";
 import styles from "@/components/search/search.module.css";
 import Button from "@/components/ui/Button";
 import Tooltip from "@/components/ui/Tooltip";
-import { selectedCount, type Selection } from "@/lib/search/selection";
+import type { Selection } from "@/lib/search/selection";
 
 /** Renders selection actions, including the Assign to dropdown before Select all. */
 export default function SelectionBar({
   selection,
+  hiddenCount,
   total,
   onSelectAllMatching,
+  selectingAll = false,
   onClear,
   onAddToCampaign,
   canAddToCampaign,
@@ -49,8 +53,12 @@ export default function SelectionBar({
   filtersShown = true,
 }: Readonly<{
   selection: Selection;
+  /** Ticked leads that have no row on screen (another filter, view or page). */
+  hiddenCount: number;
   total: number;
   onSelectAllMatching: () => void;
+  /** True while Select all is loading; bulk actions wait so they never use a partial set. */
+  selectingAll?: boolean;
   onClear: () => void;
   onAddToCampaign: () => void;
   /** Only a rep creates campaigns, so everyone else does not see the button. */
@@ -65,7 +73,7 @@ export default function SelectionBar({
   showSelectAllMatching?: boolean;
   /** Optional tooltip override for views where the button selects only the current page. */
   selectAllTitle?: string;
-  /** True when Select all has nothing left to add; defaults to "every matching lead is selected". */
+  /** True when Select all has nothing left to add. */
   allSelected?: boolean;
   /** Control placed first in the row (the Hide/Show filters button). */
   leading?: ReactNode;
@@ -80,9 +88,9 @@ export default function SelectionBar({
 }>) {
   const [assignMenuOpen, setAssignMenuOpen] = useState(false);
   const assignButtonRef = useRef<HTMLButtonElement>(null);
-  const count = selectedCount(selection, total);
+  const count = selection.size;
   const assignDisabled =
-    count === 0 || assigning || assignableUsersStatus !== "ready" || assignableUsers.length === 0;
+    count === 0 || selectingAll || assigning || assignableUsersStatus !== "ready" || assignableUsers.length === 0;
   const assignTitle =
     count === 0
       ? "Select at least one lead first"
@@ -95,13 +103,13 @@ export default function SelectionBar({
             : assignableUsers.length === 0
               ? "No active reps are available"
               : undefined;
-  // "Select all" is always offered (T-194): it selects every lead matching the applied filters,
-  // on every page, not only the rows shown. Nothing to select when there are no matches.
-  // "Clear selection" appears beside it once anything is ticked, so a ticked page can still be
-  // widened to every match or dropped, without clearing first (T-203).
+  // "Select all" is always offered (T-194): it adds every lead matching the applied filters,
+  // on every page, to whatever is already ticked. Nothing to add when there are no matches.
+  // "Clear selection" appears beside it once anything is ticked (T-203).
   const hasSelection = count > 0;
-  const nothingLeftToSelect = allSelected ?? selection.kind === "all";
-  const canSelectAll = showSelectAllMatching && total > 0 && !nothingLeftToSelect;
+  const nothingLeftToSelect = allSelected === true;
+  const canSelectAll =
+    showSelectAllMatching && total > 0 && !nothingLeftToSelect && !selectingAll;
   // T-260: the label says how many leads it will select, across every page.
   const selectAllLabel =
     total > 0 ? `Select all ${total.toLocaleString("en-US")} leads` : "Select all";
@@ -110,9 +118,10 @@ export default function SelectionBar({
   // T-635: the total lead count no longer sits beside the Hide filters button (the All tab, the
   // Select all button and the footer still show it). This note keeps only the selection, on one
   // line that never wraps; it is empty (and takes no space) while nothing is ticked.
-  const selectionTitle = hasSelection
-    ? `${count.toLocaleString("en-US")} selected${selection.kind === "all" ? " (every lead matching the filters)" : ""}`
-    : undefined;
+  // The count is the whole selection; "not shown" is the part kept from other filters or pages.
+  const selectedText = `${count.toLocaleString("en-US")} selected`;
+  const hiddenText = hiddenCount > 0 ? `(${hiddenCount.toLocaleString("en-US")} not shown)` : "";
+  const selectionTitle = hasSelection ? `${selectedText} ${hiddenText}`.trim() : undefined;
   const campaignReason = count === 0 ? "Tick one or more leads to add them to a campaign" : undefined;
   const assignReason = count === 0 ? "Tick one or more leads to assign them to a rep" : assignTitle;
 
@@ -139,8 +148,8 @@ export default function SelectionBar({
         <span className={styles.selectionText} role="status" aria-live="polite" title={selectionTitle}>
           {hasSelection && (
             <>
-              {count.toLocaleString("en-US")} selected
-              {selection.kind === "all" ? " (every lead matching the filters)" : ""}
+              {selectedText}
+              {hiddenText && <span className={styles.selectionHidden}> {hiddenText}</span>}
             </>
           )}
         </span>
@@ -157,7 +166,7 @@ export default function SelectionBar({
       <div className={styles.listBarActions}>
         {canAddToCampaign &&
           withReason(
-            <Button variant="primary" disabled={count === 0} onClick={onAddToCampaign}>
+            <Button variant="primary" disabled={count === 0 || selectingAll} onClick={onAddToCampaign}>
               Add to campaign
             </Button>,
             campaignReason,

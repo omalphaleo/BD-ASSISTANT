@@ -140,15 +140,15 @@ def test_warn_versus_fail_split_matches_the_approved_plan() -> None:
 
 
 def test_a_failure_outranks_a_warning_in_one_check() -> None:
-    """A subject over 60 characters plus a short body is one Warning listing both findings."""
+    """A subject well over 60 characters plus a short body is one Warning listing both findings."""
     short = make_email(
-        subject=" ".join(["a"] * 31), ai_sections={"opening": "Hi.", "relevance": "Short."}
+        subject=" ".join(["a"] * 40), ai_sections={"opening": "Hi.", "relevance": "Short."}
     )
 
     outcome = validators.check_length_limits(short, structure_spec(1))
 
     assert outcome.status == CheckStatus.WARNING
-    assert "61 characters" in outcome.message and "at least 80" in outcome.message
+    assert "79 characters" in outcome.message and "at least 80" in outcome.message
 
 
 def test_an_optional_section_may_be_missing_but_a_required_one_may_not() -> None:

@@ -419,6 +419,14 @@ def max_accepted_words(max_words: int) -> int:
     return max_words * (100 + WORD_LIMIT_TOLERANCE_PERCENT) // 100
 
 
+def max_accepted_chars(max_chars: int) -> int:
+    """The longest a section may be before it is reported: the limit plus the same tolerance.
+
+    60 gives 78, so a few characters over are never flagged (D-119).
+    """
+    return max_chars * (100 + WORD_LIMIT_TOLERANCE_PERCENT) // 100
+
+
 def words_before_signature(body: str, structure: StructureSpec) -> int:
     """The words of the body text that come before its signature (the greeting, the AI text and
     the call to action), which is what the word limits measure.
@@ -444,10 +452,24 @@ def words_before_signature(body: str, structure: StructureSpec) -> int:
     return sum(len(p.split()) for p in paragraphs[:-trailing_sections])
 
 
-def check_length_limits(email: DraftedEmail, structure: StructureSpec) -> CheckOutcome:
-    """Check 2: section character limits Fail (subject 60); word limits only Warn (D-084).
+def _sections_bound_the_body(structure: StructureSpec) -> bool:
+    """True when every AI body section has its own character limit."""
+    return all(
+        section.max_chars is not None
+        for section in structure.sections
+        if section.kind == SectionKind.AI and section.name != SUBJECT_SECTION_NAME
+    )
 
-    A body is reported only above its limit plus WORD_LIMIT_TOLERANCE_PERCENT (T-325).
+
+def check_length_limits(email: DraftedEmail, structure: StructureSpec) -> CheckOutcome:
+    """Check 2: warn about sections over their character limit, or a body over its word limit.
+
+    Both findings are Warnings only (D-084). The body's maximum word count applies only when
+    some AI body section has no character limit: otherwise the character limits govern, so a
+    draft inside them is never reported for its word count (T-724). The minimum always applies.
+
+    A section or body is reported only above its limit plus WORD_LIMIT_TOLERANCE_PERCENT (T-325,
+    D-119).
 
     Words are counted over the rendered body before its signature, subject excluded (M4-A3
     decision 7; the signature and footer are left out since T-523 so a longer signature never
@@ -468,8 +490,11 @@ def check_length_limits(email: DraftedEmail, structure: StructureSpec) -> CheckO
             value = email.ai_sections.get(section.name, "")
             index = email.body.find(value) if value.strip() else -1
             region = _Region(SpanField.BODY, index if index >= 0 else None, value)
-        if limit is not None and len(value) > limit:
-            failures.append(f"{section.name} is {len(value)} characters; the limit is {limit}")
+        if limit is not None and len(value) > max_accepted_chars(limit):
+            failures.append(
+                f"{section.name} is {len(value)} characters; the limit is {limit} "
+                f"(up to {max_accepted_chars(limit)} is accepted)"
+            )
             # Highlight only the characters beyond the limit: that is what the rep must cut.
             spans += _span_at(region, limit, value[limit:], blocking=True)
     words = words_before_signature(email.body, structure)
@@ -478,7 +503,8 @@ def check_length_limits(email: DraftedEmail, structure: StructureSpec) -> CheckO
     # A few words over the limit are easy to trim and never worth flagging; only a body clearly
     # beyond the tolerance is reported (T-325). The limit itself stays the admin's value.
     accepted_max = max_accepted_words(structure.max_words)
-    if words > accepted_max:
+    # Character limits replace the word ceiling where they cover the whole body (T-724).
+    if words > accepted_max and not _sections_bound_the_body(structure):
         warnings.append(
             f"Body has {words} words; the limit is {structure.max_words} "
             f"(up to {accepted_max} is accepted)"

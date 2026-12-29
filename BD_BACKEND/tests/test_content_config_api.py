@@ -651,7 +651,7 @@ def test_a_request_with_one_bad_section_applies_none_of_them(
 @pytest.mark.parametrize(
     "payload",
     [
-        {"min_words": 130},  # above the stored maximum of 120
+        {"min_words": 180},  # above the stored maximum of 170
         {"max_words": 60},  # below the stored minimum of 80
         {"sections": [{"name": "subject", "content": "a"}, {"name": "subject", "content": "b"}]},
         {"sections": [{"name": "greeting", "kind": "ai"}]},  # switching kind is not allowed
@@ -681,7 +681,7 @@ def test_structure_edit_with_no_real_change_saves_nothing(
     client, _ = _admin(db_session, app)
     before = _version_count(db_session)
 
-    response = client.patch("/content/structures/first_email", json={"max_words": 120})
+    response = client.patch("/content/structures/first_email", json={"max_words": 170})
 
     assert response.status_code == 200
     assert _version_count(db_session) == before
@@ -701,7 +701,7 @@ def test_structure_restore_default_rebuilds_the_default_layout(
 
     assert response.status_code == 200
     body = response.json()
-    assert (body["min_words"], body["max_words"]) == (80, 120)
+    assert (body["min_words"], body["max_words"]) == (80, 170)
     assert [s["position"] for s in body["sections"]] == list(range(1, 9))
     assert "1 to 2 sentences" in _section(body, "opening")["content"]
     versions = client.get("/content/structures/first_email/versions").json()["versions"]

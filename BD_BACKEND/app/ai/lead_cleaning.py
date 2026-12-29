@@ -52,6 +52,56 @@ ROLE_ANGLES: Final = {
     RoleFamily.GENERAL_MANAGEMENT: "one shared view across teams",
 }
 
+# What Alphaleo can set up for each angle, so the model has three concrete things to say without
+# inventing facts about the lead (T-700). These are offers, never claims about the lead.
+ROLE_DETAILS: Final = {
+    RoleFamily.SALES: (
+        "a follow-up task with an owner and due date on every open deal",
+        "a pipeline view showing the stage and next step of each deal",
+        "integrations that bring enquiry and quote data onto the deal record",
+    ),
+    RoleFamily.MARKETING: (
+        "passing each enquiry from forms and campaigns into Salesforce with its source",
+        "assigning each new lead to a sales owner with a follow-up task",
+        "reports that show which campaigns lead to sales conversations",
+    ),
+    RoleFamily.BUSINESS_DEVELOPMENT: (
+        "one record for each opportunity with its owner, stage and next step",
+        "reminders when an opportunity has had no activity",
+        "integrations that bring contact and meeting data onto the opportunity",
+    ),
+    RoleFamily.OPERATIONS: (
+        "passing a won deal to the delivery team with its details attached",
+        "tasks and alerts that move work from one team to the next",
+        "integrations that keep order data and customer records in step",
+    ),
+    RoleFamily.SERVICE_DELIVERY: (
+        "one record for each project or request with its owner and status",
+        "alerts when a request is waiting too long",
+        "integrations that connect the sale to the work that follows it",
+    ),
+    RoleFamily.CUSTOMER_SUCCESS: (
+        "one customer record holding cases, contacts and past conversations",
+        "case routing that gives each request an owner",
+        "reminders for follow-ups that are due",
+    ),
+    RoleFamily.FINANCE: (
+        "keeping each accepted quote and its invoice status on one record",
+        "integrations that pass order data to the accounting system",
+        "a view of quotes that are accepted but not yet invoiced",
+    ),
+    RoleFamily.IT: (
+        "integrations that move data between systems without typing it twice",
+        "monitoring that shows when a data transfer fails",
+        "custom development and support for the existing setup",
+    ),
+    RoleFamily.GENERAL_MANAGEMENT: (
+        "one customer record shared by sales, service and delivery",
+        "dashboards that show open deals and open requests together",
+        "integrations that bring data from separate systems into one view",
+    ),
+}
+
 # Checked in this order, so the more specific family wins ("Sales Operations" is operations).
 _ROLE_PATTERNS: Final = (
     (RoleFamily.CUSTOMER_SUCCESS, r"customer (success|service|support|experience)|client success"),
@@ -97,6 +147,12 @@ def clean_first_name(name: str | None) -> str | None:
 def greeting_name(name: str | None) -> str:
     """What follows "Hi" in the greeting."""
     return clean_first_name(name) or NEUTRAL_GREETING_NAME
+
+
+def known_industry(industry: str | None) -> str | None:
+    """The industry when it says something; None for a blank or a placeholder such as "Unknown"."""
+    text = " ".join((industry or "").split())
+    return None if text.casefold().strip(". ") in PLACEHOLDER_NAMES | {""} else text
 
 
 def display_company(name: str | None) -> str | None:

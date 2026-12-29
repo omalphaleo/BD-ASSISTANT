@@ -1,8 +1,37 @@
 # Local development only. Values come from the root .env (copy .env.example); no secrets here.
-# Start:  docker compose up -d db api worker
+# Start:  docker compose up -d db api worker   (also starts ollama and pulls OLLAMA_MODEL)
 # Frontend is optional and off by default: docker compose --profile frontend up
 
 services:
+  ollama:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m} # how long a model stays in memory when idle
+    ports:
+      - "11434:11434" # Ollama has no login: anyone who can reach this port can use it
+    volumes:
+      - ollama_data:/root/.ollama # downloaded models survive restarts and image updates
+    healthcheck:
+      test: [ "CMD", "ollama", "list" ] # the image has no curl
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # One-shot: downloads OLLAMA_MODEL into the ollama service, then exits. Runs on every `up`, so
+  # changing the name in .env needs no image rebuild.
+  model-puller:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:9b}
+    # A failed pull (for example offline) is accepted when the model is already downloaded.
+    entrypoint: [ "/bin/sh", "-c" ]
+    command: [ 'ollama pull "$$OLLAMA_MODEL" || ollama show "$$OLLAMA_MODEL" > /dev/null' ]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
+
   db:
     image: pgvector/pgvector:pg17
     environment:
@@ -25,6 +54,7 @@ services:
       args:
         INSTALL_DEV: "true" # Install dev dependencies for local development (e.g. alembic, procrastinate)
     image: alphaleo-bd-backend
+    env_file: [ .env ] # `environment` below wins over the same name in .env
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       APP_ENV: development
@@ -33,10 +63,10 @@ services:
       # Optional Groq key: compose substitutes it from the root .env; empty means
       # "AI unavailable" (development then drafts with the keyless sample engine).
       GROQ_API_KEY: ${GROQ_API_KEY:-}
-      # AI provider switch: `groq` (default) or `ollama` on the host machine. Inside a container
-      # "localhost" is the container itself, so the host is reached as host.docker.internal.
+      # AI provider switch: `groq` (default) or `ollama`, the compose service above.
+      # OLLAMA_NUM_CTX and OLLAMA_NUM_THREAD arrive through env_file.
       AI_PROVIDER: ${AI_PROVIDER:-groq}
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:9b}
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
       AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
@@ -66,9 +96,12 @@ services:
     depends_on:
       db:
         condition: service_healthy # Wait for the database to be healthy before starting the API
+      model-puller:
+        condition: service_completed_successfully # the local model is downloaded
 
   worker:
     image: alphaleo-bd-backend
+    env_file: [ .env ]
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       APP_ENV: development
@@ -91,7 +124,7 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       # Same AI provider settings as the api: the worker drafts, embeds and classifies.
       AI_PROVIDER: ${AI_PROVIDER:-groq}
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:9b}
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
       AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
@@ -107,6 +140,8 @@ services:
         condition: service_healthy
       api:
         condition: service_started # api builds the image and runs migrations first
+      model-puller:
+        condition: service_completed_successfully
 
   frontend:
     # Dockerfile verified (B1); compose profile verified (B5)
@@ -127,3 +162,4 @@ services:
 volumes:
   pgdata:
   uploads: # uploaded import files, shared by api and worker (M2-A1)
+  ollama_data: # downloaded local models

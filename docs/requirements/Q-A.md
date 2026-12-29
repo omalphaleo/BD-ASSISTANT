@@ -2292,6 +2292,12 @@ Refines D-085 and D-112.
 
 **D-117** (2026-12-16, T-547) — The Setup area (Sending limits, Mailboxes, Mappings tabs) is open to reps. Sending limits: a rep reads the global limits and the default time zone; only an admin saves them. Mailboxes: a rep connects and sees their own mailboxes with their approval status (Pending approval, Approved, Rejected); only an admin sees every mailbox and approves, rejects or revokes. Mappings: a rep and an admin both view, add and edit the industry and state mappings and rename or relabel a source profile; deactivating or reactivating a source profile stays admin-only. The Users tab stays admin-only and its screen is not extended for now. Supersedes the admin-only mappings part of D-104 and D-114. The manager role was removed (T-600, 2026-12-18); only reps and admins exist.
 
+**D-118** (2026-12-28, T-713) — The fixed greeting of all three emails is "Hi {first name}," followed by the line "I hope you are doing well.", and the fixed signature starts with "Kind regards,". Both are app text; the AI is never asked to write a greeting or sign-off. Refines the default structures answered on 2026-10-31.
+
+**D-119** (2026-12-28) — The first email includes a proof point of 2 sentences (30 to 45 words) whenever a proof knowledge item is supplied, with no past client or metric unless the rep's feedback asks; items used less often in the campaign are preferred. A section or subject character limit, like a word limit, is flagged only when exceeded by more than 30%.
+
+**D-120** (2026-12-29, T-724) — The AI sections have character limits: opening 700, relevance 900, proof point 300, follow-up 1 body 550, follow-up 2 close 450 (subject stays 60; the 30% tolerance of D-119 applies). Where every body section of a structure has a character limit, the body's maximum word count is not checked. The proof point is optional again: it is written only when a supplied proof item matches the lead, which supersedes the "whenever a proof item is supplied" and two-sentence parts of D-119. Seeded word budgets are 170, 110 and 95.
+
 ---
 
 ## Open Questions & Assumptions

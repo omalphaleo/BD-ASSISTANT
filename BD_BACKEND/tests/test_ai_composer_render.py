@@ -152,5 +152,6 @@ def test_fixed_word_count_counts_only_the_fixed_parts_before_the_signature() -> 
 
     count = fixed_word_count(structure_spec(1), DEFAULT_LEAD, DEFAULT_REP)
 
-    assert count == len("Hi Priya,\n\nWould a 15-minute call be useful?".split())
+    fixed = "Hi Priya,\n\nI hope you are doing well.\n\nWould a 15-minute call be useful?"
+    assert count == len(fixed.split())
     assert 0 < count < len(empty.body.split())

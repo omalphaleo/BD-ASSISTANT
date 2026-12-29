@@ -19,14 +19,14 @@
 
   {"id": "length-pass-clean", "check": "length_limits", "expect": "passed"},
   {"id": "length-fail-subject-over-60", "check": "length_limits", "expect": "warning",
-   "contains": "subject is 61 characters", "subject": "@repeat a 31"},
+   "contains": "subject is 79 characters", "subject": "@repeat a 40"},
   {"id": "length-warn-first-email-too-short", "check": "length_limits", "expect": "warning",
    "contains": "at least 80",
    "ai_sections_set": {"opening": "Short opening here.", "relevance": "Short relevance here."}},
   {"id": "length-warn-first-email-too-long", "check": "length_limits", "expect": "warning",
-   "contains": "limit is 120", "ai_sections_set": {"relevance": "@repeat word 130"}},
+   "contains": "limit is 900", "ai_sections_set": {"relevance": "@repeat word 250"}},
   {"id": "length-warn-follow-up-1-too-long", "check": "length_limits", "expect": "warning",
-   "contains": "limit is 70", "step": 2, "ai_sections_set": {"body": "@repeat quick 90"}},
+   "contains": "limit is 550", "step": 2, "ai_sections_set": {"body": "@repeat quick 130"}},
   {"id": "length-pass-follow-up-2-clean", "check": "length_limits", "expect": "passed", "step": 3},
 
   {"id": "placeholders-pass-clean", "check": "no_placeholders", "expect": "passed"},

@@ -47,11 +47,14 @@ DEFAULT_AI_TIMEOUT_SECONDS = 10
 DEFAULT_AI_MAX_RETRIES = 2
 
 # Local Ollama (AI_PROVIDER=ollama). The address suits a backend run natively; docker-compose.yml
-# overrides it with host.docker.internal. Local inference is far slower than a hosted model, so it
+# overrides it with its `ollama` service. Local inference is far slower than a hosted model, so it
 # gets its own, much longer limit per attempt.
 DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
 DEFAULT_OLLAMA_MODEL = "qwen3.5:9b"
 DEFAULT_OLLAMA_TIMEOUT_SECONDS = 120
+# Context window of the two email tasks and CPU threads; see TASK_PROFILES in app/ai/ollama.py.
+DEFAULT_OLLAMA_NUM_CTX = 4096
+DEFAULT_OLLAMA_NUM_THREAD = 8
 
 
 # Shortest accepted open-tracking signing secret (T-629): HMAC-SHA256 keys shorter than this are
@@ -188,18 +191,23 @@ class Settings(BaseSettings):
     ai_timeout_seconds: int = Field(default=DEFAULT_AI_TIMEOUT_SECONDS, gt=0)
     ai_max_retries: int = Field(default=DEFAULT_AI_MAX_RETRIES, ge=0)
 
-    # Provider choice (env: AI_PROVIDER, OLLAMA_BASE_URL, OLLAMA_MODEL, OLLAMA_TIMEOUT_SECONDS).
+    # Provider choice (env: AI_PROVIDER, OLLAMA_BASE_URL, OLLAMA_MODEL, OLLAMA_TIMEOUT_SECONDS,
+    # OLLAMA_NUM_CTX, OLLAMA_NUM_THREAD).
     # `groq` (default) needs GROQ_API_KEY; `ollama` needs a running local server and no key.
     ai_provider: AiProviderName = AiProviderName.GROQ
     ollama_base_url: str = Field(default=DEFAULT_OLLAMA_BASE_URL, min_length=1)
     ollama_model: str = Field(default=DEFAULT_OLLAMA_MODEL, min_length=1)
     ollama_timeout_seconds: int = Field(default=DEFAULT_OLLAMA_TIMEOUT_SECONDS, gt=0)
+    ollama_num_ctx: int = Field(default=DEFAULT_OLLAMA_NUM_CTX, gt=0)
+    ollama_num_thread: int = Field(default=DEFAULT_OLLAMA_NUM_THREAD, gt=0)
 
     @field_validator(
         "ai_provider",
         "ollama_base_url",
         "ollama_model",
         "ollama_timeout_seconds",
+        "ollama_num_ctx",
+        "ollama_num_thread",
         mode="before",
     )
     @classmethod

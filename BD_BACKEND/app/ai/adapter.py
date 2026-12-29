@@ -46,12 +46,20 @@ class AiUnavailableError(AiError):
     """The provider could not answer: not configured, timed out, rate limited or down."""
 
 
+class AiCircuitOpenError(AiUnavailableError):
+    """The circuit breaker refused the call, so nothing was sent."""
+
+
+class AiRequestRejectedError(AiUnavailableError):
+    """The provider rejected the request (bad key, bad request); repeating it cannot help."""
+
+
 class AiInvalidOutputError(AiError):
     """The provider answered, but not with JSON that matches the expected schema."""
 
 
 class AiDraftAttemptsExhaustedError(AiInvalidOutputError):
-    """Every allowed draft was unusable, so the caller must not redraft again (T-697)."""
+    """Every allowed call failed or was unusable, so the caller must not call again."""
 
 
 class TransientProviderError(Exception):
@@ -202,7 +210,7 @@ class EmbeddingProvider(Protocol):
         ...
 
 
-def _backoff_seconds(retry_number: int) -> float:
+def backoff_seconds(retry_number: int) -> float:
     """Wait before retry number `retry_number` (0-based): exponential, with jitter."""
     base = BACKOFF_BASE_SECONDS * (BACKOFF_FACTOR**retry_number)
     return base * (JITTER_LOW + random.random() * JITTER_SPAN)  # noqa: S311 - not security related
@@ -221,6 +229,8 @@ def build_provider(settings: Settings) -> AiProvider:
             base_url=settings.ollama_base_url,
             model=settings.ollama_model,
             timeout_seconds=settings.ollama_timeout_seconds,
+            num_ctx=settings.ollama_num_ctx,
+            num_thread=settings.ollama_num_thread,
         )
     if settings.groq_api_key is None or not settings.groq_api_key.get_secret_value():
         raise AiUnavailableError("GROQ_API_KEY is not set")
@@ -336,11 +346,11 @@ def generate_structured[OutputT: BaseModel](
                 _log(task, prompt, model, started, attempts, error_class=type(error).__name__)
                 _record(task, model, started, attempts, error=error)
                 raise AiUnavailableError("the AI provider did not answer in time") from error
-            sleep(_backoff_seconds(attempts - 1))
+            sleep(backoff_seconds(attempts - 1))
         except PermanentProviderError as error:
             _log(task, prompt, model, started, attempts, error_class=type(error).__name__)
             _record(task, model, started, attempts, error=error)
-            raise AiUnavailableError("the AI provider rejected the request") from error
+            raise AiRequestRejectedError("the AI provider rejected the request") from error
 
     try:
         output = output_model.model_validate(json.loads(result.text))
@@ -434,7 +444,7 @@ def embed_text(
             if attempts > max_retries:
                 _log(task, prompt, model, started, attempts, error_class=type(error).__name__)
                 raise AiUnavailableError("the AI provider did not answer in time") from error
-            sleep(_backoff_seconds(attempts - 1))
+            sleep(backoff_seconds(attempts - 1))
         except PermanentProviderError as error:
             _log(task, prompt, model, started, attempts, error_class=type(error).__name__)
             raise AiUnavailableError("the AI provider rejected the request") from error

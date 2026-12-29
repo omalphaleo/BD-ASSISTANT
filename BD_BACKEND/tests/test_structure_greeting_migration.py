@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
@@ -187,12 +188,9 @@ def test_migration_0025_updates_all_three_untouched_sections_and_downgrades(
     command.upgrade(cfg, "0025")
     sections, versions = _read_sections_and_versions(migration_0025_url)
 
-    expected_new = {
-        (structure.step.value, sec.name): sec.content
-        for structure in DEFAULT_STRUCTURES
-        for sec in structure.sections
-        if (structure.step.value, sec.name) in OLD_INSTRUCTIONS
-    }
+    # 0025's own frozen wording: the current defaults have moved on since.
+    module = ScriptDirectory.from_config(cfg).get_revision("0025").module
+    expected_new = {(step, name): new for step, name, _old, new in module.SECTION_UPDATES}
     for (step, sec_name), expected in expected_new.items():
         assert sections[(step, sec_name)] == expected
         assert [v for v, _ in versions[step]] == [1, 2]

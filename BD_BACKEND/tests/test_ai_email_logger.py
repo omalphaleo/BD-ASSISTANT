@@ -41,9 +41,10 @@ def _log(**changes: object) -> None:
     log_email_generation(**(arguments | changes))  # type: ignore[arg-type]
 
 
-def _text() -> str:
-    """The log file's content."""
-    return (ai_email_logger.LOG_DIR / ai_email_logger.EMAIL_LOG_NAME).read_text("utf-8")
+def _text(campaign_name: str | None = None) -> str:
+    """The content of one campaign's log, or of the uncategorized one."""
+    name = ai_email_logger.email_log_name(campaign_name)
+    return (ai_email_logger.LOG_DIR / name).read_text("utf-8")
 
 
 def test_first_entry_has_header_metadata_prompt_and_sections() -> None:
@@ -72,6 +73,48 @@ def test_newlines_pipes_and_fences_do_not_break_the_layout() -> None:
     assert "| **Opening** | Line one<br>line two |" in text
     assert "| **Relevance** | A \\| B |" in text
     assert "````text\nbefore\n```\nafter\n````" in text
+
+
+def test_each_campaign_logs_into_its_own_file() -> None:
+    """Two campaigns and no campaign: one file each, named after the campaign."""
+    first, second = "Q1 Logistics", "Retail follow-up"
+    _log(lead_name="Asha", campaign_name=first)
+    _log(lead_name="Ravi", campaign_name=second)
+    _log(lead_name="Meera")
+    ai_email_logger.log_draft_selection("ab12", 1, "passed every check", [], campaign_name=first)
+    ai_email_logger.log_draft_job(
+        sequence_id="s1", seconds=1.0, outcome="ready", campaign_name=second
+    )
+
+    log_dir = ai_email_logger.LOG_DIR
+    assert sorted(p.relative_to(log_dir).as_posix() for p in log_dir.rglob("*.md")) == [
+        "email_generation/Q1 Logistics.md",
+        "email_generation/Retail follow-up.md",
+        "email_generation/uncategorized.md",
+    ]
+    assert "Asha" in _text(first) and "**Selected**" in _text(first)
+    assert "Ravi" in _text(second) and "**Draft job**" in _text(second)
+    assert "Meera" in _text() and "Asha" not in _text()
+
+
+@pytest.mark.parametrize(
+    ("campaign_name", "file_name"),
+    [
+        ("../../etc/passwd", "_.._etc_passwd.md"),
+        ('A/B: "test"?', "A_B_ _test__.md"),
+        ("Launch.  ", "Launch.md"),
+        ("CON", "_CON.md"),
+        ("..", "uncategorized.md"),
+        ("é" * 255, "é" * 100 + ".md"),
+    ],
+)
+def test_unsafe_campaign_names_stay_inside_the_log_folder(
+    campaign_name: str, file_name: str
+) -> None:
+    """Separators, reserved names and over-long names: a valid file in email_generation/."""
+    _log(campaign_name=campaign_name)
+    folder = ai_email_logger.LOG_DIR / "email_generation"
+    assert [p.name for p in folder.iterdir()] == [file_name]
 
 
 def test_second_entry_is_appended() -> None:
@@ -154,6 +197,8 @@ def test_draft_job_logs_its_duration(
 
     monkeypatch.setattr(tasks, "run_draft", fake_run_draft)
     monkeypatch.setattr(tasks, "get_engine", lambda: None)
+    campaign_name = "Synthetic campaign"
+    monkeypatch.setattr(tasks, "campaign_name_of", lambda *_: campaign_name)
     monkeypatch.setattr(tasks, "get_drafting_engine", lambda: None)
     sequence_id = "00000000-0000-0000-0000-000000000001"
     if fails:
@@ -161,5 +206,5 @@ def test_draft_job_logs_its_duration(
             tasks.draft_sequence(sequence_id)
     else:
         tasks.draft_sequence(sequence_id)
-    assert f"`{sequence_id}`" in _text()
-    assert f"{outcome}, took **0.0" in _text()
+    assert f"`{sequence_id}`" in _text(campaign_name)
+    assert f"{outcome}, took **0.0" in _text(campaign_name)

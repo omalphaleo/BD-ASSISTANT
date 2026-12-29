@@ -4,8 +4,9 @@ Needed because drafting may only use approved knowledge that really fits the lea
 consider approved items with a vector made from their current text and the configured model that
 match the lead's size and industry, always rank them by cosine similarity, keep only items at or
 above the threshold, supply case studies as proof (best two) and solutions as offerings (best
-one) with a hard cap of three, supply NOTHING when nothing passes, and fail closed (supply
-nothing, never raise) when the query embedding fails. Vectors are pinned; the embedder is fake.
+one) with a hard cap of three, supply NOTHING when nothing passes (except the best-ranked
+fallback for a lead with no known industry, T-719), and fail closed (supply nothing, never raise)
+when the query embedding fails. Vectors are pinned; the embedder is fake.
 """
 
 import math
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.ai.fake import FakeEmbeddingProvider, timeout_error
 from app.ai.retrieval import (
     REASON_EMBEDDING_FAILED,
+    REASON_FALLBACK,
     REASON_NO_CANDIDATES,
     REASON_NONE_PASSED,
     KnowledgeRole,
@@ -290,3 +292,66 @@ def test_retrieval_sends_only_the_given_query_text_to_the_provider(db_session: S
     )
 
     assert [call.text for call in provider.calls] == ["it_services mid_market sales director"]
+
+
+FALLBACK_QUERY = RetrievalQuery(
+    size=None, industry=None, query_text=QUERY_TEXT, allow_fallback=True
+)
+
+
+def test_the_fallback_supplies_the_best_ranked_items_when_none_passes(db_session: Session) -> None:
+    """Unknown industry, all below the threshold: the two best proofs are supplied, marked."""
+    case = KnowledgeItemType.CASE_STUDY
+    best = _item(db_session, similarity=0.3, item_type=case)
+    second = _item(db_session, similarity=0.2, item_type=case)
+    _item(db_session, similarity=0.1, item_type=case)
+
+    result = _retrieve(db_session, FALLBACK_QUERY)
+
+    assert _ids(result) == [best.id, second.id]
+    assert result.reason == REASON_FALLBACK
+
+
+def test_the_fallback_is_not_used_when_an_item_passes(db_session: Session) -> None:
+    """One item passes: only it is supplied, so weak items never pad the list."""
+    passing = _item(db_session, similarity=0.9)
+    _item(db_session, similarity=0.1, item_type=KnowledgeItemType.CASE_STUDY)
+
+    result = _retrieve(db_session, FALLBACK_QUERY)
+
+    assert _ids(result) == [passing.id]
+    assert result.reason is None
+
+
+def test_the_fallback_keeps_the_tag_rules(db_session: Session) -> None:
+    """An item tagged for one industry is never offered to a lead without it, even as fallback."""
+    _item(db_session, similarity=0.2, industry_tags=[IndustryProfileKey.MANUFACTURING.value])
+
+    result = _retrieve(db_session, FALLBACK_QUERY)
+
+    assert result.items == ()
+    assert result.reason == REASON_NO_CANDIDATES
+
+
+def test_a_failed_query_embedding_never_falls_back(db_session: Session) -> None:
+    """Embedding failure with the fallback allowed: nothing is supplied."""
+    _item(db_session)
+
+    result = _retrieve(
+        db_session, FALLBACK_QUERY, provider=_query_provider(failures=[timeout_error()] * 5)
+    )
+
+    assert result.items == ()
+    assert result.reason == REASON_EMBEDDING_FAILED
+
+
+def test_a_used_item_gives_way_to_an_unused_one(db_session: Session) -> None:
+    """The best proof was already used in the campaign: an unused one is ranked first."""
+    case = KnowledgeItemType.CASE_STUDY
+    used = _item(db_session, similarity=0.9, item_type=case)
+    fresh = _item(db_session, similarity=0.8, item_type=case)
+    query = RetrievalQuery(size=None, industry=None, query_text=QUERY_TEXT, usage={used.id: 1})
+
+    result = _retrieve(db_session, query)
+
+    assert _ids(result) == [fresh.id, used.id]

@@ -76,10 +76,11 @@ def test_every_default_fixed_section_uses_only_allowed_tokens() -> None:
 
 
 def test_default_signature_template_lists_the_agreed_lines() -> None:
-    """The new default signature has name, title line, website, LinkedIn, location, tagline."""
+    """Default signature: sign-off (D-118), name, title, website, LinkedIn, location, tagline."""
     signature = next(s for s in structure_spec(1).sections if s.name == "signature")
 
     assert signature.content.splitlines() == [
+        "Kind regards,",
         "{rep_name}",
         "{rep_title_line}",
         "Website: {company_website}",
@@ -90,10 +91,11 @@ def test_default_signature_template_lists_the_agreed_lines() -> None:
 
 
 def test_full_signature_is_filled_line_by_line() -> None:
-    """With every value present the stored body ends with the six agreed lines, then the footer."""
+    """All values present: the body ends with the sign-off, six signature lines, then the footer."""
     body = _body(FULL_REP)
 
     assert _signature_paragraph(body).splitlines() == [
+        "Kind regards,",
         "Sam Rivera",
         "Business Development Manager - Alphaleo",
         "Website: https://alphaleo.tech/",
@@ -110,7 +112,7 @@ def test_empty_title_leaves_only_the_company_without_a_dash() -> None:
 
     lines = _signature_paragraph(_body(rep)).splitlines()
 
-    assert lines == ["Sam Rivera", "Alphaleo"]
+    assert lines == ["Kind regards,", "Sam Rivera", "Alphaleo"]
 
 
 def test_empty_tagline_drops_the_whole_quoted_line() -> None:
@@ -129,6 +131,7 @@ def test_empty_tagline_drops_the_whole_quoted_line() -> None:
     assert '""' not in body
     assert not any(line.strip() == '"' for line in body.splitlines())
     assert _signature_paragraph(body).splitlines() == [
+        "Kind regards,",
         "Sam Rivera",
         "Head of Sales - Alphaleo",
         "Website: https://alphaleo.tech/",

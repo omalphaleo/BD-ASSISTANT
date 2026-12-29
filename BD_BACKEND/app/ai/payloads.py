@@ -20,7 +20,7 @@ from typing import Any
 
 from app.ai.composer import STEP_KEYS, fixed_word_count
 from app.ai.contracts import LeadFacts, RepSignature
-from app.ai.lead_cleaning import ROLE_ANGLES, clean_lead, role_family
+from app.ai.lead_cleaning import ROLE_ANGLES, ROLE_DETAILS, clean_lead, role_family
 from app.ai.retrieval import knowledge_role
 from app.ai.validators import ALPHALEO_OFFERINGS, StructureSpec
 from app.content.guidance import ResolvedGuidance
@@ -35,12 +35,6 @@ FEEDBACK_MAX_CHARS = 500
 # years, counts and the like. Years such as "2020-2024" reach 8 digits and are removed too:
 # removing a harmless number costs the AI nothing, missing a phone number would be a leak.
 MIN_PHONE_DIGITS = 7
-# Replaces the seeded "2 to 3 sentences" so the local model gets one rule, not two (T-697).
-LOCAL_RELEVANCE_INSTRUCTION = (
-    "Write exactly 3 sentences, 55 to 70 words together, linking one Alphaleo offering to the "
-    "angle in guidance."
-)
-
 _EMAIL = re.compile(r"[^\s@<>()\[\]\",;]+@[^\s@<>()\[\]\",;]+")
 _LINKEDIN = re.compile(r"(?:https?://)?(?:[\w-]+\.)*linkedin\.com\S*", re.IGNORECASE)
 _PHONE_RUN = re.compile(r"(?<![\w@])\+?\(?\d[\d\s().-]{5,}\d(?!\w)")
@@ -179,13 +173,14 @@ def _step_block(structure: StructureSpec, lead: LeadFacts, rep: RepSignature) ->
 
 
 def _narrow_for_local_model(payload: dict[str, Any], lead: LeadFacts) -> None:
-    """Replace the profile selling points with the single angle of the lead's role."""
+    """Replace the profile selling points with the angle and talking points of the lead's role."""
     family = role_family(lead.job_title, lead.department)
     payload["lead"]["role_family"] = family.value
-    payload["guidance"] = {"angle": ROLE_ANGLES[family], "avoid": payload["guidance"]["avoid"]}
-    for section in payload["steps"][STEP_KEYS[0]]["sections"]:
-        if section["name"] == "relevance":
-            section["instruction"] = LOCAL_RELEVANCE_INSTRUCTION
+    payload["guidance"] = {
+        "angle": ROLE_ANGLES[family],
+        "details": list(ROLE_DETAILS[family]),
+        "avoid": payload["guidance"]["avoid"],
+    }
 
 
 def build_draft_payload(

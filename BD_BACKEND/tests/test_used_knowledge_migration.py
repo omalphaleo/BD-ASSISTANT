@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
@@ -168,9 +169,10 @@ def _changed(before: dict[SectionKey, str], after: dict[SectionKey, str]) -> set
 
 
 def _new_texts() -> dict[str, str]:
-    """The current built-in relevance and proof point instructions (the migration's targets)."""
-    first = next(s for s in DEFAULT_STRUCTURES if s.step.value == "first_email")
-    return {s.name: s.content for s in first.sections if s.name in ("relevance", "proof_point")}
+    """The relevance and proof point instructions 0048 writes, frozen in the migration itself."""
+    script = ScriptDirectory.from_config(_config("postgresql://unused"))
+    module = script.get_revision("0048").module
+    return {name: new for _step, name, _old, new in module.SECTION_UPDATES}
 
 
 RELEVANCE_KEY: SectionKey = ("first_email", "relevance")

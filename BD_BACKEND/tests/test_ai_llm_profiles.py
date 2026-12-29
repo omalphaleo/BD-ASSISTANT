@@ -6,6 +6,7 @@ and emails are written on a local model. Every request goes to a fake transport.
 
 import json
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -13,7 +14,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.ai import classify
-from app.ai.adapter import GenerationOptions, GenerationTask
+from app.ai.adapter import GenerationOptions, GenerationTask, build_provider
 from app.ai.classify_schema import ReplyLabel, build_response_schema
 from app.ai.ollama import TASK_PROFILES, OllamaProvider, TaskProfile, build_profile_body
 from app.ai.resilience import DraftCallGuard
@@ -48,13 +49,9 @@ def _provider(content: str, seen: list[dict[str, Any]], model: str) -> OllamaPro
 def test_profile_values() -> None:
     """Both profiles hold exactly the agreed values."""
     assert TASK_PROFILES == {
-        GenerationTask.EMAIL_CLASSIFICATION: TaskProfile(
-            0.05, 0.9, 1.0, 120, "json", False, 4096, 8
-        ),
-        GenerationTask.EMAIL_COMPOSITION: TaskProfile(0.65, 0.88, 1.08, 500, None, False, 4096, 8),
-        GenerationTask.EMAIL_SEQUENCE_DRAFT: TaskProfile(
-            0.35, 0.9, 1.0, 900, None, False, 8192, 8
-        ),
+        GenerationTask.EMAIL_CLASSIFICATION: TaskProfile(0.05, 0.9, 1.0, 120, "json", False),
+        GenerationTask.EMAIL_COMPOSITION: TaskProfile(0.65, 0.88, 1.08, 500, None, False),
+        GenerationTask.EMAIL_SEQUENCE_DRAFT: TaskProfile(0.35, 0.9, 1.0, 900, None, False, 8192),
     }
 
 
@@ -137,3 +134,46 @@ def test_classification_uses_its_profile_and_falls_back(
     assert seen[0]["model"] == "another-model:7b"
     assert seen[0]["options"]["num_predict"] == 120
     assert seen[0]["format"] == build_response_schema()
+
+
+@pytest.mark.parametrize("options", [CLASSIFY, COMPOSE], ids=["classification", "composition"])
+def test_env_file_sets_model_address_and_limits(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, options: GenerationOptions
+) -> None:
+    """Values from a .env file reach the request of both email profiles."""
+    values = {
+        "AI_PROVIDER": "ollama",
+        "OLLAMA_MODEL": "env-model:4b",
+        "OLLAMA_BASE_URL": "http://ollama.env:11434",
+        "OLLAMA_NUM_CTX": "2048",
+        "OLLAMA_NUM_THREAD": "4",
+    }
+    for name in values:  # a real variable would win over the file
+        monkeypatch.delenv(name, raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text("".join(f"{name}={value}\n" for name, value in values.items()))
+    settings = Settings(_env_file=env_file, database_url="postgresql+psycopg://x:y@localhost/z")
+    seen: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"message": {"content": "{}"}})
+
+    provider = build_provider(settings)
+    assert isinstance(provider, OllamaProvider)
+    provider._transport = httpx.MockTransport(handle)  # stands in for the Ollama server
+    provider.generate(
+        model="hosted-model",
+        system_prompt="system",
+        user_content="data",
+        response_schema=SCHEMA,
+        timeout_seconds=1,
+        options=options,
+    )
+
+    body = json.loads(seen[0].content)
+    assert str(seen[0].url) == "http://ollama.env:11434/api/chat"
+    assert body["model"] == "env-model:4b"
+    assert body["options"]["num_ctx"] == 2048
+    assert body["options"]["num_thread"] == 4
+    assert body["options"]["num_predict"] == TASK_PROFILES[options.task].num_predict

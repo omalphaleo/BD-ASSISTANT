@@ -81,6 +81,13 @@ function row(id: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** A search stand-in that pages through `count` synthetic leads, honouring offset and limit. */
+function pagedSearch(count: number) {
+  const all = Array.from({ length: count }, (_, index) => row(String(index + 1)));
+  return async ({ body }: { body: { offset: number; limit: number } }) =>
+    answer(all.slice(body.offset, body.offset + body.limit), count);
+}
+
 /** A successful search answer holding the given rows. */
 function answer(items: unknown[], total = items.length) {
   return { data: { items, total, limit: 50, offset: 0 }, response: { status: 200 } };
@@ -297,7 +304,7 @@ describe("SearchScreen", () => {
   });
 
   it("Select all is always offered, selects every matching lead and updates the count", async () => {
-    searchMock.mockResolvedValue(answer([row("1"), row("2")], 120));
+    searchMock.mockImplementation(pagedSearch(120));
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
     expect(screen.getByRole("button", { name: "Add to campaign" })).toBeDisabled();
@@ -315,13 +322,15 @@ describe("SearchScreen", () => {
     // Nothing ticked yet: there is nothing to clear.
     expect(screen.queryByRole("button", { name: "Clear selection" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "Select all leads on this page" }));
-    expect(screen.getByRole("status")).toHaveTextContent("2 selected");
+    expect(screen.getByRole("status")).toHaveTextContent("100 selected");
     // With a page ticked both buttons are offered: widen to every match, or clear (T-203).
     expect(screen.getByRole("button", { name: "Clear selection" })).toBeEnabled();
     expect(selectAll).toBeEnabled();
     await userEvent.click(selectAll);
-    expect(screen.getByRole("status")).toHaveTextContent("120 selected");
-    expect(screen.getByRole("checkbox", { name: "Select First1 Last" })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("120 selected"));
+    // Rows stay editable: unticking one removes only that lead.
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select First1 Last" }));
+    expect(screen.getByRole("status")).toHaveTextContent("119 selected");
     expect(screen.getByRole("button", { name: "Add to campaign" })).toBeEnabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Clear selection" }));
@@ -564,7 +573,7 @@ describe("SearchScreen", () => {
   it("does not partially assign select-all-matching when it exceeds the bulk limit", async () => {
     // More than the endpoint's 500-ID cap must fail before any assignment request.
     auth.role = "admin";
-    searchMock.mockResolvedValue(answer([row("1")], 501));
+    searchMock.mockImplementation(pagedSearch(501));
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
     await userEvent.click(screen.getByRole("button", { name: /^Select all( [\d,]+ leads)?$/ }));
@@ -615,22 +624,20 @@ describe("SearchScreen", () => {
     });
   });
 
-  it("Add to campaign with 'select all matching' passes the filters and no ids", async () => {
-    searchMock.mockResolvedValue(answer([row("1"), row("2")], 120));
+  it("Add to campaign after Select all passes every matching id", async () => {
+    searchMock.mockImplementation(pagedSearch(120));
     pushMock.mockReset();
     window.sessionStorage.clear();
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
-    await userEvent.click(screen.getByRole("checkbox", { name: "Select all leads on this page" }));
     await userEvent.click(screen.getByRole("button", { name: /^Select all( [\d,]+ leads)?$/ }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("120 selected"));
     await userEvent.click(screen.getByRole("button", { name: "Add to campaign" }));
 
     expect(pushMock).toHaveBeenCalledWith("/campaigns/new");
-    expect(JSON.parse(window.sessionStorage.getItem("alphaleo.campaign-handoff") ?? "null")).toEqual({
-      filters: {},
-      personIds: null,
-      count: 120,
-    });
+    const saved = JSON.parse(window.sessionStorage.getItem("alphaleo.campaign-handoff") ?? "null");
+    expect(saved.personIds).toHaveLength(120);
+    expect(saved.count).toBe(120);
   });
 
   it("hides Add to campaign for an admin: only a rep creates campaigns", async () => {
@@ -646,18 +653,31 @@ describe("SearchScreen", () => {
     auth.role = "rep";
   });
 
-  it("applying new filters clears the selection", async () => {
-    searchMock.mockResolvedValue(answer([row("1"), row("2")], 2));
+  it("keeps ticked leads across filter changes; the header checkbox touches only shown rows", async () => {
+    // The fake search answers by industry filter, so each filter shows different leads.
+    searchMock.mockImplementation(async ({ body }: { body: { filters: { industries?: string[] } } }) => {
+      const industry = body.filters.industries?.[0];
+      if (industry === "Banking") return answer([row("3"), row("4")]);
+      return answer([row("1"), row("2")]);
+    });
     render(<SearchScreen />);
     await screen.findByRole("link", { name: "First1 Last" });
     await userEvent.click(screen.getByRole("checkbox", { name: "Select First1 Last" }));
-    expect(screen.getByRole("status")).toHaveTextContent("1 selected");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select First2 Last" }));
 
     await openFilters(/^Industry/);
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Pharma" }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Banking" }));
     await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
-    const bar = await screen.findByRole("status");
-    await waitFor(() => expect(bar).not.toHaveTextContent("selected"));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Select First3 Last" }));
+    const header = screen.getByRole<HTMLInputElement>("checkbox", { name: "Select all leads on this page" });
+    // The two leads ticked before the filter have no row now.
+    expect(screen.getByRole("status")).toHaveTextContent("3 selected (2 not shown)");
+    expect(header.indeterminate).toBe(true);
+
+    await userEvent.click(header);
+    expect(screen.getByRole("status")).toHaveTextContent("4 selected");
+    await userEvent.click(header);
+    expect(screen.getByRole("status")).toHaveTextContent("2 selected");
   });
 
   it("the filter panel has no status-flag controls, even when the server lists flags", async () => {

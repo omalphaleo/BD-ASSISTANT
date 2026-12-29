@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.ai.adapter import AiError, EmbeddingProvider, build_embedding_provider
 from app.ai.contracts import LeadFacts
 from app.ai.engine import retrieval_text
+from app.ai.lead_cleaning import known_industry
 from app.ai.retrieval import RetrievalQuery, embed_lead_query, score_candidates, select_supplied
 from app.config import Settings, get_settings
 from app.content.guidance import pick_industry_key, pick_size_key, resolve_profiles
@@ -38,6 +39,7 @@ def lead_facts_for_probe(person: Person, company: Company | None) -> LeadFacts:
     return LeadFacts(
         first_name=person.first_name,
         job_title=person.title,
+        department=person.department,
         industry=company.industry if company else None,
         employee_count=company.employee_count if company else None,
         technologies=tuple(company.technologies) if company else (),
@@ -84,6 +86,7 @@ def build_report(
         size=pick_size_key(db, lead.employee_count),
         industry=pick_industry_key(lead.industry),
         query_text=retrieval_text(lead, guidance),
+        allow_fallback=known_industry(lead.industry) is None,
     )
     lines = [
         f"query text: {query.query_text}",
@@ -101,7 +104,8 @@ def build_report(
         lines.append(f"the query embedding failed ({type(error).__name__}): nothing is supplied")
         return "\n".join(lines)
     scored = score_candidates(db, query, vector)
-    supplied = {entry.item.id for entry in select_supplied(scored, settings)}
+    chosen = select_supplied(scored, settings, allow_fallback=query.allow_fallback)
+    supplied = {entry.item.id for entry in chosen}
     lines.append(f"candidates: {len(scored)}; supplied: {len(supplied)}")
     lines += [
         f"{'SUPPLIED' if entry.item.id in supplied else 'left out':9} "

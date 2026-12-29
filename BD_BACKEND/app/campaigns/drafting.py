@@ -12,6 +12,7 @@ page, location, tagline, default title), read when a sequence is drafted or an e
 
 import logging
 import uuid
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
@@ -19,7 +20,6 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.ai.adapter import (
-    AiDraftAttemptsExhaustedError,
     AiInvalidOutputError,
     AiUnavailableError,
 )
@@ -80,7 +80,6 @@ class _Attempt:
     sequence: DraftedSequence | None
     outcomes: tuple[list[CheckOutcome], ...]
     failed: bool
-    retried: bool = False
 
 
 def build_lead_facts(person: Person, company: Company | None) -> LeadFacts:
@@ -176,9 +175,6 @@ def _attempt(
     """
     try:
         drafted = engine.draft_sequence(session, request)
-    except AiDraftAttemptsExhaustedError:
-        logger.warning("draft_invalid_output")
-        return _Attempt(sequence=None, outcomes=(), failed=True, retried=True)
     except AiInvalidOutputError:
         # Logged by class only: never the output, which may echo lead data.
         logger.warning("draft_invalid_output")
@@ -200,14 +196,13 @@ def _attempt(
         sequence=drafted,
         outcomes=_with_review_flags(outcomes, drafted.review_flags),
         failed=failed,
-        retried=drafted.draft_attempts > 0,
     )
 
 
 def _with_review_flags(
     outcomes: tuple[Sequence[CheckOutcome], ...], flags: Sequence[tuple[int, str]]
 ) -> tuple[Sequence[CheckOutcome], ...]:
-    """Show each still-unsupported statement as a warning on the sourced-claims check (T-697)."""
+    """Show each flagged fault as a warning on the sourced-claims check (T-697, T-703)."""
     if not flags:
         return outcomes
     result = []
@@ -228,6 +223,16 @@ def _with_review_flags(
             ]
         )
     return tuple(result)
+
+
+def _knowledge_usage(session: Session, campaign_id: uuid.UUID) -> dict[uuid.UUID, int]:
+    """How many of the campaign's sequences used each knowledge item (D-119)."""
+    stored = session.scalars(
+        select(EmailSequence.used_knowledge_item_ids)
+        .join(CampaignLead, CampaignLead.id == EmailSequence.campaign_lead_id)
+        .where(CampaignLead.campaign_id == campaign_id)
+    )
+    return Counter(uuid.UUID(str(i)) for ids in stored if isinstance(ids, list) for i in ids)
 
 
 def _store(session: Session, sequence: EmailSequence, attempt: _Attempt) -> None:
@@ -337,6 +342,16 @@ def finalize_campaign(session: Session, campaign_id: uuid.UUID) -> bool:
     return True
 
 
+def campaign_name_of(session: Session, sequence_id: uuid.UUID) -> str | None:
+    """The name of a sequence's campaign, or None when the sequence no longer exists."""
+    return session.scalar(
+        select(Campaign.name)
+        .join(CampaignLead, CampaignLead.campaign_id == Campaign.id)
+        .join(EmailSequence, EmailSequence.campaign_lead_id == CampaignLead.id)
+        .where(EmailSequence.id == sequence_id)
+    )
+
+
 def run_draft(
     session: Session,
     sequence_id: uuid.UUID,
@@ -382,25 +397,19 @@ def run_draft(
         lead=build_lead_facts(person, company),
         rep=build_rep_signature(owner, read_company_profile(session)),
         feedback=feedback,
+        campaign_name=campaign.name,
+        knowledge_usage=_knowledge_usage(session, campaign.id),
     )
 
     try:
         attempt = _attempt(session, engine, request, person.id)
-        # An engine that already retried its own drafts is not asked again (T-697).
-        if attempt.failed and not attempt.retried:
-            # One automatic regeneration, with the rep's feedback if there was any.
-            retry = _attempt(session, engine, request, person.id)
-            # Keep the first drafts only if the retry produced nothing usable while the first did;
-            # the sequence is "failed" either way, because both tries failed.
-            if retry.sequence is not None or attempt.sequence is None:
-                attempt = retry
     except AiUnavailableError:
         # Nothing was written yet; rolling back releases the row lock so a retry can run.
         session.rollback()
         raise
 
     _store(session, sequence, attempt)
-    # A statement the input does not support always needs a person (never auto-approved).
+    # A flagged draft always needs a person (never auto-approved).
     flagged = attempt.sequence is not None and bool(attempt.sequence.review_flags)
     sequence.status = (
         SequenceStatus.NEEDS_ATTENTION if attempt.failed or flagged else SequenceStatus.READY

@@ -41,12 +41,22 @@ Later: a Gemini API key (free tier for development on test data; paid before any
 
 ### AI provider: Groq or a local Ollama
 
-`AI_PROVIDER=groq` (the default) needs `GROQ_API_KEY`. `AI_PROVIDER=ollama` uses a model on your own machine and no key:
+`AI_PROVIDER=ollama` (set in `.env.example`) uses a model in the `ollama` container and needs no key. `AI_PROVIDER=groq` (used when unset) needs `GROQ_API_KEY`.
 
-1. Install [Ollama](https://ollama.com), start it and run `ollama pull qwen3.5:9b` (the default `OLLAMA_MODEL`; to use another model, pull it and name it there).
-2. In the root `.env` set `AI_PROVIDER=ollama` and, recommended, `AI_MAX_RETRIES=0`. Leave `OLLAMA_BASE_URL` unset: Compose uses `http://host.docker.internal:11434/v1` (a native backend defaults to `http://localhost:11434/v1`).
-3. `docker compose up -d --build api worker`.
-4. Check the container reaches Ollama (the image has no `curl`): `docker compose exec api python -c "import urllib.request; print(urllib.request.urlopen('http://host.docker.internal:11434/api/tags').read().decode())"`. The list must include the model in `OLLAMA_MODEL`.
+| Variable (root `.env`) | Example | Meaning |
+|---|---|---|
+| `OLLAMA_MODEL` | `qwen3.5:9b` | Model that is downloaded and asked (default `qwen3.5:9b`). |
+| `OLLAMA_BASE_URL` | `http://ollama:11434` | The compose service (default in Compose). A native backend uses `http://localhost:11434`. |
+| `OLLAMA_NUM_CTX` | `4096` | Context window of reply classification and email composition. |
+| `OLLAMA_NUM_THREAD` | `8` | CPU threads of the email tasks. |
+| `OLLAMA_KEEP_ALIVE` | `30m` | How long the model stays in memory when idle. |
+
+1. In the root `.env` set `AI_PROVIDER=ollama` and, recommended, `AI_MAX_RETRIES=0`. Remove any older `OLLAMA_BASE_URL` pointing at `host.docker.internal`.
+2. Quit an Ollama installed on the host: it uses the same port, 11434.
+3. `docker compose up -d --build db api worker`. This starts `ollama`, then `model-puller` downloads `OLLAMA_MODEL` (several GB the first time) and exits; `api` and `worker` wait for it. Follow it with `docker compose logs -f model-puller`.
+4. Check: `docker compose exec ollama ollama list` must show the model.
+
+To change the model or another setting, edit `.env` and run `docker compose up -d api worker` (no `--build`; `docker compose restart` does not re-read `.env`). Downloaded models stay in the `ollama_data` volume, outside the images. Docker needs enough memory for the model (give Docker Desktop well over its file size), and the container runs on the CPU. Port 11434 is published on all network interfaces and Ollama has no login, so anyone on your network can use it. `api` and `worker` wait for the model even with `AI_PROVIDER=groq`; add `--no-deps` to skip the Ollama services (start `db` first).
 
 Ollama provides no embeddings here, so knowledge retrieval uses approval order, as with Groq. The worker runs one job at a time, so a slow local draft delays queued sends and mail polling. The app sets the context size on every request (4096 tokens for the two email profiles, 8192 otherwise), so no server setting is needed. Ollama reloads a model when the size changes. The per-task parameters are in `TASK_PROFILES` in `app/ai/ollama.py`. To score stored drafts and export 10 for review (read only; the files hold lead data): `docker compose exec worker python -m app.campaigns.export_drafts logs/scores/drafts.json`, then `docker compose exec worker python -m app.ai.score_drafts logs/scores/drafts.json --out logs/scores`.
 

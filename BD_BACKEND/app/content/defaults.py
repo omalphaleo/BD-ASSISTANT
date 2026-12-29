@@ -362,11 +362,14 @@ DEFAULT_INDUSTRY_PROFILES: tuple[IndustryProfileDefaults, ...] = (
     ),
 )
 
-_GREETING_TEXT = f"Hi {FIRST_NAME_TOKEN},"
+# The greeting and the "Kind regards," line are app text, never AI text (D-118): the AI prompt
+# forbids greetings and sign-offs, so they cannot appear twice.
+_GREETING_TEXT = f"Hi {FIRST_NAME_TOKEN},\n\nI hope you are doing well."
 # The composer drops a signature line whose value is missing (for example no tagline), so the
 # quote marks around the tagline never stay behind alone. Existing rows keep their old text until
 # an admin edits them or uses "Restore default" (T-523).
 _SIGNATURE_CONTENT = (
+    "Kind regards,\n"
     "{rep_name}\n"
     "{rep_title_line}\n"
     "Website: {company_website}\n"
@@ -383,7 +386,7 @@ DEFAULT_STRUCTURES: tuple[StructureDefaults, ...] = (
         step=EmailStructureStep.FIRST_EMAIL,
         name="First email",
         min_words=80,
-        max_words=120,
+        max_words=170,
         sections=(
             SectionDefaults(
                 1,
@@ -398,25 +401,36 @@ DEFAULT_STRUCTURES: tuple[StructureDefaults, ...] = (
                 3,
                 "opening",
                 SectionKind.AI,
-                "Write 1 to 2 sentences specific to this lead (their role, company, or situation). "
-                "Do not include a greeting or salutation (e.g., 'Hi ...') because the greeting "
-                "is already inserted as a fixed section.",
+                'Write 1 to 2 sentences (25–35 words) tailored specifically to this lead\'s role '
+                '("job_title"), "role_family", and "company.name". Focus on a day-to-day '
+                "responsibility or decision typical of someone in that exact seat—vary the angle "
+                "across leads (e.g., open with a concise observation for executives, a sharp "
+                "question for managers/heads, or a workflow detail for specialists). Do not "
+                "repeat the same opening sentence structure or include a greeting/salutation. "
+                "(up to 700 characters)",
+                max_chars=700,
             ),
             SectionDefaults(
                 4,
                 "relevance",
                 SectionKind.AI,
-                "Write 2 to 3 sentences linking one Alphaleo offering to this lead's likely need. "
-                "You may use a supplied knowledge item with role offering when it fits; otherwise "
-                "write it without one.",
+                "Write 2 to 3 sentences (50–65 words) connecting one matching Alphaleo offering "
+                'to how it helps this specific role ("job_title") achieve the "guidance" angle. '
+                'Instead of mechanically listing every bullet in "guidance.details", pick the '
+                "1–2 details most relevant to this lead's function and explain the practical "
+                'impact in fresh, conversational phrasing. Do not use the word "likely" and do '
+                "not mention past clients or unprovided numbers. (up to 900 characters)",
+                max_chars=900,
             ),
             SectionDefaults(
                 5,
                 "proof_point",
                 SectionKind.AI,
-                "Optionally add one proof point taken only from a supplied knowledge item with "
-                "role proof, and only when it directly fits this lead's industry or need. Leave "
-                "this section out entirely when none fits.",
+                "Optionally add one short proof point taken strictly from a supplied knowledge "
+                'item with role "proof" that matches this lead\'s industry, role_family, or '
+                "guidance angle. If no matching proof item is provided, output null and omit "
+                "this section entirely. (up to 300 characters)",
+                max_chars=300,
                 is_optional=True,
             ),
             SectionDefaults(
@@ -433,16 +447,21 @@ DEFAULT_STRUCTURES: tuple[StructureDefaults, ...] = (
         step=EmailStructureStep.FOLLOW_UP_1,
         name="Follow-up 1",
         min_words=None,
-        max_words=70,
+        max_words=110,
         sections=(
             SectionDefaults(1, "greeting", SectionKind.FIXED, _GREETING_TEXT),
             SectionDefaults(
                 2,
                 "body",
                 SectionKind.AI,
-                "Write a concise follow-up message relevant to this lead's role and company. Do "
-                "not start with a greeting or salutation (e.g., 'Hi ...') and do not add a call "
-                "to action or signature—those sections are fixed and inserted automatically.",
+                "Write 2 to 3 concise sentences continuing the exact same thread from "
+                "first_email. Briefly tie back to the main topic introduced in first_email "
+                "without repeating its sentences, then add one fresh, practical angle tailored "
+                'to this lead\'s role ("job_title") and company ("company.name")—such as a '
+                "common workflow handoff, reporting nuance, or next-step benefit tied to the "
+                '"guidance" angle. Do not ask a question, make a request, or include a greeting, '
+                "call to action, or signature. (up to 550 characters)",
+                max_chars=550,
             ),
             SectionDefaults(
                 3,
@@ -458,16 +477,21 @@ DEFAULT_STRUCTURES: tuple[StructureDefaults, ...] = (
         step=EmailStructureStep.FOLLOW_UP_2,
         name="Follow-up 2",
         min_words=None,
-        max_words=50,
+        max_words=95,
         sections=(
             SectionDefaults(1, "greeting", SectionKind.FIXED, _GREETING_TEXT),
             SectionDefaults(
                 2,
                 "close",
                 SectionKind.AI,
-                "Write a concise follow-up message relevant to this lead's role and company. Do "
-                "not start with a greeting or salutation (e.g., 'Hi ...') and do not add a call "
-                "to action or signature—those sections are fixed and inserted automatically.",
+                "Write 1 to 2 concise sentences closing out the thread from first_email and "
+                'follow_up_1. Name the company ("company.name") and leave a single, distinct '
+                'takeaway relevant to this lead\'s role ("job_title") without repeating wording '
+                "from the earlier emails. Keep the tone polite and low-pressure so it leads "
+                "naturally into the fixed closing line. Do not ask a question, make a request, "
+                "offer to talk, or include a greeting, call to action, or signature. "
+                "(up to 450 characters)",
+                max_chars=450,
             ),
             SectionDefaults(
                 3,

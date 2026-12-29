@@ -4,7 +4,7 @@
  * Needed so the panel's behaviour cannot regress unnoticed: the two lists, the owner-only
  * buttons, saving the applied filters, rename, share, delete with a confirmation, a segment whose
  * saved filters are unsupported, refused changes, and that applying a segment runs a normal
- * search from page 1 with the selection cleared. The generated API client is faked, so no request
+ * search from page 1 with the selection kept. The generated API client is faked, so no request
  * is sent; every segment below is synthetic. The server, not these tests, owns the real
  * permission rules (they are tested in the backend).
  */
@@ -307,7 +307,7 @@ describe("SegmentPanel", () => {
 });
 
 describe("SearchScreen with segments", () => {
-  it("applying a segment searches with its filters from page 1 and clears the selection", async () => {
+  it("applying a segment searches with its filters from page 1 and keeps the selection", async () => {
     const item = {
       person_id: "p1", first_name: "First1", last_name: "Last", title: "CFO", seniority: null,
       city: null, state: null, country: null, company: null, primary_email: null, owner: null,
@@ -327,6 +327,6 @@ describe("SearchScreen with segments", () => {
         body: expect.objectContaining({ filters: { industries: ["Pharma"] }, offset: 0 }),
       }),
     );
-    await waitFor(() => expect(screen.getByRole("status")).not.toHaveTextContent("selected"));
+    expect(screen.getByRole("status")).toHaveTextContent("1 selected");
   });
 });

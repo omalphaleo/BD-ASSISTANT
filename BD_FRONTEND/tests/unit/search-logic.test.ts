@@ -2,7 +2,7 @@
  * Unit tests for the pure search helpers (task M3-A3).
  *
  * Needed so the filter rules (no flag both included and excluded, eligible-only versus
- * show-opted-out, revenue checks), the selection rules ("all matching" keeps the filter, not IDs)
+ * show-opted-out, revenue checks), the selection rules (a set of IDs that only its own toggles change)
  * and the display and sort helpers cannot regress unnoticed. No component is rendered and no
  * request is made; all data is synthetic.
  */
@@ -30,9 +30,8 @@ import {
 import {
   NO_SELECTION,
   isPageSelected,
-  isSelected,
-  selectAllMatching,
-  selectedCount,
+  isPagePartlySelected,
+  addToSelection,
   toggleRow,
   togglePage,
 } from "@/lib/search/selection";
@@ -95,28 +94,28 @@ describe("filters", () => {
 });
 
 describe("selection", () => {
-  it("toggling a row selects it and toggling again unselects it", () => {
+  it("toggling a row adds or removes only that lead", () => {
+    const two = toggleRow(toggleRow(NO_SELECTION, "a"), "b");
+    expect([...toggleRow(two, "a")]).toEqual(["b"]);
+  });
+
+  it("toggling the page adds and removes only the visible rows", () => {
+    // "x" stands for a lead the current filter hides.
+    const hidden = toggleRow(NO_SELECTION, "x");
+    const all = togglePage(hidden, ["a", "b"]);
+    expect([...all]).toEqual(["x", "a", "b"]);
+    expect([...togglePage(all, ["a", "b"])]).toEqual(["x"]);
+  });
+
+  it("the page is partly selected only when some visible rows are ticked", () => {
     const one = toggleRow(NO_SELECTION, "a");
-    expect(isSelected(one, "a")).toBe(true);
-    expect(selectedCount(one, 100)).toBe(1);
-    expect(isSelected(toggleRow(one, "a"), "a")).toBe(false);
+    expect(isPagePartlySelected(one, ["a", "b"])).toBe(true);
+    expect(isPagePartlySelected(one, ["a"])).toBe(false);
+    expect(isPagePartlySelected(one, ["b"])).toBe(false);
   });
 
-  it("select page selects every row, and a second toggle clears them", () => {
-    const page = ["a", "b", "c"];
-    const all = togglePage(NO_SELECTION, page);
-    expect(isPageSelected(all, page)).toBe(true);
-    expect(selectedCount(all, 100)).toBe(3);
-    expect(isPageSelected(togglePage(all, page), page)).toBe(false);
-  });
-
-  it("select all matching keeps the filters, counts the server total and ignores row toggles", () => {
-    const filters = { industries: ["Pharma"] };
-    const all = selectAllMatching(filters);
-    expect(all).toEqual({ kind: "all", filters });
-    expect(selectedCount(all, 321)).toBe(321);
-    expect(isSelected(all, "any-id")).toBe(true);
-    expect(toggleRow(all, "a")).toBe(all);
+  it("adding leads merges them without duplicates or removals", () => {
+    expect([...addToSelection(toggleRow(NO_SELECTION, "a"), ["a", "b"])]).toEqual(["a", "b"]);
   });
 
   it("an empty page is never reported as fully selected", () => {

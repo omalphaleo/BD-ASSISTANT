@@ -11932,3 +11932,627 @@ Follow-ups (2026-12-24, logged late), verbatim:
 
 Summary: Added lead cleaning, draft checks with up to 3 attempts, the drafting profile, local prompt v2 and the export and scoring scripts; no drafting job or model draft was run. 208 affected tests pass; the full suite was not completed after the last fixes (stopped for low memory).
 Status update: Completed (2026-12-24)
+
+## T-698: Why is the draft very poor on the manager's PC with qwen3.8:27b (2026-12-24)
+Prompt:
+> i saw the changes and i like whatever you did but when i run on my manager pc with model qwen3.8:27b it show very poor output why is it happen this is the draft which happen on my system with" [pasted draft A, subject "Salesforce solutions for <company>"] " and this is draft which happen in my manager pc with same code but different and good model " [pasted draft B] "
+> (Both pasted drafts contain lead names and companies, so they are not copied here.)
+
+Status: Needs input
+
+Summary: Explanation only. The manager-PC draft follows the new marketing angle but has about 50 AI words against a 72 minimum; the draft from this PC (9b) ignores the angle and its worker log shows opening_company still failing after 3 attempts. The manager PC's log was not available to confirm its violations.
+
+Status update: Needs input (2026-12-24)
+
+## T-699: Why does changing only the model change the output so much (2026-12-24)
+Prompt:
+> i want to know why i saw difference that much only change the model
+
+Status: Completed
+
+Summary: Explained that models follow the same instructions differently, and that the two drafts also differed in lead, database and random sampling, so it was not only the model.
+
+Status update: Completed (2026-12-24)
+
+## T-700: Fix draft-quality retry logic for larger models and make per-attempt logging clear (2026-12-24)
+Prompt:
+> so make my app like that if we use large model then there should be no difference an one thing in log file i can see that for one lead email compose job we get 3 output you can check log file and you know what's the issue also make sure that
+(That command was interrupted; the follow-up prompt below replaced it.)
+> Fix the email compose draft-quality retry logic so that larger models (like qwen3.8:27b) consistently produce full-length, specific outreach drafts instead of short, overly cautious ones, and make the per-attempt logging clear.
+> Follow this sequence strictly:
+> 1. Inspect first (do not edit yet): locate the email compose worker, the draft quality validator/scorer, the retry loop, and the prompt template. Check the recent worker logs for the compose job that produced 3 outputs for a single lead (`draft_quality` entries) and confirm why a short draft won over longer attempts and why 3 outputs were logged. Summarize what you found in a few bullet points.
+> 2. Update the draft quality & retry logic: rank length violations strictly worse than minor style/formatting violations so a too-short draft (below the 72-word minimum or with a middle paragraph well under 55-70 words) cannot beat a fuller draft with only minor issues; make retry feedback name the exact short paragraph, its word count and the target range (without inventing unverified facts); ensure the prompt gives concrete role-relevant angles (integration/data-flow specifics) so larger models don't run out of things to say; log each attempt (`attempt=1/3`, word counts, violations) and which attempt was selected and why.
+> 3. Verify: add/update unit tests for (a) short draft ranking below a fuller draft with a minor violation, (b) retry feedback naming the exact short paragraph and target count, (c) clear final selection logging. Run the test suite and show the passing output. Do NOT trigger any live email compose jobs or send emails.
+
+Status: Completed
+
+Summary: Ranked short drafts below full ones, made retry feedback name the short paragraph and target, added three talking points per role (local prompt v3), and logged every attempt and the selection. Full suite: 4932 passed, 1 failed (admin finalize, fails without these changes too), 3 skipped, 1 xfailed; no drafting job or email was run.
+
+Status update: Completed (2026-12-24)
+
+## T-701: Give a command to apply the changes without running the whole backend again (2026-12-24)
+Prompt:
+> i dont want to run backend again so give other command
+
+Status: Completed
+
+Summary: Gave commands that copy the new code into the running worker and restart only the worker, without a rebuild; not run by me.
+
+Status update: Completed (2026-12-24)
+
+## T-702: Single-call compose with strict retry gating, third-person fix, per-campaign generation logs (2026-12-24)
+
+**Prompt (verbatim):**
+
+> Fix three issues in the email compose worker, prompt, and generation logger based on the recent log output for run=51f7e76a (Mr. Baskar):
+>
+> 1. Inspect first (do not edit yet):
+>    - Locate the email compose retry loop, the draft quality validator, the system/user prompt template, and the Email Generation Log writer.
+>    - Confirm why run=51f7e76a made 3 calls and selected attempt 3 even though attempt 3 introduced a new `third_person` violation ("where Mr. Baskar manages marketing initiatives") and still had `relevance_short` (42 words vs 55-70 target).
+>    - Summarize what you found briefly before editing.
+>
+> 2. Implement the fixes:
+>    - Single-call default with strict retry gating: Make a single LLM call per lead compose job. Only trigger a retry (up to max 3 attempts) if the call fails or breaks a critical rule; if the output is already acceptable, stop immediately and return it without running extra calls.
+>    - Fix third-person lead references in the prompt: Strengthen the prompt rules and add a concise negative/positive example so the model never refers to the lead by name in the third person (e.g., forbidden: "where Mr. Baskar manages marketing initiatives"; required: "where you manage marketing initiatives"). Also make sure `third_person` violations are strictly penalized in scoring so a draft with a third-person reference cannot silently win over a clean draft.
+>    - Organize logs into campaign folders: Update the Email Generation Log writer to create a subfolder per campaign (e.g., `<log_dir>/<campaign_slug_or_id>/`) and save each generation log inside its campaign's folder rather than appending everything into one flat file. Ensure safe handling when a draft has no campaign (fallback to e.g. `uncategorized/`).
+>
+> 3. Verify:
+>    - Add/update unit tests covering: (a) stopping after 1 call when the first attempt passes, (b) retrying only on failure up to max 3, (c) rejecting/penalizing third-person lead-name usage, and (d) writing logs into the correct per-campaign subfolder.
+>    - Run the test suite and show the passing output. Do NOT run live LLM compose jobs or send any emails.
+
+Status: Completed
+
+Summary: A local draft is redrafted only on a critical fault; a titled or bare lead name counts as third person, ranks below length faults and is flagged for review; prompt LOCAL@4; generation logs go to logs/<campaign id>/ or uncategorized/. Full suite 4945 passed, 1 failure also present on HEAD (test_admin_finalize); no live model call or email.
+Status update: Completed (2026-12-24)
+
+## T-703: One LLM call per compose job; retry only on call failure or invalid JSON (2026-12-24)
+
+**Prompt (verbatim):**
+
+> Remove the smart/quality-based retry logic from the email compose worker.
+>
+> Change the behavior to:
+> 1. Make only 1 LLM call per lead compose job.
+> 2. Do NOT retry based on draft quality, word count, sentence count, third-person name usage, or any other content/style violation.
+> 3. Only retry (max 3 attempts) if the LLM call itself fails (network/timeout error) or returns invalid/unparseable JSON.
+> 4. Keep the existing quality checks solely as non-blocking warnings/flags (e.g., marking a sequence as needing attention if it has `third_person` or other issues) — do not re-call the model to fix them.
+> 5. Keep the campaign-folder logging (`logs/<campaign_id>/email_generation_log.md` and `logs/uncategorized/`) and the v4 prompt changes as they are.
+>
+> Update the relevant unit tests to match the single-call behavior, run the AI test files to verify they pass, and do NOT trigger any live compose jobs or send emails.
+
+Status: Completed
+
+Summary: One model call per compose job; repeated (3 calls at most) only for a failed call or unusable answer; quality faults only flag the sequence; removed the draft job's redraft (departs from D-086, not yet amended) and lowered the job retry to 3 tries. Full suite 4935 passed, 1 failure already on HEAD (test_admin_finalize); no live model call or email.
+Status update: Completed (2026-12-24)
+
+## T-704: Run all backend and frontend tests and fix failures (2026-12-28)
+Prompt:
+> run all the test cases backend frontend both if any fails come please fix it
+
+Status: Completed
+
+Summary: Ran ruff, pytest, tsc, ESLint, Vitest and the API client check. Fixed 2 lint errors, a stale admin-finalize test (T-637 hides rep drafts) and ruff cache failure in check.sh; full pytest was 4935 passed before the test fix, affected files 33 passed after. Playwright not run.
+Status update: Completed (2026-12-28)
+
+## T-705: Consultative outreach prompt and seed upgrade, gated; Step 1 inspect (2026-12-28)
+Prompt:
+> We are upgrading the cold outreach generation prompt and seed files in BD-ASSISTENT so AI-generated emails match a consultative, value-first B2B style (personalized to the lead's role/company, scannable value bullets, zero robotic phrasing) while staying consistent across both qwen3.5:9b and qwen3.8:27b.
+>
+> Do NOT hardcode sample emails. Use them only as structural guidance.
+>
+> Follow our gated step-by-step workflow and codebase documentation standards (2–3 line file headers, docstrings, inline comments). Stop and show me your plan/diffs after each step.
+>
+> STEP 1 — Inspect (Read-only)
+>
+> Locate and list:
+>
+> 1. The system prompt template that builds the JSON request for first_email, follow_up_1, and follow_up_2.
+>
+> 2. The seed file(s) containing default Email Voice, Company Size profiles, Industry profiles (especially IT/Services, Hospitality, General), and Email Structures (word_limits, section instructions).
+>
+> 3. Any retry/scoring logic that validates generated sections (word count, banned words, sentence count).
+>
+> Report the exact file paths and current values, then wait for my approval.
+>
+> STEP 2 — Update System Prompt for Model Consistency (9b & 27b)
+>
+> Modify the system prompt so smaller (9b) and larger (27b) models produce nearly identical structure and tone:
+>
+> - Remove rigid "exactly X sentences" and hyper-narrow word-band rules (e.g., "55 to 70 words in exactly 3 sentences") that cause 9b and 27b to diverge. Replace them with clear structural goals:
+>
+>   - subject: 60 chars or fewer, question or benefit-led, naming the company or role topic.
+>
+>   - opening: 1–2 short, conversational sentences linking the lead's role/company to a practical business context. Never use "likely". Never state unverified problems as fact.
+>
+>   - relevance: Start with 1 short intro sentence explaining how Alphaleo helps this type of team/company, followed by 3–4 short, scannable bullet points ("- ...") describing concrete ways Salesforce/integrations help based ONLY on guidance.details and offerings.
+>
+>   - follow_up_1 (body): 1 short new angle adding practical value without repeating first_email.
+>
+>   - follow_up_2 (close): 1 concise closing angle tying back to Alphaleo's managed support/custom setup without pressure.
+>
+> - Keep all strict safety rules: no greetings/salutations (the app inserts "Hi {first_name},"), no sign-offs/CTAs/links/signatures/placeholders, no invented numbers/clients/results, no banned_phrases.
+>
+> - Remove the word "seamless" from the default Voice differentiator OR remove it from the hardcoded banned list so the prompt does not contradict itself.
+>
+> Show the diff and wait for my approval.
+>
+> STEP 3 — Update Seed Files (Email Structures & Industry Profiles)
+>
+> Update the seed defaults so fresh databases match the consultative structure:
+>
+> - First Email word_limits: total_min: 110, total_max: 190 (so the AI has room for a warm opening + 3–4 short bullets alongside the fixed greeting/CTA/signature).
+>
+> - Update section instructions for subject, opening, relevance, body, and close to match Step 2.
+>
+> - Enrich the IT/Services and Hospitality industry profile seed entries with consultative angles and detail bullets (e.g., lead/account visibility, pipeline-to-delivery handoffs, ERP/system integrations, automated follow-ups, guest interaction centralization) without hardcoding copy.
+>
+> Show the diff and wait for my approval.
+>
+> STEP 4 — Update Scoring / Retry Checks & Verify
+>
+> Ensure any automated quality/length checks in the backend accept the new bulleted `relevance` format and updated word_limits without triggering unnecessary retries. Add or update tests and show the test results.
+
+Status: Needs input
+
+Summary: Step 1 inspected (read-only): prompts in app/ai/drafting.py, seeds in app/content/defaults.py, checks in draft_rules.py and validators.py. Found that local-model payload overrides industry/size guidance and the relevance instruction, and that 110-190 words departs from D-084.
+Status update: Needs input (2026-12-28)
+
+## T-706: Consultative upgrade Step 2: system prompt and local payload (2026-12-28)
+Prompt:
+> approve
+
+Status: Completed
+
+Summary: Step 2 done: prompts EMAIL_DRAFT_SEQUENCE@6 and LOCAL@5 (shapes, bulleted relevance), industry name and offerings sent to local models, four role talking points, "seamless" removed from the default differentiator. Ruff and full backend pytest passed (4937 passed, 4 skipped, 1 xfailed); no live model call.
+Status update: Completed (2026-12-28)
+
+## T-707: Consultative upgrade Step 3: seed structures and industry profiles (2026-12-28)
+Prompt:
+> step 3
+
+Status: Completed
+
+## T-708: Containerised Ollama service and env-driven model name (2026-12-28)
+Prompt:
+> Update our Docker setup and LLM client so the Qwen model runs inside a containerized Ollama service (not on the host) and the model name is read from `.env` (`OLLAMA_MODEL`) without rebuilding the application Docker image.
+>
+> Requirements:
+> 1. Add/update `docker-compose.yml` with:
+>    - `ollama` service using `ollama/ollama:latest`, port `11434:11434`, persistent volume `ollama_data:/root/.ollama`, and `OLLAMA_KEEP_ALIVE` from `.env`.
+>    - `model-puller` one-shot service using `ollama/ollama:latest` with `OLLAMA_HOST=http://ollama:11434` that waits for `ollama` to become ready and runs `ollama pull "$OLLAMA_MODEL"`.
+>    - `email-app` service using `env_file: [.env]` and `depends_on: model-puller: condition: service_completed_successfully` (do not bake model weights into `Dockerfile`).
+> 2. Update `.env.example` (and document in README) with:
+>    - `OLLAMA_MODEL=qwen3.5:9b`
+>    - `OLLAMA_BASE_URL=http://ollama:11434`
+>    - `OLLAMA_NUM_CTX=4096`
+>    - `OLLAMA_NUM_THREAD=8`
+>    - `OLLAMA_KEEP_ALIVE=30m`
+> 3. Update the centralized inference config/profiles module (`llmProfiles.ts` / `llm_profiles.py` or equivalent) so both `EMAIL_CLASSIFICATION` and `EMAIL_COMPOSITION` resolve `model` dynamically from `process.env.OLLAMA_MODEL` / `os.getenv("OLLAMA_MODEL")` (defaulting to `"qwen3.5:9b"`) and `baseUrl` from `OLLAMA_BASE_URL`, while keeping all existing task-specific inference parameters (`think`, `temperature`, `top_p`, `repeat_penalty`, `num_predict`, `format`, `num_ctx`, `num_thread`) intact.
+> 4. Do not hardcode model names inside service files or endpoints; add/update tests to verify `.env` model overrides work for both profiles.
+
+Status: Completed
+
+Summary (T-708): Added `ollama` and `model-puller` to Compose; `api` and `worker` (the "email-app") use `env_file` and wait for the pull; added `OLLAMA_NUM_CTX`/`OLLAMA_NUM_THREAD` and `.env` override tests; `check.sh` pytest uses `--no-deps`. Backend pytest: 4940 passed, 1 failed, and ruff 4 errors, all in other uncommitted work; the Ollama containers were not started.
+Status update: Completed (2026-12-28)
+
+## T-709: How the local model starts running (2026-12-28)
+Prompt:
+> how model start running
+> ?
+
+Status: Completed
+
+Summary: Explained the start-up order (ollama, model-puller, api and worker; the model loads on the first request) and the commands to start and check it.
+Status update: Completed (2026-12-28)
+
+Summary: Step 3 done: first email 90-190 words, new section instructions, Hospitality and IT/Services guidance without example phrases; no migration. Ruff clean and full backend pytest 4941 passed, 4 skipped, 1 xfailed (the Step 2 "ruff passes" report was wrong: one import-order error, now fixed).
+Status update: Completed (2026-12-28)
+
+## T-708: Consultative upgrade Step 4: checks for bulleted relevance (2026-12-28)
+Prompt:
+> approved
+
+Status: Completed
+
+Summary: Step 4 done: relevance checked as one intro sentence plus 3-4 "- " lines, bullet markers not counted as words, default limits 82-182. Full backend pytest 4948 passed, 4 skipped, 1 xfailed; then one long test line was wrapped, ruff clean and that file 7 passed. No live model call.
+Status update: Completed (2026-12-28)
+
+## T-710: Check login throttling data for one account that cannot sign in (2026-12-28)
+
+**Prompt:**
+> om.s@alphaleo.tech is not opening check in loginthrottling data is it there or not ?
+
+Status: Completed
+
+**Summary:** Read-only check: the account is active but throttled (no throttle table; 5 `auth.login_failed` bad_password rows in `audit_log` within 15 minutes, then 2 `auth.login_throttled`). Block lifts about 12:19 IST; nothing was changed.
+
+**Status update:** Completed (2026-12-28)
+
+## T-711: Lift the login block so the user can try again (2026-12-28)
+
+**Prompt:**
+> remove it want to try it again
+
+Status: Completed
+
+**Summary:** Did not delete audit rows (the table is append-only by trigger); waited for the 15-minute window to pass so the account block expired on its own.
+
+**Status update:** Completed (2026-12-28)
+
+## T-712: Raise the failed-login limit from 5 to 10 (2026-12-28)
+
+**Prompt:**
+> change 5 tries to 10 tries
+
+Status: Completed
+
+**Summary:** Set `LOGIN_MAX_FAILURES_PER_ACCOUNT=10` in the local root `.env` and recreated the api container; the running value is 10. Code default stays 5 and no other environment changes.
+
+**Status update:** Completed (2026-12-28)
+
+## T-713: Check whether the model is running (2026-12-28)
+Prompt:
+> check model runing
+
+Status: Completed
+
+Summary: Ollama is healthy and qwen3.5:9b answered a test prompt on CPU; loading took about 199 s, longer than the 120 s default timeout.
+Status update: Completed (2026-12-28)
+
+## T-709: One rule set, 110-185 words and quality retries for cold drafts (2026-12-28)
+Prompt:
+> Do NOT stop for approval or ask questions. Complete in one pass: merge the two system prompt rule sets into one; replace "seamless" with "reliable"; require Alphaleo in the opening; relevance = 1 lead-in plus 3 "- " bullets under ~12 words; follow-ups name the company with no questions or CTAs; first email 110-185 words, follow-ups 75 and 55; section instructions match the prompt word for word; find why run=e65421ad stopped at attempt 1/3 and retry up to 3 times on first_length, relevance_format, follow_up_company, keeping the lowest-violation draft; update tests, run them, report diffs and counts. (pasted brief, condensed)
+
+Status: Needs input
+
+## T-710: Can this session's changes be removed? (2026-12-28)
+Prompt:
+> is it possible to you too remove all changes what you do in this session ?
+
+Status: Needs input
+
+Summary: Yes: this session's edits can be undone while keeping earlier and other uncommitted work; nothing reverted yet.
+Status update: Needs input (2026-12-28)
+
+## T-711: Revert this session's changes (2026-12-28)
+Prompt:
+> do it please
+
+Status: Completed
+
+Summary: Reverted the code, test and doc edits of T-705 to T-709, keeping earlier and other-session changes; ruff clean, 4937 passed, 4 skipped, 1 xfailed, 1 import test failed only with the container's UPLOAD_DIR set (file passes 33/33 without it). This also ends T-709, left unfinished.
+Status update: Completed (2026-12-28)
+
+## T-712: Restart api and worker (2026-12-28)
+Prompt:
+> docker compose up -d api worker
+
+Status: Completed
+
+Summary: Restarted api and worker; both running the reverted code (prompt v5, local v4).
+Status update: Completed (2026-12-28)
+
+## T-713: Fixed greeting and sign-off, prompt personalisation, retry check, verify (gated) (2026-12-28)
+Prompt:
+> Work in sequential gated steps. Stop and wait for my approval after each step before making the next edit.
+>
+> ### Step 1: Update fixed greeting & sign-off in app templates (NOT the AI prompt)
+> - Inspect the email assembly / greeting / signature templates in the backend (where the fixed greeting, CTA, signature, and footer are inserted).
+> - Update the fixed opening greeting line so it includes "I hope you are doing well." right after the salutation (e.g., "Hi {first_name},\n\nI hope you are doing well.").
+> - Update the fixed sign-off/signature line to use "Kind regards," before the sender name/signature.
+> - Do NOT ask the AI model to generate these lines; keep the system prompt rule forbidding AI-generated greetings and sign-offs so they aren't duplicated.
+> - Show me the diff and wait for approval.
+>
+> ### Step 2: Fix prompt rules to reduce boilerplate & enforce real personalization
+> - Update the email generation prompt (and bump prompt version) so that:
+>   1. When `lead.job_title` is present (e.g., "CRM Manager"), the `opening` MUST explicitly reference that role and connect it to how that role operates inside `company.name`.
+>   2. When `company.industry` is "Unknown" or empty, allow the model to reference the company's name and obvious domain context *carefully without inventing numbers, clients, or tools* (instead of forcing two identical generic paragraphs).
+>   3. Stop requiring `relevance` to blindly rewrite all 3 `guidance.details` bullets verbatim in every email. Instead, let it select and frame the 2–3 most relevant points around the lead's `job_title` / `role_family` and `company.name`, while still staying within 55–70 words and 3 sentences.
+>   4. Keep the banned words rule explicit ("likely", "streamline", "seamless", "boost", "operational efficiency") and explicitly remind the model to include the full `company.name` in `opening`, `follow_up_1`, and `follow_up_2`.
+> - Show me the exact prompt diff and wait for approval.
+>
+> ### Step 3: Check retry/violation handling
+> - Inspect why runs `3a270d1a` (Rishab) and `8b9379cf` (Yegnesh) selected `attempt=1/3` ("first usable answer") even though they had violations (`banned_word`, `relevance_short`, `first_length`, `follow_up_company`).
+> - Report the exact condition preventing retries (do not rewrite retry logic without showing me first).
+> - Follow repo documentation standards (2–3 line file headers if creating files, docstrings, inline comments for any changed logic).
+>
+> ### Step 4: Verify
+> - Re-run the AI/email generation tests and lint.
+> - Report exact pass/fail counts and any pre-existing failures separately.
+
+Status: Needs input
+
+## T-714: Investigate why email generation is not completing (2026-12-28)
+
+**Prompt:** check log and tell me what went wrong i generate a email it doesnot generate till now
+
+Status: Completed
+
+Summary (T-713): Step 1 done: fixed greeting gains "I hope you are doing well.", signature starts with "Kind regards," (D-118), migration 0053 (not yet applied) and renderer fix added; ruff clean, affected files 70 passed; full run before test updates 4933 passed, 7 failed (5 old-text tests since updated, 2 login-throttle env-dependent), 4 skipped, 1 xfailed. Steps 2-4 await approval.
+Status update (T-713): Needs input (2026-12-28)
+
+Summary: Email was not broken: draft job 16278 waited about 10.5 min behind a knowledge-processing job (one-job-at-a-time worker), then finished at 08:40:32 UTC as needs_attention (rule violations).
+Also found an orphaned draft job (543, since 2026-12-24) leaving one sequence in generating. No code or data changed.
+
+Status update: Completed (2026-12-28)
+
+## T-715: Step 1 approved; prepare the Step 2 prompt diff (T-713) (2026-12-28)
+Prompt:
+> approved
+
+Status: Needs input
+
+Summary (T-715): Proposed the Step 2 prompt diff (local prompt v4 to v5) for review; nothing in the prompt or code was changed.
+Status update (T-715): Needs input (2026-12-28)
+
+## T-716: Step 2 approved; apply the local prompt v5, then check retry handling (T-713) (2026-12-28)
+Prompt:
+> approved
+
+Status: Needs input
+
+## T-717: Check knowledge jobs queued ahead of email generation (2026-12-28)
+
+**Prompt:** check again, how many knowledge processing job is ahead of email geneatation
+
+Status: Completed
+
+Summary (T-716): Applied local prompt v5 (ruff clean, AI tests 500 passed, 1 skipped). Step 3: runs 3a270d1a and 8b9379cf were not retried because first_usable_answer returns on any answer that parses, and violations are checked only afterwards (T-703 design); no retry code changed.
+Status update (T-716): Needs input (2026-12-28)
+
+Summary: At 08:53 UTC one knowledge job (16362) is running ahead of any new email request; the last email (sequence bd4348b4) finished at 08:53:06 as needs_attention.
+
+Status update: Completed (2026-12-28)
+
+## T-718: Why no proof point in composed emails (2026-12-28)
+Prompt:
+> why is proof point is not come in email generation there is content in knowledge base but it does not show nothing in composed mai
+
+Status: Completed
+
+Summary (T-718): No proof point because no logged prompt had a knowledge item: items were first approved at 08:17 UTC (vectors from 08:21), and leads with Unknown industry mostly score below the 0.45 threshold. The proof point is also optional for the model. No code or data changed.
+Status update (T-718): Completed (2026-12-28)
+
+## T-719: Gated steps to use knowledge_items in email generation (2026-12-28)
+
+Status: Needs input
+
+Prompt (verbatim):
+
+> Work in sequential gated steps. Stop and wait for my approval after each step before moving on.
+>
+> ### Step 1: Fix empty `knowledge_items` retrieval
+> - Inspect the code that builds the `knowledge_items` array before calling the email generation LLM.
+> - Find out why `knowledge_items` is `[]` in every run (`3a270d1a`, `8b9379cf`, `d56a9429`, `042f4cc3`, `6b033e49`) — e.g., strict industry matching when `company.industry == "Unknown"`, missing seed items, or query filtering.
+> - Update the retrieval logic so relevant knowledge base items are still passed as background reference even when `company.industry` is `"Unknown"` or `null` (match by `role_family`, `job_title`, `offerings`, or general fallback items).
+> - Show me what was blocking retrieval and the diff. Wait for approval.
+>
+> ### Step 2: Update the system prompt to use `knowledge_items` as reference ONLY (no case studies)
+> - Update the prompt rules (and bump prompt version) so that:
+>   1. `knowledge_items` are used **only as background reference** to shape relevance, phrasing, and concrete capabilities tailored to the lead's role and company.
+>   2. Do NOT tell a case study story, do NOT name past clients, and do NOT cite case-study metrics/results from `knowledge_items` unless explicitly requested. Just borrow the relevant capability/context naturally in 1–2 phrases.
+>   3. Set `proof_point` back to `"optional": true` so the model omits it (`null`) instead of emitting an empty string when no proof point is used.
+>   4. Require `relevance` to vary naturally based on the lead's `job_title`/`role_family` + retrieved `knowledge_items` reference instead of parroting the same three `guidance.details` bullets verbatim across every email.
+>   5. Keep `follow_up_1` and `follow_up_2` strictly including `company.name` and free of questions/requests (`follow_up_company`, `follow_up_request`).
+>   6. Keep the greeting/sign-off rule intact (fixed app template handles `"I hope you are doing well."` and `"Kind regards,"`).
+> - Show me the prompt diff and wait for approval.
+>
+> ### Step 3: Verify with tests and a sample dry-run payload
+> - Run lint and the AI/email generation tests.
+> - Print one sample constructed user JSON payload (for a lead with `industry: "Unknown"`) showing that `knowledge_items` is now non-empty.
+> - Report exact pass/fail counts and stop.
+
+## T-720: Recheck knowledge jobs queued ahead of email generation (2026-12-28)
+
+**Prompt:**  check again, how many knowledge processing job is ahead of email geneatation
+
+Status: Completed
+
+Summary (T-720): At 09:07 UTC one knowledge job (16397, started 09:00) was running ahead of one waiting email job (16404).
+
+Status update (T-720): Completed (2026-12-28)
+
+## T-721: Recheck knowledge jobs ahead of email generation (2026-12-28)
+
+**Prompt:**  check again, how many knowledge processing job is ahead of email geneatation
+
+Status: Completed
+
+Summary (Step 1 only): knowledge_items was empty because the KB had no items for the first two runs and the other three scored just under the 0.45 threshold on a near-empty ranking text. Retrieval now ranks by job title, role family and angle, and supplies the best-ranked items when the industry is unknown; 4945 tests pass, 2 login-throttle tests fail only because of a local env override. Steps 2 and 3 not started.
+
+Status update: Needs input (2026-12-28): waiting for approval of Step 1.
+
+## T-720: Approve all steps and finish quickly (2026-12-28)
+
+Status: Completed
+
+Prompt (verbatim):
+
+> approve all step and do fast
+
+Summary: Steps 2 and 3 done: prompts EMAIL_DRAFT_SEQUENCE@6 and LOCAL@6 use knowledge items as reference only, migration 0054 makes proof_point optional, api and worker restarted. Ruff clean, 1382 AI/email tests passed, 1 skipped; a sample payload for an "Unknown" industry lead holds 2 knowledge items. No live draft was generated.
+
+Status update: Completed (2026-12-28).
+
+## T-722: Are proof_point and relevance merged, same proof point in many emails (2026-12-28)
+
+Status: Needs input
+
+Prompt (verbatim):
+
+> are you include proof-point and relevance in one ??? i show in multiple mail i got same proof-point
+
+Summary (T-722): proof_point and relevance are separate sections. proof_point was set back to required at 10:34 UTC, so the model copies a knowledge item into it, and leads with no industry or title retrieve the same items. No code changed; a code-level fix was offered.
+
+Status update (T-722): Needs input (2026-12-28).
+
+## T-723: Varied 2-3 line proof points and tolerant length limits (2026-12-28)
+
+Status: Completed
+
+Prompt (verbatim):
+
+> No—proof points should be included, but they need to be different for each lead. When I generate 2–3 emails, they show the same proof point with the exact same wording. Why is this happening?
+>
+> Also, the email content is inconsistent—sometimes the composition is good, and other times it is weak or repetitive in style and wording. Proof points should be 2–3 lines long, not just a single line.
+>
+> Finally, I set the limit to 60 characters, and it still shows a length-limit error even for much shorter text. If the text exceeds the limit by just 7–8 characters, it shouldn't be flagged as "needs attention"—that small overage is tolerable. It should only be flagged when it goes way over the limit (for example, 70–80 words when the limit is 60 words).
+
+Summary (T-723): Proof points are now 2 sentences, required when a proof item exists and rotated across a campaign's leads; migration 0055 raises its limit to 300 characters; character limits are flagged only beyond 30% over. Prompts are @7; 4951 tests pass, the 2 known login-throttle failures remain; no live draft generated.
+
+Status update (T-723): Completed (2026-12-28).
+
+## T-724: Replace email section instructions and sync the length checks (2026-12-29)
+Date: 2026-12-29
+Prompt (verbatim):
+~~~text
+Update the cold outreach content/seed file (where the prompt instructions for `first_email`, `follow_up_1`, and `follow_up_2` live) AND update the 9 validation checks so their length limits match the new instructions exactly.
+
+### 1. Replace the Email Section Instructions
+
+Replace the existing prompt instructions in the content/seed file with the exact text below:
+
+- **First email — Opening** (max 700 chars):
+  > Write 1 to 2 sentences (25–35 words) tailored specifically to this lead's role ("job_title"), "role_family", and "company.name". Focus on a day-to-day responsibility or decision typical of someone in that exact seat—vary the angle across leads (e.g., open with a concise observation for executives, a sharp question for managers/heads, or a workflow detail for specialists). Do not repeat the same opening sentence structure or include a greeting/salutation. (up to 700 characters)
+
+- **First email — Relevance** (max 900 chars):
+  > Write 2 to 3 sentences (50–65 words) connecting one matching Alphaleo offering to how it helps this specific role ("job_title") achieve the "guidance" angle. Instead of mechanically listing every bullet in "guidance.details", pick the 1–2 details most relevant to this lead's function and explain the practical impact in fresh, conversational phrasing. Do not use the word "likely" and do not mention past clients or unprovided numbers. (up to 900 characters)
+
+- **First email — Proof point** (max 300 chars):
+  > Optionally add one short proof point taken strictly from a supplied knowledge item with role "proof" that matches this lead's industry, role_family, or guidance angle. If no matching proof item is provided, output null and omit this section entirely. (up to 300 characters)
+
+- **Follow-up 1 — Body** (max 550 chars):
+  > Write 2 to 3 concise sentences continuing the exact same thread from first_email. Briefly tie back to the main topic introduced in first_email without repeating its sentences, then add one fresh, practical angle tailored to this lead's role ("job_title") and company ("company.name")—such as a common workflow handoff, reporting nuance, or next-step benefit tied to the "guidance" angle. Do not ask a question, make a request, or include a greeting, call to action, or signature. (up to 550 characters)
+
+- **Follow-up 2 — Closing content** (max 450 chars):
+  > Write 1 to 2 concise sentences closing out the thread from first_email and follow_up_1. Name the company ("company.name") and leave a single, distinct takeaway relevant to this lead's role ("job_title") without repeating wording from the earlier emails. Keep the tone polite and low-pressure so it leads naturally into the fixed closing line. Do not ask a question, make a request, offer to talk, or include a greeting, call to action, or signature. (up to 450 characters)
+
+### 2. Sync the 9 Validation Checks (Length Rules)
+
+Locate the validator file containing the 9 checks and update every length check to match the new character limits above (counting characters, not words, and leaving existing non-length checks untouched):
+
+- **First email — Opening**: max `700` characters
+- **First email — Relevance**: max `900` characters
+- **First email — Proof point**: max `300` characters (skip/pass when `null` or omitted)
+- **Follow-up 1 — Body**: max `550` characters
+- **Follow-up 2 — Closing content**: max `450` characters
+
+Also check if any composite/total length checks in the 9 checks (e.g., `first_length`, `relevance_short`, `follow_up_1_length`, `follow_up_2_length`) reference the old limits or word counts—recalculate or align them so a draft that satisfies the section limits above is never flagged as failing a stale limit. Add a small grace tolerance (e.g., +7–8 characters) only if the validator already enforces hard character cutoffs that flag slight overages as `needs_attention`.
+
+### 3. Constraints & Documentation
+- Do not change UI layout, unrelated prompt rules, or database schemas (only update the seed/content file, validator constants/logic, and any affected tests).
+- Preserve the repository's documentation standards: keep/update the 2–3 line file header explaining purpose and dependencies, plus docstrings and concise inline comments for any changed validation logic.
+- Update or add unit tests covering both within-limit and over-limit cases for each of the updated length rules.
+
+### 4. Output
+After making the changes, summarize:
+1. Exact files modified.
+2. Old vs. new values for every updated length check in the 9 checks.
+3. Test command run and pass/fail result.
+~~~
+Status: Completed
+
+## T-725: Email generation logs in logs/email_generation, named by campaign (2026-12-29)
+
+**Prompt:**
+> make folder email generation in logs folder and store email generation log by campaign name not by id
+
+Status: Completed
+
+Summary (T-724): New section instructions and character limits (700/900/300/550/450) seeded and migrated (0056), both validator layers aligned, instruction overrides removed, D-120 recorded, prompt v8. Last full run: 4971 passed, 2 failed (my new migration test, since fixed; a pre-existing timing flake in test_import_upload); my affected files then 155 passed.
+
+Status update (T-724): Completed (2026-12-29).
+
+**Summary:** AI generation logs now go to `BD_BACKEND/logs/email_generation/<campaign name>.md` (`uncategorized.md` without a campaign), with unsafe file-name characters replaced; tests and docs updated.
+Ruff clean; pytest 4977 passed, 2 failed in `tests/test_login_throttle.py` (login limit 10 vs 5, not touched by this task). Old id folders left in place.
+
+**Status update:** Completed (2026-12-29)
+
+## T-726: Cross-filter lead selection persistence on Leads page (Step 1 audit) (2026-12-29)
+
+**Prompt:**
+
+> Task: Fix cross-filter lead selection persistence on the Leads page in BD-ASSISTANT.
+>
+> Currently, selecting leads under one filter (e.g., Industry A), clearing the filter, and applying another filter (e.g., Industry B) wipes out the previously selected leads. Filtering should only change what is visible on screen—not what is selected.
+>
+> Please execute this in sequential, gated steps. Stop and wait for my approval after each step before moving to the next.
+>
+> ---
+> ### Step 1: Audit current selection state (Read-only)
+> Locate the Leads page component(s) and its selection/filter logic. Report back:
+> 1. Where `selectedIds` (or equivalent state) is stored and how it is updated on row toggle and "Select all" toggle.
+> 2. Any `useEffect`, callback, or derived logic that clears, overwrites, or intersects `selectedIds` when filters, search, or the fetched `leads` list change.
+> 3. How bulk actions (e.g., "Assign to", etc.) read the selected lead IDs—confirm whether they use the full selected set or only the currently rendered rows.
+> 4. Confirm whether any "Clear selection" button currently exists.
+>
+> Wait for my approval before editing any files.
+>
+> ---
+> ### Step 2: Implement persistent cross-filter selection
+> Update the Leads page logic so that:
+> 1. `selectedIds` persists across filter changes, clearing filters, search changes, and pagination. Remove any automatic reset triggered by filter or list changes.
+> 2. Individual row checkboxes add/remove only that lead's ID from `selectedIds` without touching other IDs.
+> 3. The header **"Select all"** checkbox is scoped strictly to the **currently visible** leads under the active filter:
+>    - Checking it adds all currently visible lead IDs to `selectedIds` (merging with previously selected IDs, never replacing them).
+>    - Unchecking it removes only the currently visible lead IDs from `selectedIds` (keeping any selected leads hidden by the active filter).
+>    - Indeterminate/checked state reflects only the currently visible rows.
+> 4. Selection is cleared **only** when:
+>    - The user manually unchecks individual leads
+>    - The user clicks **Clear selection**
+>    - A bulk action (e.g., Assign to) succeeds (unless it fails, in which case keep the selection)
+> 5. Bulk actions apply to **all** IDs in `selectedIds`, including leads hidden by the current filter.
+>
+> Stop and summarize the exact code changes made, then wait for my approval.
+>
+> ---
+> ### Step 3: UI indicator & CSS Modules styling
+> Update the Leads page UI (using CSS Modules—no Tailwind) so users always have clear visibility into hidden selections:
+> 1. Whenever `selectedIds.size > 0`, display the total selected count (e.g., `12 selected`).
+> 2. If any selected leads are not currently visible under the active filter, show how many are hidden (e.g., `12 selected (5 hidden by current filter)`).
+> 3. Include a **Clear selection** button aligned cleanly with the existing toolbar/action bar layout.
+> 4. Ensure all new/updated styles work cleanly in both light and dark themes using the existing CSS Module patterns.
+> 5. Add/update 2–3 line file headers, docstrings, and brief inline logic comments in any modified files explaining the persistent cross-filter selection behavior.
+>
+> Stop and show the UI/CSS changes and wait for my approval.
+>
+> ---
+> ### Step 4: Verify edge cases
+> Walk through and confirm (via tests or a manual checklist if no frontend tests exist for this page):
+> 1. Filter Industry A → select 2 leads → clear filter → filter Industry B → select 1 lead → confirm total is 3 selected (2 hidden by current filter).
+> 2. Under Industry B, toggle "Select all" on and off → confirm the 2 Industry A leads remain selected.
+> 3. Click "Clear selection" → confirm count resets to 0 across all filters.
+> 4. Trigger a bulk action with hidden leads selected → confirm all selected IDs are included in the payload, and selection clears only after success.
+
+Status: Needs input
+
+**Summary:** Step 1 audit (read-only; no code changed): `applyFilters`, `changeLeadView` and `changeAssignedStatus` in `SearchScreen.tsx` clear the selection, and "Select all N leads" replaces ticked IDs with an "all matching" filter.
+Bulk actions already use the full ticked set, and a "Clear selection" button exists. Waiting for approval and answers before Step 2.
+
+**Status update:** Needs input (2026-12-29)
+
+## T-727: Persistent cross-filter selection, Step 2 (2026-12-29)
+
+**Prompt:**
+
+> approved
+
+Status: Completed
+
+**Summary:** Step 2: the Leads selection is now a set of IDs kept across filters, views and pages; "Select all" adds to it, and the header checkbox is page-scoped with an indeterminate state.
+tsc and ESLint clean, Vitest 1302 passed (1 expected fail); docs updated. Waiting for approval before Step 3.
+
+**Status update:** Completed (2026-12-29)
+
+## T-728: Persistent cross-filter selection, Step 3 (2026-12-29)
+
+**Prompt:**
+
+> approved
+
+Status: Completed
+
+**Summary:** Step 3: the Leads toolbar shows "N selected" with "(N not shown)" on a second line, keeps the bar and notices while a selection exists without results, and uses theme variables for the new style.
+tsc and ESLint clean, Vitest 1302 passed (1 expected fail); not checked visually. Waiting for approval before Step 4.
+
+**Status update:** Completed (2026-12-29)

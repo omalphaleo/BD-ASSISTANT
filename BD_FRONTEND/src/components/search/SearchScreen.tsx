@@ -9,11 +9,12 @@
  * scoped Assigned view with Done/Pending contact-history filters. It decides nothing: the server
  * builds the query, hides opted-out leads by default and attaches the badges. admins
  * can assign selected leads to an active rep through the existing bulk endpoint. Filters, order,
- * page and selection live in page state only; changing filters or views clears the selection and
- * returns to page 1. CSV export remains limited to the global view. The sentence box (M3-A6) only
+ * page and selection live in page state only; changing filters or views returns to page 1 but keeps
+ * the selection, which holds lead IDs from any filter and is cleared only by the user or by a
+ * successful assignment (T-727). CSV export remains limited to the global view. The sentence box (M3-A6) only
  * fills the draft filters, so the user reviews and applies them like any other filter change.
- * "Add to campaign" (M4-B2 follow-up) stores selected row IDs in Assigned view so it cannot widen
- * beyond the Rep's current results; the server re-applies eligibility rules there.
+ * "Add to campaign" (M4-B2 follow-up) stores every selected ID, shown or not; the server
+ * re-applies eligibility rules to them.
  */
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -44,7 +45,6 @@ import Skeleton from "@/components/ui/Skeleton";
 import {
   assignOwnerInBulkPeopleOwnerPost,
   getAssignableUsersImportsAssignableUsersGet,
-  searchLeadsSearchLeadsPost,
   type AssignableUserResponse,
 } from "@/lib/api-client";
 import { scaledBreakpoint } from "@/lib/app-zoom";
@@ -56,7 +56,6 @@ import { EMPTY_FILTERS, setLeadStatus, type FilterSet, type LeadStatus } from "@
 import {
   PAGE_SIZE,
   PAGE_SIZE_OPTIONS,
-  describeSearchFailure,
   nextSort,
   rowColourLegend,
 } from "@/lib/search/format";
@@ -67,12 +66,12 @@ import {
   type ConflictingLead,
   type LeadOwnershipInfo,
 } from "@/lib/search/ownership";
+import { fetchMatchingLeads, MAX_SELECTABLE_LEADS } from "@/lib/search/matching";
 import {
   NO_SELECTION,
-  selectAllMatching,
+  addToSelection,
   toggleRow,
   isPageSelected,
-  selectPage,
   togglePage,
   type Selection,
 } from "@/lib/search/selection";
@@ -83,8 +82,6 @@ import {
 } from "@/lib/search/use-search";
 
 const MAX_BULK_ASSIGNMENT = 500;
-const MAX_CAMPAIGN_CONFLICT_SCAN = 1000;
-const SEARCH_ID_PAGE_SIZE = 200;
 const ASSIGNMENT_TOAST_DURATION_MS = 5000;
 const ASSIGNED_STATUS_OPTIONS: readonly {
   value: AssignedStatusFilter;
@@ -110,8 +107,7 @@ type ConflictDialogState =
     }>
   | Readonly<{
       kind: "campaign";
-      selectionKind: "rows" | "all";
-      allIds: string[] | null;
+      allIds: string[];
       validIds: string[];
       totalCount: number;
       conflicts: readonly ConflictingLead[];
@@ -193,9 +189,13 @@ export default function SearchScreen() {
     setOffset(0);
     router.replace(`/leads?${params.toString()}`);
   }
-  const [selection, setSelection] = useState<Selection>(NO_SELECTION);
-  // Remembers owner metadata for ticked rows across page navigation.
+  // Every ticked lead, including ones the current filters or page do not show (T-727).
+  const [selectedIds, setSelectedIds] = useState<Selection>(NO_SELECTION);
+  // Remembers owner metadata for ticked leads that are no longer on screen.
   const selectedLeadCache = useRef<Map<string, LeadOwnershipInfo>>(new Map());
+  const [selectingAll, setSelectingAll] = useState(false);
+  // Bumped on every clear, so a Select all still loading cannot bring cleared leads back.
+  const selectionVersion = useRef(0);
   // Bumped when the NL box loads a draft, so the filter panel remounts and its typed revenue
   // boxes show the interpreted values.
   const [draftVersion, setDraftVersion] = useState(0);
@@ -284,25 +284,33 @@ export default function SearchScreen() {
   const rowInfoById = new Map(rows.map((row) => [row.person_id, toLeadOwnershipInfo(row)]));
 
   useEffect(() => {
-    if (selection.kind !== "rows") return;
     for (const row of rows) {
-      if (selection.ids.has(row.person_id)) {
+      if (selectedIds.has(row.person_id)) {
         selectedLeadCache.current.set(row.person_id, toLeadOwnershipInfo(row));
       }
     }
-  }, [rows, selection]);
+  }, [rows, selectedIds]);
 
   /** Clears the selection and any cached row ownership snapshots. */
   function clearSelection() {
+    selectionVersion.current += 1;
     selectedLeadCache.current.clear();
-    setSelection(NO_SELECTION);
+    setSelectedIds(NO_SELECTION);
     setConflictDialog(null);
   }
 
+  /** Ownership details for the given leads, from the rows on screen or the cache. */
+  function leadInfoFor(ids: readonly string[]): LeadOwnershipInfo[] {
+    return ids.map(
+      (id) =>
+        rowInfoById.get(id) ??
+        selectedLeadCache.current.get(id) ?? { person_id: id, name: id, owner: null },
+    );
+  }
+
   /** Hands the selection to the campaign wizard and navigates on success. */
-  function commitCampaignHandoff(personIds: string[] | null, count: number) {
-    const filters = selection.kind === "all" && personIds === null ? selection.filters : applied;
-    if (saveHandoff({ filters, personIds, count })) {
+  function commitCampaignHandoff(personIds: string[]) {
+    if (saveHandoff({ filters: applied, personIds, count: personIds.length })) {
       setConflictDialog(null);
       router.push("/campaigns/new");
     } else {
@@ -311,26 +319,20 @@ export default function SearchScreen() {
   }
 
   /** Checks selected leads for ownership by another rep before proceeding to campaign creation. */
-  async function addToCampaign() {
+  function addToCampaign() {
     setCampaignError(null);
-    if (showingAssigned) {
-      const personIds = selection.kind === "rows" ? [...selection.ids] : null;
-      commitCampaignHandoff(personIds, personIds ? personIds.length : total);
+    const ids = [...selectedIds];
+    if (ids.length > MAX_SELECTABLE_LEADS) {
+      setCampaignError(
+        `A campaign holds up to ${MAX_SELECTABLE_LEADS.toLocaleString("en-US")} leads. Select fewer leads and try again.`,
+      );
       return;
     }
-
-    if (selection.kind === "rows") {
-      const ids = [...selection.ids];
-      const leads = ids.map(
-        (id) =>
-          rowInfoById.get(id) ??
-          selectedLeadCache.current.get(id) ?? { person_id: id, name: id, owner: null },
-      );
-      const { conflicts, validIds } = analyzeCampaignConflicts(leads, currentUser);
+    if (!showingAssigned) {
+      const { conflicts, validIds } = analyzeCampaignConflicts(leadInfoFor(ids), currentUser);
       if (conflicts.length > 0) {
         setConflictDialog({
           kind: "campaign",
-          selectionKind: "rows",
           allIds: ids,
           validIds: [...validIds],
           totalCount: ids.length,
@@ -338,53 +340,34 @@ export default function SearchScreen() {
         });
         return;
       }
-      commitCampaignHandoff(ids, ids.length);
+    }
+    commitCampaignHandoff(ids);
+  }
+
+  /**
+   * "Select all N leads": adds every match to the selection, keeping what was already ticked. The
+   * Assigned view only ever adds the rows on the page.
+   */
+  async function selectAllLeads() {
+    if (showingAssigned) {
+      setSelectedIds((current) => addToSelection(current, pageIds));
       return;
     }
-
-    let matchingLeads: LeadOwnershipInfo[] = [];
-    let resolvedAll = false;
-    if (offset === 0 && rows.length >= total) {
-      matchingLeads = rows.map(toLeadOwnershipInfo);
-      resolvedAll = true;
-    } else {
-      const cap = Math.min(total, MAX_CAMPAIGN_CONFLICT_SCAN);
-      const seen = new Set<string>();
-      for (let pageOffset = 0; pageOffset < cap; pageOffset += SEARCH_ID_PAGE_SIZE) {
-        const page = await searchLeadsSearchLeadsPost({
-          body: {
-            filters: selection.filters,
-            sort: sort.field,
-            direction: sort.direction,
-            limit: SEARCH_ID_PAGE_SIZE,
-            offset: pageOffset,
-          },
-        }).catch(() => null);
-        if (!page?.data || page.data.items.length === 0) break;
-        for (const item of page.data.items) {
-          if (!seen.has(item.person_id)) {
-            seen.add(item.person_id);
-            matchingLeads.push(toLeadOwnershipInfo(item));
-          }
-        }
-        if (page.data.items.length < SEARCH_ID_PAGE_SIZE) break;
-      }
-      resolvedAll = matchingLeads.length === total;
-    }
-
-    const { conflicts, validIds } = analyzeCampaignConflicts(matchingLeads, currentUser);
-    if (conflicts.length > 0) {
-      setConflictDialog({
-        kind: "campaign",
-        selectionKind: "all",
-        allIds: null,
-        validIds: resolvedAll ? [...validIds] : [],
-        totalCount: total,
-        conflicts,
-      });
+    const version = selectionVersion.current;
+    setAssignmentNotice(null);
+    setSelectingAll(true);
+    const result = await fetchMatchingLeads(applied, sort.field, sort.direction);
+    setSelectingAll(false);
+    if (version !== selectionVersion.current) return; // cleared while loading
+    if ("error" in result) {
+      setAssignmentNotice({ kind: "error", text: result.error });
       return;
     }
-    commitCampaignHandoff(null, total);
+    for (const item of result.leads) {
+      selectedLeadCache.current.set(item.person_id, toLeadOwnershipInfo(item));
+    }
+    const ids = result.leads.map((item) => item.person_id);
+    setSelectedIds((current) => addToSelection(current, ids));
   }
 
   /** Keeps the selected tab in the page address (?status=...) so refresh and Back keep it. */
@@ -400,136 +383,28 @@ export default function SearchScreen() {
     applyFilters(setLeadStatus(applied, status));
   }
 
-  /** Applies new filters: back to page 1 and drop the selection, which belonged to the old filters. */
+  /** Applies new filters: back to page 1. Filtering changes what is shown, never what is ticked. */
   function applyFilters(next: FilterSet) {
     writeStatusToAddress(next.lead_status ?? null);
     setDraft(next);
     setApplied(next);
     setOffset(0);
-    clearSelection();
     setAssignmentNotice(null);
   }
 
-  /** Switches result scope without carrying a selection from the previous view. */
+  /** Switches result scope; the selection is kept. */
   function changeLeadView(showAssigned: boolean) {
     setAssignedView(showAssigned);
     setAssignedStatus("all");
     setOffset(0);
-    clearSelection();
     setAssignmentNotice(null);
     setCampaignError(null);
   }
 
-  /** Applies a server-side Done/Pending filter and clears rows selected under the old status. */
+  /** Applies a server-side Done/Pending filter; the selection is kept. */
   function changeAssignedStatus(status: AssignedStatusFilter) {
     setAssignedStatus(status);
     setOffset(0);
-    clearSelection();
-  }
-
-  /** Resolves selected leads (and their owners) within the bulk endpoint's 500-lead limit. */
-  async function resolveSelectedLeads(): Promise<LeadOwnershipInfo[] | null> {
-    if (selection.kind === "rows") {
-      if (selection.ids.size > MAX_BULK_ASSIGNMENT) {
-        setAssignmentNotice({
-          kind: "error",
-          text: `Bulk assignment supports up to ${MAX_BULK_ASSIGNMENT} leads at once. Select fewer leads and try again.`,
-        });
-        return null;
-      }
-      return [...selection.ids].map(
-        (id) =>
-          rowInfoById.get(id) ??
-          selectedLeadCache.current.get(id) ?? { person_id: id, name: id, owner: null },
-      );
-    }
-
-    const first = await searchLeadsSearchLeadsPost({
-      body: {
-        filters: selection.filters,
-        sort: sort.field,
-        direction: sort.direction,
-        limit: SEARCH_ID_PAGE_SIZE,
-        offset: 0,
-      },
-    }).catch(() => null);
-    if (!first) {
-      setAssignmentNotice({
-        kind: "error",
-        text: "Could not load the matching leads. Refresh the list and try again.",
-      });
-      return null;
-    }
-    if (!first.data) {
-      setAssignmentNotice({
-        kind: "error",
-        text: `Could not load the matching leads. ${describeSearchFailure(first.response?.status)}`,
-      });
-      return null;
-    }
-    if (first.data.total > MAX_BULK_ASSIGNMENT) {
-      setAssignmentNotice({
-        kind: "error",
-        text: `Bulk assignment supports up to ${MAX_BULK_ASSIGNMENT} leads at once. Narrow the filters and try again.`,
-      });
-      return null;
-    }
-
-    const leadsById = new Map<string, LeadOwnershipInfo>();
-    for (const item of first.data.items) {
-      leadsById.set(item.person_id, toLeadOwnershipInfo(item));
-    }
-    for (let pageOffset = SEARCH_ID_PAGE_SIZE; pageOffset < first.data.total; pageOffset += SEARCH_ID_PAGE_SIZE) {
-      const page = await searchLeadsSearchLeadsPost({
-        body: {
-          filters: selection.filters,
-          sort: sort.field,
-          direction: sort.direction,
-          limit: SEARCH_ID_PAGE_SIZE,
-          offset: pageOffset,
-        },
-      }).catch(() => null);
-      if (!page) {
-        setAssignmentNotice({
-          kind: "error",
-          text: "Could not load the matching leads. Refresh the list and try again.",
-        });
-        return null;
-      }
-      if (!page.data) {
-        setAssignmentNotice({
-          kind: "error",
-          text: `Could not load the matching leads. ${describeSearchFailure(page.response?.status)}`,
-        });
-        return null;
-      }
-      if (page.data.total !== first.data.total) {
-        setAssignmentNotice({
-          kind: "error",
-          text: "The matching leads changed while loading. Clear the selection and try again.",
-        });
-        return null;
-      }
-      for (const item of page.data.items) {
-        leadsById.set(item.person_id, toLeadOwnershipInfo(item));
-      }
-    }
-
-    if (leadsById.size !== first.data.total) {
-      setAssignmentNotice({
-        kind: "error",
-        text: "The matching leads changed while loading. Clear the selection and try again.",
-      });
-      return null;
-    }
-    if (leadsById.size === 0) {
-      setAssignmentNotice({
-        kind: "error",
-        text: "No matching leads remain. Refresh the list and select leads again.",
-      });
-      return null;
-    }
-    return [...leadsById.values()];
   }
 
   /** Sends the bulk assignment call and refreshes the table on success. */
@@ -591,14 +466,16 @@ export default function SearchScreen() {
   /** Checks for owner conflicts before assigning selected leads, prompting when needed. */
   async function assignSelectedLeads(ownerId: string) {
     setAssignmentNotice(null);
-    setAssigning(true);
-    let leads: LeadOwnershipInfo[] | null = null;
-    try {
-      leads = await resolveSelectedLeads();
-    } finally {
-      setAssigning(false);
+    if (selectedIds.size > MAX_BULK_ASSIGNMENT) {
+      setAssignmentNotice({
+        kind: "error",
+        text: `Bulk assignment supports up to ${MAX_BULK_ASSIGNMENT} leads at once. Select fewer leads and try again.`,
+      });
+      return;
     }
-    if (!leads || leads.length === 0) return;
+    // Every ticked lead, including those the current filters hide.
+    const leads = leadInfoFor([...selectedIds]);
+    if (leads.length === 0) return;
 
     const targetUser = assignableUsers.find((user) => user.id === ownerId);
     const targetRep = {
@@ -660,8 +537,9 @@ export default function SearchScreen() {
 
       {/* T-225: one control row under the header. With a result it is the SelectionBar (tabs, Hide
           filters, count on the left; Assign to, Select all, Export CSV on the right); before that
-          only the tabs and the Hide filters button are shown. */}
-      {data ? (
+          only the tabs and the Hide filters button are shown. The bar also stays while anything is
+          ticked, so the count and Clear selection survive a view switch or a failed search. */}
+      {data || selectedIds.size > 0 ? (
         <SelectionBar
           tabs={statusTabs}
           trailing={
@@ -677,15 +555,14 @@ export default function SearchScreen() {
           leading={hideFiltersButton}
           filtersShown={sidebarShown}
           rowLegend={rowColourLegend(rows)}
-          selection={selection}
+          selection={selectedIds}
+          // Ticked leads with no row on screen: filtered out, or on another page.
+          hiddenCount={[...selectedIds].filter((id) => !rowInfoById.has(id)).length}
           total={total}
-          onSelectAllMatching={() =>
-            setSelection(
-              showingAssigned ? selectPage(selection, pageIds) : selectAllMatching(applied),
-            )
-          }
+          onSelectAllMatching={() => void selectAllLeads()}
+          selectingAll={selectingAll}
           onClear={clearSelection}
-          onAddToCampaign={() => void addToCampaign()}
+          onAddToCampaign={addToCampaign}
           canAddToCampaign={canAddToCampaign}
           canAssignLeads={canAssignLeads}
           assignableUsers={assignableUsers}
@@ -693,7 +570,10 @@ export default function SearchScreen() {
           assigning={assigning}
           onAssign={(ownerId) => void assignSelectedLeads(ownerId)}
           showSelectAllMatching
-          allSelected={showingAssigned ? isPageSelected(selection, pageIds) : undefined}
+          // Nothing left to add only when every match Select all covers is on screen and ticked.
+          allSelected={
+            (showingAssigned || total <= pageIds.length) && isPageSelected(selectedIds, pageIds)
+          }
           selectAllTitle={
             showingAssigned
               ? `Select all ${pageIds.length} assigned leads on this page`
@@ -832,21 +712,21 @@ export default function SearchScreen() {
 
           {/* The table and pager show once a result exists, so an empty result keeps the same
               header row and footer as a full one (T-270). */}
+          {assignmentNotice && (
+            <p
+              className={`notice ${assignmentNotice.kind === "error" ? "notice-error" : "notice-success"} ${styles.assignmentToast}`}
+              role={assignmentNotice.kind === "error" ? "alert" : "status"}
+            >
+              {assignmentNotice.text}
+            </p>
+          )}
+          {campaignError && (
+            <p className={styles.notice} role="alert">
+              {campaignError}
+            </p>
+          )}
           {data && (
             <>
-              {assignmentNotice && (
-                <p
-                  className={`notice ${assignmentNotice.kind === "error" ? "notice-error" : "notice-success"} ${styles.assignmentToast}`}
-                  role={assignmentNotice.kind === "error" ? "alert" : "status"}
-                >
-                  {assignmentNotice.text}
-                </p>
-              )}
-              {campaignError && (
-                <p className={styles.notice} role="alert">
-                  {campaignError}
-                </p>
-              )}
               <ResultsTable
                 rows={rows}
                 leadStatus={applied.lead_status ?? null}
@@ -882,31 +762,11 @@ export default function SearchScreen() {
                     )
                   )
                 }
-                selection={selection}
+                selection={selectedIds}
                 sort={sort.field}
                 direction={sort.direction}
-                onToggleRow={(id) => {
-                  const info = rowInfoById.get(id);
-                  if (selection.kind === "rows" && info) {
-                    if (selection.ids.has(id)) selectedLeadCache.current.delete(id);
-                    else selectedLeadCache.current.set(id, info);
-                  }
-                  setSelection((current) => toggleRow(current, id));
-                }}
-                onTogglePage={() => {
-                  if (selection.kind === "rows") {
-                    const allSelected = pageIds.length > 0 && pageIds.every((id) => selection.ids.has(id));
-                    for (const id of pageIds) {
-                      if (allSelected) {
-                        selectedLeadCache.current.delete(id);
-                      } else {
-                        const info = rowInfoById.get(id);
-                        if (info) selectedLeadCache.current.set(id, info);
-                      }
-                    }
-                  }
-                  setSelection((current) => togglePage(current, pageIds));
-                }}
+                onToggleRow={(id) => setSelectedIds((current) => toggleRow(current, id))}
+                onTogglePage={() => setSelectedIds((current) => togglePage(current, pageIds))}
                 onSort={(field) => {
                   setSort((current) => nextSort(current, field));
                   setOffset(0);
@@ -977,22 +837,10 @@ export default function SearchScreen() {
           secondaryLabel={
             conflictDialog.validIds.length > 0 ? "Exclude other reps' leads" : undefined
           }
-          onPrimary={() =>
-            commitCampaignHandoff(
-              conflictDialog.selectionKind === "all" ? null : conflictDialog.allIds,
-              conflictDialog.totalCount,
-            )
-          }
+          onPrimary={() => commitCampaignHandoff(conflictDialog.allIds)}
           onSecondary={
             conflictDialog.validIds.length > 0
-              ? () => {
-                  const nextIds = conflictDialog.validIds;
-                  for (const conflict of conflictDialog.conflicts) {
-                    selectedLeadCache.current.delete(conflict.person_id);
-                  }
-                  setSelection({ kind: "rows", ids: new Set(nextIds) });
-                  commitCampaignHandoff(nextIds, nextIds.length);
-                }
+              ? () => commitCampaignHandoff(conflictDialog.validIds) // leaves the selection as is
               : undefined
           }
           onCancel={() => setConflictDialog(null)}

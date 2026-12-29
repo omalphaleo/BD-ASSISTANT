@@ -84,7 +84,7 @@ def score_draft(draft: Sequence[Mapping[str, str]], lead: LeadFacts) -> Score:
     )
     personalisation = FULL_MARKS if uses_detail else NAME_ONLY_CAP
     raw_code = "_" in text
-    personalisation -= 1.0 * (raw_code or "third_person" in codes)
+    personalisation -= 1.0 * raw_code
     personalisation -= 0.5 * bool(_PRESUMED.search(text))
     company = lead.company_name or ""
     personalisation -= 0.3 * (
@@ -92,6 +92,10 @@ def score_draft(draft: Sequence[Mapping[str, str]], lead: LeadFacts) -> Score:
         and len(company) > 3
         and any(company in v for e in draft for v in e.values())
     )
+
+    # Naming the reader in the third person forfeits personalisation altogether (T-702).
+    if "third_person" in codes:
+        personalisation = 0.0
 
     relevance = FULL_MARKS - _wrong_role(text, family) - 0.4 * codes.count("sentence_long")
 
@@ -101,7 +105,11 @@ def score_draft(draft: Sequence[Mapping[str, str]], lead: LeadFacts) -> Score:
 
     follow_ups = FULL_MARKS - ("follow_up_company" in codes) - 0.5 * ("follow_up_request" in codes)
 
-    length_tone = FULL_MARKS - ("first_length" in codes) - ("opening_sentences" in codes)
+    length_tone = (
+        FULL_MARKS
+        - ("first_length" in codes or "relevance_short" in codes)
+        - ("opening_sentences" in codes)
+    )
     length_tone -= 0.5 * ("banned_word" in codes) + 0.5 * ("follow_up_long" in codes)
 
     points = {

@@ -267,13 +267,13 @@ def test_word_budget_is_the_stored_limit_minus_the_fixed_words() -> None:
     first = steps["first_email"]["word_limits"]
     fixed = fixed_word_count(structure_spec(1), DEFAULT_LEAD, DEFAULT_REP)
 
-    assert (first["total_min"], first["total_max"]) == (80, 120)
+    assert (first["total_min"], first["total_max"]) == (80, 170)
     assert first["ai_min"] == 80 - fixed
-    assert first["ai_max"] == 120 - fixed
+    assert first["ai_max"] == 170 - fixed
     follow_up = steps["follow_up_1"]["word_limits"]
     assert follow_up["total_min"] is None
     assert follow_up["ai_min"] is None
-    assert follow_up["ai_max"] == 70 - fixed_word_count(
+    assert follow_up["ai_max"] == 110 - fixed_word_count(
         structure_spec(2), DEFAULT_LEAD, DEFAULT_REP
     )
 

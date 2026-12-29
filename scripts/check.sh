@@ -21,10 +21,10 @@ step "Backend: build the image"
 docker compose build api
 
 step "Backend: ruff"
-docker compose run --rm --no-deps -T api ruff check .
+docker compose run --rm --no-deps -T api ruff check --no-cache . # /srv is read-only to appuser
 
 step "Backend: pytest"
-docker compose run --rm -T api pytest
+docker compose run --rm --no-deps -T api pytest # no-deps: tests never call a model
 
 # Frontend steps run natively; dependencies must already be installed (npm ci in BD_FRONTEND).
 if [ ! -d BD_FRONTEND/node_modules ]; then
