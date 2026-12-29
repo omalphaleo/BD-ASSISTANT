@@ -10,29 +10,27 @@
 import { usePathname } from "next/navigation";
 
 import type { UserResponse } from "@/lib/api-client";
+import { useOptionalCurrentUser } from "@/lib/auth-context";
 import { activeNavPath } from "@/lib/nav-active";
 import { buildNavModel } from "@/lib/nav-menu";
+import { displayName, initialsFromEmail, initialsOf as initialsOfUser } from "@/lib/profile/display";
 
 import LogoutButton from "./LogoutButton";
 import NavDropdown from "./NavDropdown";
 
 /** Up to two capital letters from the part of the email before the "@" ("ada.lovelace" gives "AL"). */
-export function initialsOf(email: string): string {
-  const parts = email.split("@")[0].split(/[._\-\s]+/).filter(Boolean);
-  const letters = parts.length > 1 ? parts[0][0] + parts[1][0] : (parts[0] ?? "?").slice(0, 2);
-  return letters.toUpperCase();
-}
-
-/** The display name: the part of the email before the "@" (the API returns no separate name). */
-function nameOf(email: string): string {
-  return email.split("@")[0] || email;
-}
+export const initialsOf = initialsFromEmail;
 
 /** Renders the account button (avatar, name, chevron) and its menu. */
 export default function UserMenu({
-  user,
+  user: serverUser,
   variant = "topbar",
 }: Readonly<{ user: UserResponse; variant?: "topbar" | "sidebar" }>) {
+  // T-720: the live user follows a My Profile save (name and initials) without a page reload;
+  // the prop is what the server layout loaded and is used when there is no provider.
+  const liveUser = useOptionalCurrentUser();
+  const user = liveUser ?? serverUser;
+  const savedName = liveUser?.name;
   const pathname = usePathname() ?? "";
   const model = buildNavModel(user.role);
   const activePath = activeNavPath(model.allItems, pathname);
@@ -43,13 +41,13 @@ export default function UserMenu({
       buttonContent={
         <>
           <span className="user-avatar" aria-hidden="true">
-            {initialsOf(user.email)}
+            {initialsOfUser(savedName, user.email)}
           </span>
           {variant === "sidebar" ? (
             // T-596: name (the part of the email before "@") beside the avatar, the full email
             // below them; both are direct children so the sidebar CSS can lay them out in a grid.
             <>
-              <span className="sidebar-account-name">{nameOf(user.email)}</span>
+              <span className="sidebar-account-name">{displayName(savedName, user.email)}</span>
               <span className="sidebar-account-email">{user.email}</span>
             </>
           ) : (
@@ -65,6 +63,7 @@ export default function UserMenu({
       active={model.userMenu.some((item) => item.path === activePath)}
       footer={<LogoutButton inMenu />}
       align="end"
+      flyout={variant === "sidebar"}
     />
   );
 }

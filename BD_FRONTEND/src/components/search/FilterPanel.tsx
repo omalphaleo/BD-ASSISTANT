@@ -7,7 +7,8 @@
  * checkbox lists for values read from the data, term boxes for job title and company name, two
  * number boxes for annual revenue, a three-way choice for Salesforce use, and the two view toggles
  * (D-024, D-025, D-106). Changes only edit a draft; "Apply filters" hands it
- * to the screen, so a click on a checkbox does not fire a search. The server still validates
+ * to the screen, so a click on a checkbox does not fire a search. The exception is "Uses
+ * Salesforce", under Apply and Clear all, which the screen applies as soon as it is chosen (T-701). The server still validates
  * everything. The "Filter by" heading carries a chevron button that shows or hides the ten foldable
  * sections: Industry to Company size, Job title, Company name and Annual revenue (T-192, T-193,
  * T-195). Uses Salesforce (under its own always-open heading, T-196, renamed from "Prospects Uses Salesforce" in T-260), the two toggles and Apply/Clear stay visible. Each section also folds
@@ -29,7 +30,6 @@ import FilterCascade, { type CascadeCategory } from "@/components/search/FilterC
 import styles from "@/components/search/search.module.css";
 import TermInput from "@/components/search/TermInput";
 import Button from "@/components/ui/Button";
-import FilterSection from "@/components/ui/FilterSection";
 import type { FilterOptionsResponse, SizeBand } from "@/lib/api/types.gen";
 import type { FilterSet } from "@/lib/search/filters";
 import {
@@ -45,6 +45,13 @@ import {
 
 /** Id of the folding body, so the heading button can point at it (aria-controls). */
 const BODY_ID = "search-filters-body";
+
+const SALESFORCE_BODY_ID = "search-salesforce-body";
+
+const SALESFORCE_CHOICES = [
+  { id: "yes", title: "Yes", value: true },
+  { id: "no", title: "No", value: false },
+] as const;
 
 type OptionsKey =
   | "industries"
@@ -83,6 +90,9 @@ export default function FilterPanel({
   onChange,
   onApply,
   onClear,
+  onSalesforceChange,
+  salesforceOpen,
+  onToggleSalesforce,
   open,
   onToggleOpen,
 }: Readonly<{
@@ -94,6 +104,10 @@ export default function FilterPanel({
   onChange: (next: FilterSet) => void;
   onApply: (filters: FilterSet) => void;
   onClear: () => void;
+  /** "Uses Salesforce" is not part of the draft-then-Apply flow. */
+  onSalesforceChange: (value: boolean | null) => void;
+  salesforceOpen: boolean;
+  onToggleSalesforce: () => void;
 }>) {
   // Revenue is typed text until Apply, so half-typed numbers such as "1." never reach the filter.
   const [revenueMin, setRevenueMin] = useState(
@@ -118,6 +132,8 @@ export default function FilterPanel({
   }
 
   const truncated = options?.truncated ?? [];
+  const salesforce = draft.uses_salesforce ?? null;
+  const salesforceLabel = salesforce === null ? "Uses Salesforce" : `Uses Salesforce: ${salesforce ? "Yes" : "No"}`;
 
   // The categories that have an option list, in the order the folding sections had (T-220); a
   // category whose list is empty is left out, as its folding section was.
@@ -239,41 +255,6 @@ export default function FilterPanel({
         <FilterCascade label="Filter by" open={open} onToggleOpen={onToggleOpen} categories={categories} bodyId={BODY_ID} />
       </section>
 
-      {/* Its own card (T-197): Salesforce use, apart from the foldable Filter by card. The Eligible only and Show opted-out boxes were taken off the screen (T-207); their state and defaults live on in lib/search/filters.ts. */}
-      <FilterSection inline title="Uses Salesforce" regionLabel="Prospect filters">
-        <div>
-          <section className={styles.section}>
-            <div className={styles.sectionBody} style={{ paddingTop: 12 }}>
-              <label className={styles.fieldLabel}>
-                <select
-                  aria-label="Uses Salesforce"
-                  className={styles.select}
-                  value={
-                    draft.uses_salesforce === null ||
-                    draft.uses_salesforce === undefined
-                      ? "any"
-                      : String(draft.uses_salesforce)
-                  }
-                  onChange={(e) =>
-                    onChange({
-                      ...draft,
-                      uses_salesforce:
-                        e.target.value === "any"
-                          ? null
-                          : e.target.value === "true",
-                    })
-                  }
-                >
-                  <option value="any">Any</option>
-                  <option value="true">Yes</option>
-                  <option value="false">No</option>
-                </select>
-              </label>
-            </div>
-          </section>
-        </div>
-      </FilterSection>
-
       {error && (
         <p className={styles.error} role="alert">
           {error}
@@ -301,6 +282,25 @@ export default function FilterPanel({
           Clear all
         </Button>
       </div>
+      {/* Salesforce use, under Apply and Clear all (T-701): the same menu as Filter by (T-702),
+          and a choice updates the list at once. */}
+      <section className={`${styles.cascadeBox} ${styles.salesforceBox}`} aria-label="Prospect filters">
+        <FilterCascade
+          label={salesforceLabel}
+          open={salesforceOpen}
+          onToggleOpen={onToggleSalesforce}
+          highlighted={salesforce !== null}
+          bodyId={SALESFORCE_BODY_ID}
+          categories={SALESFORCE_CHOICES.map(({ id, title, value }) => ({
+            id,
+            title,
+            selectedCount: 0,
+            checked: salesforce === value,
+            // Choosing the current row again removes the filter (T-704).
+            onSelect: () => onSalesforceChange(salesforce === value ? null : value),
+          }))}
+        />
+      </section>
     </form>
   );
 }

@@ -333,7 +333,8 @@ def _remind_one(
     reminder.reminder_count += 1
     first = reminder.reminder_count == 1
     db.commit()
-    if not first:
+    # T-720: a user who switched System Notifications off gets no bell alert, hence no email copy.
+    if not first or notification is None:
         return True, False
     # Decision 6: only the first reminder is emailed, after the alert is saved, in its own
     # transaction so a mail problem never removes the in-app alert.

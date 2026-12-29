@@ -1,5 +1,5 @@
 /**
- * Root layout of the Alphaleo BD frontend.
+ * Root layout of the AlphaReach frontend.
  *
  * Next.js requires one root layout that wraps every page; it sets the document
  * language and title and loads the global stylesheet (B3). The signed-in shell and the session
@@ -12,8 +12,10 @@ import type { ReactNode } from "react";
 import "@fontsource-variable/inter";
 import "./globals.css";
 
+import { PRODUCT_NAME } from "@/lib/brand";
+
 export const metadata: Metadata = {
-  title: "Alphaleo BD",
+  title: PRODUCT_NAME,
   description: "Internal outbound business development tool",
 };
 

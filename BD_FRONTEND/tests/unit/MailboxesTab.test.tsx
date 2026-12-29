@@ -25,7 +25,7 @@ vi.mock("@/lib/admin/api", () => ({ listUsersUsersGet: () => Promise.resolve({ d
 
 /** Renders the tab for a role inside the provider the real (app) layout supplies. */
 function renderTab(role: "rep" | "admin") {
-  const user = { id: "1", email: `${role}@example.test`, role, must_change_password: false } as const;
+  const user = { id: "1", email: `${role}@example.test`, role, must_change_password: false, time_zone: "Asia/Kolkata", date_format: "d_mon_yyyy" } as const;
   return render(
     <AuthProvider user={user} csrfToken="test-csrf-token">
       <MailboxesTab />

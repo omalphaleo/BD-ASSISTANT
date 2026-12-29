@@ -238,3 +238,30 @@ def test_deactivated_rep_cannot_read_assigned_leads(db_session: Session, app: Fa
     db_session.flush()
 
     assert client.post(ASSIGNED_URL, json={}).status_code == 401
+
+
+def test_search_rows_carry_the_company_columns_of_the_leads_table(
+    db_session: Session, app: FastAPI
+) -> None:
+    """T-733: industry, employee count, technologies, funding stage and revenue come with the row."""
+    company = make_company(
+        db_session,
+        industry="Software",
+        employee_count=1200,
+        technologies=["salesforce", "aws", "slack"],
+        funding_stage="Series B",
+        annual_revenue=2500000,
+    )
+    make_person(db_session, company_id=company.id)
+    make_person(db_session)  # a lead with no company: no company object at all
+    client = _client(db_session, app, make_user(db_session, UserRole.REP))
+
+    items = client.post(SEARCH_URL, json={}).json()["items"]
+
+    with_company = next(item for item in items if item["company"])
+    assert with_company["company"]["industry"] == "Software"
+    assert with_company["company"]["employee_count"] == 1200
+    assert with_company["company"]["technologies"] == ["salesforce", "aws", "slack"]
+    assert with_company["company"]["funding_stage"] == "Series B"
+    assert with_company["company"]["annual_revenue"] == 2500000.0
+    assert any(item["company"] is None for item in items)

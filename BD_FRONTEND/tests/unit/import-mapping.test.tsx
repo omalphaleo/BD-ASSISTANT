@@ -43,6 +43,8 @@ const PROFILE = { id: "22222222-2222-2222-2222-222222222222", name: "Apollo expo
 const FIELDS = [
   { key: "first_name", label: "First name", group: "person", value_type: "text", required: true },
   { key: "email", label: "Email", group: "email", value_type: "text", required: true },
+  { key: "seniority", label: "Seniority", group: "person", value_type: "text", required: false },
+  { key: "industry", label: "Industry", group: "company", value_type: "text", required: false },
 ];
 const MAPPING = {
   import_id: IMPORT_ID,
@@ -50,8 +52,10 @@ const MAPPING = {
   blocking_issues: [],
   profile_suggestions: [{ source_profile_id: PROFILE.id, name: PROFILE.name, overlap: 0.9 }],
   columns: [
-    { column_index: 0, source_header: "Email", target_field: "email", origin: "builtin", is_reassigned: false },
-    { column_index: 1, source_header: "", target_field: null, origin: "unmapped", is_reassigned: false },
+    { column_index: 0, source_header: "First Name", target_field: "first_name", origin: "builtin", is_reassigned: false, samples: ["Ada", "Alan", "Grace"], suggested_field: "first_name" },
+    { column_index: 1, source_header: "Email", target_field: "email", origin: "builtin", is_reassigned: false, samples: ["ada@example.com"], suggested_field: "email" },
+    { column_index: 2, source_header: "", target_field: null, origin: "unmapped", is_reassigned: false, samples: ["x"], suggested_field: null },
+    { column_index: 3, source_header: "Seniority", target_field: "seniority", origin: "builtin", is_reassigned: false, samples: [], suggested_field: "seniority" },
   ],
 };
 
@@ -76,32 +80,94 @@ async function pickField(
 }
 
 describe("MappingStep", () => {
-  it("headerless column: hinted, can be assigned, and the save body carries the choice", async () => {
-    mocks.putMapping.mockResolvedValue({
-      data: { ...MAPPING, is_saved: true, blocking_issues: ["first_name_not_mapped"] },
-      response: { status: 200 },
-    });
-    const user = userEvent.setup();
+  it("default: main matched columns are ticked, other matched ones are not, with their samples", async () => {
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
 
-    expect(await screen.findByText(/No header: assign a field/)).toBeInTheDocument();
-    await pickField(user, /column 2: \(no header\)/, "first", /^First name/);
-    await user.click(screen.getByRole("button", { name: "Save mapping" }));
+    expect(await screen.findByLabelText("Import column 1: First Name")).toBeChecked();
+    expect(screen.getByLabelText("Import column 2: Email")).toBeChecked();
+    expect(screen.getByLabelText("Import column 4: Seniority")).not.toBeChecked();
+    expect(screen.getByText("Ada · Alan · Grace")).toBeInTheDocument();
+    // A column with no matching field cannot be ticked until a field is chosen.
+    expect(screen.getByLabelText("Import column 3: (no header)")).toBeDisabled();
+    expect(screen.getByText(/No header: choose a field to import it/)).toBeInTheDocument();
+  });
 
-    await waitFor(() => expect(mocks.putMapping).toHaveBeenCalled());
+  it("required fields are ticked and locked", async () => {
+    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
+
+    expect(await screen.findByLabelText("Import column 1: First Name")).toBeDisabled();
+    expect(screen.getByLabelText("Import column 2: Email")).toBeDisabled();
+    expect(screen.getAllByText("Required")).toHaveLength(2);
+  });
+
+  it("choosing a field for a headerless column ticks it, and Import sends exactly the ticked columns", async () => {
+    mocks.putMapping.mockResolvedValue({ data: { ...MAPPING, is_saved: true }, response: { status: 200 } });
+    const onDone = vi.fn();
+    const user = userEvent.setup();
+    render(<MappingStep importId={IMPORT_ID} onDone={onDone} />);
+    await screen.findByText(/No header: choose a field/);
+
+    await pickField(user, /column 3: \(no header\)/, "industry", /^Industry/);
+    expect(screen.getByLabelText("Import column 3: (no header)")).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Import" }));
+
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    // Seniority was matched but left unticked, so it is sent with no field.
     expect(mocks.putMapping.mock.calls[0][0].body.columns).toEqual([
-      { column_index: 0, target_field: "email" },
-      { column_index: 1, target_field: "first_name" },
+      { column_index: 0, target_field: "first_name" },
+      { column_index: 1, target_field: "email" },
+      { column_index: 2, target_field: "industry" },
+      { column_index: 3, target_field: null },
     ]);
-    // The server still reports first name as unmapped here, so the blocking text shows.
-    expect(await screen.findByText(/No column is mapped to First name/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+  });
+
+  it("a matched column left unticked is sent with no field, and ticking it sends its field", async () => {
+    mocks.putMapping.mockResolvedValue({ data: { ...MAPPING, is_saved: true }, response: { status: 200 } });
+    const user = userEvent.setup();
+    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
+    const seniority = await screen.findByLabelText("Import column 4: Seniority");
+
+    await user.click(seniority);
+    await user.click(screen.getByRole("button", { name: "Import" }));
+    await waitFor(() => expect(mocks.putMapping).toHaveBeenCalledTimes(1));
+    expect(mocks.putMapping.mock.calls[0][0].body.columns[3]).toEqual({ column_index: 3, target_field: "seniority" });
+  });
+
+  it("Reset to default returns to the suggested main columns", async () => {
+    const user = userEvent.setup();
+    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
+    const seniority = await screen.findByLabelText("Import column 4: Seniority");
+    await user.click(seniority);
+    expect(seniority).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Reset to default" }));
+
+    expect(seniority).not.toBeChecked();
+  });
+
+  it("a file with no column for a required field says which one and turns Import off", async () => {
+    mocks.readMapping.mockResolvedValue({
+      data: { ...MAPPING, columns: MAPPING.columns.filter((column) => column.target_field !== "first_name") },
+      response: { status: 200 },
+    });
+    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/First name is required but no column is matched/);
+    expect(screen.getByRole("button", { name: "Import" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save as profile" })).toBeDisabled();
+  });
+
+  it("notes the company fields that are not imported, and Import can still continue", async () => {
+    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
+
+    expect(await screen.findByText(/Not imported: Industry, Company size, Technology are not in the file/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import" })).toBeEnabled();
   });
 
   it("searching narrows the list to matching fields and shows a message when none match", async () => {
     const user = userEvent.setup();
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
-    await user.click(await screen.findByRole("button", { name: /column 2: \(no header\)/ }));
+    await user.click(await screen.findByRole("button", { name: /column 3: \(no header\)/ }));
     const search = screen.getByRole("searchbox", { name: "Search fields" });
 
     await user.type(search, "first");
@@ -112,34 +178,29 @@ describe("MappingStep", () => {
     expect(screen.getByText("No matching field")).toBeInTheDocument();
   });
 
-  it("saved with no blocking issue: Continue is enabled and moves on", async () => {
-    mocks.putMapping.mockResolvedValue({
-      data: { ...MAPPING, is_saved: true },
-      response: { status: 200 },
-    });
-    const onDone = vi.fn();
+  it("same field on two ticked columns: a message beside both rows and Import is off", async () => {
     const user = userEvent.setup();
-    render(<MappingStep importId={IMPORT_ID} onDone={onDone} />);
-    await user.click(await screen.findByRole("button", { name: "Save mapping" }));
-    await user.click(await screen.findByRole("button", { name: "Continue" }));
+    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
+    await screen.findByLabelText(/column 3: \(no header\)/);
 
-    expect(onDone).toHaveBeenCalled();
+    await pickField(user, /column 3: \(no header\)/, "email", /^Email/);
+
+    expect(screen.getAllByText(/Another column already fills Email/)).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Import" })).toBeDisabled();
   });
 
-  it("same field on two columns: hint shown; server 422 message is displayed on save", async () => {
+  it("the server's refusal on Import is shown and nothing moves on", async () => {
     mocks.putMapping.mockResolvedValue({
       error: { detail: "A field can be used by one column only.", code: "invalid_mapping" },
       response: { status: 422 },
     });
+    const onDone = vi.fn();
     const user = userEvent.setup();
-    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
-    await screen.findByLabelText(/column 2: \(no header\)/);
-    await pickField(user, /column 2: \(no header\)/, "email", /^Email/);
+    render(<MappingStep importId={IMPORT_ID} onDone={onDone} />);
+    await user.click(await screen.findByRole("button", { name: "Import" }));
 
-    // Both columns that share the field carry the hint.
-    expect(screen.getAllByText(/Used by more than one column/)).toHaveLength(2);
-    await user.click(screen.getByRole("button", { name: "Save mapping" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("A field can be used by one column only.");
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it("any role: the suggestion is opt-in and preserves the import's saved country", async () => {
@@ -202,11 +263,11 @@ describe("MappingStep", () => {
     });
     const user = userEvent.setup();
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
-    await screen.findByText("Map the columns");
+    await screen.findByText("Choose columns");
 
     expect(screen.queryByLabelText("Profile name")).toBeNull();
     expect(screen.queryByRole("button", { name: "Yes, create profile" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Save mapping" }));
+    await user.click(screen.getByRole("button", { name: "Save as profile" }));
 
     expect(await screen.findByText("Would you like to save this mapping as a reusable source profile?")).toBeInTheDocument();
     expect(screen.queryByLabelText("Profile name")).toBeNull();
@@ -214,7 +275,7 @@ describe("MappingStep", () => {
     expect(await screen.findByLabelText("Profile name")).toBeInTheDocument();
   });
 
-  it("Not now closes the offer and leaves Continue without Save mapping", async () => {
+  it("Not now closes the offer; Save as profile comes back and Import moves on", async () => {
     mocks.putMapping.mockResolvedValue({
       data: { ...MAPPING, is_saved: true },
       response: { status: 200 },
@@ -222,18 +283,14 @@ describe("MappingStep", () => {
     const onDone = vi.fn();
     const user = userEvent.setup();
     render(<MappingStep importId={IMPORT_ID} onDone={onDone} />);
-    await screen.findByText("Map the columns");
-    await user.click(screen.getByRole("button", { name: "Save mapping" }));
+    await screen.findByText("Choose columns");
+    await user.click(screen.getByRole("button", { name: "Save as profile" }));
     await user.click(await screen.findByRole("button", { name: "Not now" }));
 
     expect(screen.queryByText("Would you like to save this mapping as a reusable source profile?")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Save mapping" })).toBeNull();
-    const continueButton = screen.getByRole("button", { name: "Continue" });
-    expect(continueButton).toBeEnabled();
-    await user.click(continueButton);
+    await user.click(screen.getByRole("button", { name: "Import" }));
 
-    expect(onDone).toHaveBeenCalledOnce();
-    expect(mocks.putMapping).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
   });
 
   it("Save source profile is disabled until a name is typed and a column is mapped", async () => {
@@ -243,31 +300,13 @@ describe("MappingStep", () => {
     });
     const user = userEvent.setup();
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
-    await user.click(await screen.findByRole("button", { name: "Save mapping" }));
+    await user.click(await screen.findByRole("button", { name: "Save as profile" }));
     await user.click(await screen.findByRole("button", { name: "Yes, create profile" }));
     const create = await screen.findByRole("button", { name: "Save source profile" });
     expect(create).toBeDisabled();
 
     await user.type(screen.getByLabelText("Profile name"), "New src");
     expect(create).toBeEnabled();
-  });
-
-  it("Save source profile is disabled when no column is mapped", async () => {
-    mocks.putMapping.mockResolvedValue({ data: { ...MAPPING, is_saved: true }, response: { status: 200 } });
-    mocks.readMapping.mockResolvedValue({
-      data: {
-        ...MAPPING,
-        columns: MAPPING.columns.map((column) => ({ ...column, target_field: null })),
-      },
-      response: { status: 200 },
-    });
-    const user = userEvent.setup();
-    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
-    await user.click(await screen.findByRole("button", { name: "Save mapping" }));
-    await user.click(await screen.findByRole("button", { name: "Yes, create profile" }));
-    await user.type(await screen.findByLabelText("Profile name"), "New src");
-
-    expect(screen.getByRole("button", { name: "Save source profile" })).toBeDisabled();
   });
 
   it("creates a profile after mapping is saved, selects it and enables Use existing profile", async () => {
@@ -286,7 +325,7 @@ describe("MappingStep", () => {
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
     const picker = await screen.findByRole("button", { name: "Use existing profile" });
     expect(picker).toHaveAttribute("aria-disabled", "true");
-    await user.click(screen.getByRole("button", { name: "Save mapping" }));
+    await user.click(screen.getByRole("button", { name: "Save as profile" }));
     await user.click(await screen.findByRole("button", { name: "Yes, create profile" }));
     await user.type(screen.getByLabelText("Profile name"), "New src");
     await user.click(screen.getByRole("button", { name: "Save source profile" }));
@@ -312,7 +351,7 @@ describe("MappingStep", () => {
     });
     const user = userEvent.setup();
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
-    await user.click(await screen.findByRole("button", { name: "Save mapping" }));
+    await user.click(await screen.findByRole("button", { name: "Save as profile" }));
     await user.click(await screen.findByRole("button", { name: "Yes, create profile" }));
     await user.type(await screen.findByLabelText("Profile name"), "Dup");
     await user.click(screen.getByRole("button", { name: "Save source profile" }));
@@ -341,7 +380,7 @@ describe("MappingStep", () => {
   it("a rep does not see Manage profiles", async () => {
     mocks.role.value = "rep";
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
-    await screen.findByText("Map the columns");
+    await screen.findByText("Choose columns");
 
     expect(screen.queryByRole("button", { name: "Manage profiles" })).toBeNull();
   });
@@ -349,7 +388,7 @@ describe("MappingStep", () => {
   it("does not show an update-mapping action for an already selected profile", async () => {
     mocks.role.value = "rep";
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} initialProfileId={PROFILE.id} />);
-    await screen.findByText("Map the columns");
+    await screen.findByText("Choose columns");
 
     expect(
       screen.queryByRole("button", { name: "Update this profile with the current mapping" }),
@@ -357,7 +396,7 @@ describe("MappingStep", () => {
     expect(mocks.saveDefault).not.toHaveBeenCalled();
   });
 
-  it("with a profile in use: no Save mapping button; Continue saves the mapping and moves on", async () => {
+  it("with a profile in use: Import saves the ticked columns and moves on", async () => {
     mocks.putMapping.mockResolvedValue({
       data: { ...MAPPING, is_saved: true },
       response: { status: 200 },
@@ -365,10 +404,9 @@ describe("MappingStep", () => {
     const onDone = vi.fn();
     const user = userEvent.setup();
     render(<MappingStep importId={IMPORT_ID} onDone={onDone} initialProfileId={PROFILE.id} />);
-    await screen.findByText("Map the columns");
+    await screen.findByText("Choose columns");
 
-    expect(screen.queryByRole("button", { name: "Save mapping" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole("button", { name: "Import" }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(mocks.putMapping).toHaveBeenCalledTimes(1);
@@ -382,7 +420,7 @@ describe("MappingStep", () => {
     });
     const user = userEvent.setup();
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
-    await user.click(await screen.findByRole("button", { name: "Save mapping" }));
+    await user.click(await screen.findByRole("button", { name: "Save as profile" }));
 
     expect(await screen.findByRole("dialog", { name: "Create source profile" })).toBeInTheDocument();
   });
@@ -394,7 +432,7 @@ describe("MappingStep", () => {
     });
     const user = userEvent.setup();
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
-    await user.click(await screen.findByRole("button", { name: "Save mapping" }));
+    await user.click(await screen.findByRole("button", { name: "Save as profile" }));
 
     expect(await screen.findByRole("alertdialog")).toHaveTextContent(/No column is mapped to First name/);
     expect(screen.queryByRole("dialog", { name: "Create source profile" })).toBeNull();
@@ -402,7 +440,7 @@ describe("MappingStep", () => {
     expect(screen.queryByRole("button", { name: /map it/i })).toBeNull();
     await user.click(screen.getByRole("button", { name: "OK" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(screen.getByRole("button", { name: "Save mapping" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save as profile" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import" })).toBeEnabled();
   });
 });

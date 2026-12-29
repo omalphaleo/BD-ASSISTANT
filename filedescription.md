@@ -804,12 +804,12 @@ Writes or checks `BD_BACKEND/openapi.json` so the frontend has one stable contra
 | `src/components/admin/sending/{LimitsForm,DefaultTimezoneField,MailboxesPanel,TestRecipientsPanel,TestClockPanel,ClockBanner}.tsx` (M5-A9) | `LimitsForm` saves the whole limits form with the loaded versions, shows conflict warnings with "Save anyway" (D-083), a stale-version reload and the server's rule texts. `DefaultTimezoneField` has its own save (A3 endpoint). `MailboxesPanel` lists, adds, edits and activates or deactivates mailboxes (owner picker: active reps only; no delete). `TestRecipientsPanel` edits the exact-address allow-list locally with one Save (D-081). `TestClockPanel` has +1 day, +1 hour, a custom advance and a confirmed Reset, all disabled when real sending is on. `ClockBanner` shows admins a "clock is shifted" notice on every screen (no request for other roles) and re-reads on `CLOCK_CHANGED_EVENT`. (`AdminHome`, the card list of `/admin`, was removed in T-214: `/admin` now redirects to Sending limits.) |
 | `src/app/(app)/admin/{page,limits/page,mailboxes/page,test-recipients/page,test-clock/page}.tsx` (edited), `src/components/AppShell.tsx` (edited) | The five placeholders become thin pages that mount the components above; `AppShell` mounts `<ClockBanner role=...>` between the header and the content (the one existing-file edit of M5-A9, approved). |
 | `tests/unit/{AdminLimits,AdminMailboxes,AdminRecipientsClock}.test.tsx`, `tests/unit/admin-sending-helpers.test.ts` (M5-A9) | 39 Vitest tests with the generated client faked: whole-form save with versions, conflict confirm, stale reload, problems list, owner picker (active reps only), mailbox add/edit/deactivate and refusals, recipient add/remove/normalise/wildcard rejection, clock advance/disabled/reset-confirm, banner for admins only and re-read on change, home links. |
-| `app/notifications/{dashboard,schemas,notifications_api}.py` (M5-A10, M6-B4) | `dashboard.get_dashboard(db, actor)` returns D-102 figures for the actor (rep campaign scope, admin team scope), including additive `replies_awaiting_handling`, `unclear_replies`, and `missed_reply_follow_ups` metrics backed by classifications and open overdue SLA clocks. `schemas.py` holds the response shapes. `notifications_api.py` serves the existing dashboard and notification routes; `GET /notifications` accepts an optional `type` filter applied to both items and `unread_count`. | D-102, D-023, D-097, M6-B3. Read-only counts; no audit event, migration or model change. |
-| `tests/test_notifications_dashboard.py`, `tests/test_notifications_api.py` (M5-A10, M6-B4) | Real-PostgreSQL tests cover the existing dashboard figures plus the three reply metrics, role scoping, overdue/open/handled SLA behavior, notification type filtering, unchanged default behavior, route auth and own-alerts-only behavior. | Definition of Done: every B4 rule is tested. |
-| `src/lib/dashboard/{api,dashboard,use-dashboard}.ts` (M5-A10) | `api.ts` is the door to the generated client (re-exports only). `dashboard.ts` has the reply category names, `buildTiles()` (tile labels, hints and links to Review and the Outbox), titles, the bell label and badge text and fixed failure sentences. `use-dashboard.ts` is the load, reload and error hook (no polling). | No business rules in the browser: the server counts and scopes. |
-| `src/components/dashboard/Dashboard.tsx`, `src/app/(app)/dashboard/page.tsx` (edited) (M5-A10) | The activity page: palette-based tiles, replies table with a note while replies are zero, Refresh and error retry. Every state uses `.fit-page`; the reply table is a direct `.fit-scroll` child so desktop scrolling keeps the title and tiles visible. The route is a thin mount. | D-102, D-023; consistent palette and window-fit scrolling. |
+| `app/notifications/{dashboard,schemas,notifications_api}.py` (M5-A10, M6-B4) | (Dashboard parts replaced by T-691, see that section.) `dashboard.get_dashboard(db, actor)` returns D-102 figures for the actor (rep campaign scope, admin team scope), including additive `replies_awaiting_handling`, `unclear_replies`, and `missed_reply_follow_ups` metrics backed by classifications and open overdue SLA clocks. `schemas.py` holds the response shapes. `notifications_api.py` serves the existing dashboard and notification routes; `GET /notifications` accepts an optional `type` filter applied to both items and `unread_count`. | D-102, D-023, D-097, M6-B3. Read-only counts; no audit event, migration or model change. |
+| `tests/test_notifications_dashboard.py`, `tests/test_notifications_api.py` (M5-A10, M6-B4) | (Dashboard parts replaced by T-691, see that section.) Real-PostgreSQL tests cover the existing dashboard figures plus the three reply metrics, role scoping, overdue/open/handled SLA behavior, notification type filtering, unchanged default behavior, route auth and own-alerts-only behavior. | Definition of Done: every B4 rule is tested. |
+| `src/lib/dashboard/{api,dashboard,use-dashboard}.ts` (M5-A10) | (Dashboard parts replaced by T-691, see that section.) `api.ts` is the door to the generated client (re-exports only). `dashboard.ts` has the reply category names, `buildTiles()` (tile labels, hints and links to Review and the Outbox), titles, the bell label and badge text and fixed failure sentences. `use-dashboard.ts` is the load, reload and error hook (no polling). | No business rules in the browser: the server counts and scopes. |
+| `src/components/dashboard/Dashboard.tsx`, `src/app/(app)/dashboard/page.tsx` (edited) (M5-A10) | (Dashboard parts replaced by T-691, see that section.) The activity page: palette-based tiles, replies table with a note while replies are zero, Refresh and error retry. Every state uses `.fit-page`; the reply table is a direct `.fit-scroll` child so desktop scrolling keeps the title and tiles visible. The route is a thin mount. | D-102, D-023; consistent palette and window-fit scrolling. |
 | `src/components/notifications/NotificationBell.tsx`, `src/components/AppShell.tsx` (edited), `src/app/globals.css` (edited) (M5-A10) | The header bell: unread badge, dropdown of the latest 20 alerts, mark read then follow the link, "Mark all as read", Escape to close; reloads on open and navigation. `AppShell` only mounts it. CSS adds the tile grid and bell styles. | A10 decision 4 (no polling); the one approved edit of the shell. |
-| `tests/unit/{dashboard-helpers.test.ts,DashboardScreen.test.tsx,NotificationBell.test.tsx}` (M5-A10) | 28 Vitest tests with the generated client faked: tiles and links, scope headings, reply note, fixed-window table placement, refresh and retry, badge, open, mark read and follow, mark all, failures, Escape. | Definition of Done. |
+| `tests/unit/{dashboard-helpers.test.ts,DashboardScreen.test.tsx,NotificationBell.test.tsx}` (M5-A10) | (Dashboard parts replaced by T-691, see that section.) 28 Vitest tests with the generated client faked: tiles and links, scope headings, reply note, fixed-window table placement, refresh and retry, badge, open, mark read and follow, mark all, failures, Escape. | Definition of Done. |
 | `tests/unit/{outbox-helpers,operation-helpers}.test.ts`, `tests/unit/{OutboxScreens,OperationPanel}.test.tsx` | 29 Vitest tests: labels and filters, failure sentences, the iframe contract, confirm before Start, Pause, Resume, refusals, warnings, per-lead table, download. | Frontend rules tested. |
 
 ### M2-B5 duplicate review files (backend): `app/leads/{duplicates,duplicate_schemas,duplicates_api}.py`
@@ -2784,3 +2784,372 @@ T-592 follow-up 2: the left block of the login page (`login.module.css`, `LoginS
 | `BD_BACKEND/tests/conftest.py` (edited) | Pins the clock for tests that resume. | `just_before_a_slot` |
 | `BD_FRONTEND/src/lib/campaigns/operation/use-operation.ts`, `components/campaigns/operation/LaunchCard.tsx` (edited) | Show a still-paused reason; the no-slot choice reads "Next free slot". | `useCampaignOperation.resume` |
 | `BD_FRONTEND/tests/unit/LaunchCard.test.tsx`, `tests/e2e/m5-journey.spec.ts` (edited) | Still-paused message; new resume wording. | none |
+
+## T-691 Dashboard rebuild (2026-12-24)
+
+| File | What it holds | Why |
+|---|---|---|
+| `BD_BACKEND/app/notifications/dashboard_leads.py` (new) | The lead status rule: `read_send_mode`, `lead_statuses`, `counts_as_sent`, `left_for_real`, `owner_filter`, `is_visible`; `list_campaigns`, `get_campaign`, `list_leads`, `get_lead` (steps and reasons). | One place decides sent, not sent and failed for the cards, chart, list and lead steps. |
+| `BD_BACKEND/app/notifications/dashboard.py` (changed) | `get_dashboard(db, actor, date_from=, date_to=)`: headline cards, donut groups, needs-attention figures; raises `InvalidDateRangeError`. Replaces sent today, sent in 7 days and past-due follow-ups. | Cards of the new dashboard. |
+| `BD_BACKEND/app/notifications/{schemas,notifications_api}.py` (changed) | Dashboard response models; `GET /notifications/dashboard?date_from&date_to` and `/dashboard/campaigns[/{id}[/leads[/{person_id}]]]`. | The API of the drill-down; all need `view_dashboard`, a rep gets 404 for another rep's campaign. |
+| `BD_BACKEND/tests/test_dashboard_lead_status.py` (new), `tests/matrix_routes_dashboard.py` (new), `tests/test_notifications_dashboard.py`, `tests/test_permission_matrix.py` (changed) | Status rule, test mode on and off, bounce, donut groups, scope, date range, search and paging; the four new routes in the matrix. | Guards the rules above. |
+| `BD_FRONTEND/src/components/dashboard/{Dashboard,DashboardIcons}.tsx` (changed), `{StatusDonut,CampaignPerformance,CampaignDetails,CampaignLeads,LeadSteps}.tsx` (new) | The page, donut, campaign bars, campaign panel, lead list and lead emails. No chart library: SVG and CSS. | The new dashboard screen. |
+| `BD_FRONTEND/src/lib/dashboard/{api,dashboard}.ts`, `app/(app)/dashboard/page.tsx`, `app/globals.css` (changed) | Card and label helpers, `dashboardHref`, `axisMax`; the view (range, page, campaign, lead) is read from the address; dashboard styles. | Reload and Back keep the view. |
+| `BD_FRONTEND/tests/unit/{DashboardScreen.test.tsx,dashboard-helpers.test.ts}`, `tests/e2e/m5-journey.spec.ts` (changed) | Screen and helper tests for the new layout; the journey checks the "Emails sent" card. | Guards the screen. |
+
+## T-694 Dashboard replies and simpler campaign bars (2026-12-24)
+
+| File | What changed |
+|---|---|
+| `BD_BACKEND/app/notifications/dashboard_leads.py` | `is_real_reply()`; lead status is now replied, not_replied, failed or not_sent (replied + not_replied = sent); campaign items carry `replied` and `not_replied`. |
+| `BD_BACKEND/app/mail/{models,reply_actions}.py` | `CONTINUES_SEQUENCE_CATEGORIES` moved to `models.py` so the dashboard and the reply effects share one rule. |
+| `BD_FRONTEND/src/lib/dashboard/dashboard.ts` | `CHART_SERIES` and `leadCount()` replace `axisMax()`. |
+| `BD_FRONTEND/src/components/dashboard/{CampaignPerformance,CampaignDetails,CampaignLeads}.tsx` | Bars only above zero with number and word, lead total under the name; "Replies" chart and cards; four lead statuses. |
+
+## T-695 Dashboard redesign (2026-12-24)
+
+| File | What it holds or changed |
+|---|---|
+| `BD_FRONTEND/src/components/dashboard/TodoChips.tsx` (new) | `TodoChips()`: a chip per waiting kind of work, or "Nothing to do right now". |
+| `BD_FRONTEND/src/components/dashboard/ReplyCategories.tsx` (new) | `ReplyCategories()`: horizontal bars per reply category, most first. |
+| `BD_FRONTEND/src/components/dashboard/{Dashboard,StatusDonut,CampaignPerformance,CampaignDetails,DashboardIcons}.tsx`, `lib/dashboard/dashboard.ts`, `app/globals.css` | New page order, four main cards (`buildTiles`), `buildTodoChips` and `replyBars` (replace `buildAttentionTiles` and the replies table), one chart scale, compact replies card. |
+| `BD_BACKEND/app/notifications/{dashboard,dashboard_leads,schemas,notifications_api}.py` | `largest_count`; campaigns ordered by leads. |
+
+## T-697 Replies by category: all categories and the list behind a bar (2026-12-24)
+
+| File | What it holds or changed |
+|---|---|
+| `BD_BACKEND/app/notifications/dashboard_replies.py` (new) | `count_by_category()`, `list_replies()`, `preview_text()`: one query for the bars and the list, so they match; a rep is limited to own campaigns. |
+| `BD_BACKEND/app/notifications/{dashboard,schemas,notifications_api}.py` | `GET /notifications/dashboard/replies`; `_reply_counts` moved into `dashboard_replies.py`. |
+| `BD_BACKEND/tests/test_dashboard_replies.py` (new), `tests/matrix_routes_dashboard.py` | List equals bar count, two replies from one lead, manual label, preview, search, rep and admin access. |
+| `BD_FRONTEND/src/components/dashboard/ReplyPanel.tsx` (new) | `ReplyPanel()`: searchable, paged replies of a category, lead steps and a link to the Inbox. |
+| `BD_FRONTEND/src/components/dashboard/{ReplyCategories,Dashboard}.tsx`, `lib/dashboard/{api,dashboard}.ts`, `app/(app)/dashboard/page.tsx`, `app/globals.css` | All nine rows (`replyRows`, `replyScale` replace `replyBars`), clickable rows, `reply` and `replyCampaign` in the address. |
+
+T-698: the reply rows lost their grey track; the number now follows the bar (`ReplyCategories.tsx`, `globals.css`).
+
+T-699: "Emails sent per day" is gone (`SentPerDay.tsx` deleted, `sent_grouping` and `sent_series` removed). `ReplyPanel` now sits beside `ReplyCategories` and shows the biggest category (`topReplyCategory`) when the address names none; its lead is `replyLead` in the address.
+
+T-700: reply leads show only after a click (`topReplyCategory` removed, Close button back in `ReplyPanel`). The dashboard uses the shared `.card`, text, control and table values; its own sizes are only for the donut and bars (`globals.css`). The reply preview uses `TruncatedText`.
+
+T-701: on the Leads page "Uses Salesforce" is under Apply and Clear all and applies at once (`applySalesforce` in `SearchScreen`, `setSalesforce` in `lib/search/filters.ts`); it is kept in the address as `?uses_salesforce=`.
+
+T-702: "Uses Salesforce" is a `FilterCascade` menu (Yes, No; choosing the current row removes the filter, T-704); rows with `onSelect` make it single-choice. `SearchScreen` holds which of the two menus is open (`openMenu`).
+
+T-705: "Replies by category" is a donut with all nine categories (`ReplyCategories`, `replyScale` removed). Beside it is `ReplyPlaceholder` or `ReplyPanel` (two-line `ReplyPreview`).
+
+| File | Purpose |
+|---|---|
+| `BD_FRONTEND/src/components/dashboard/ReplyPlaceholder.tsx` | `ReplyPlaceholder`: the envelope drawing and "Select a category to view details", shown until a category is chosen. |
+
+## T-706 Campaign chart as columns on its own row (2026-12-28)
+
+| File | What it holds or changed |
+|---|---|
+| `BD_FRONTEND/src/components/dashboard/CampaignPerformance.tsx` | `CampaignPerformance()`: all campaigns as stacked columns in one row, no pager. `loadAllCampaigns()` reads every API page (100 each); `useColumnFit()` measures the slot so labels turn vertical (under 80) or hide (under 16); `CampaignColumn()` draws one column button with its tooltip; `stackTotal()` sets the shared scale. |
+| `BD_FRONTEND/src/components/dashboard/Dashboard.tsx`, `app/globals.css` | The status card and the chart are full-width rows (`.dash-charts` removed); `.dash-stack-*` column styles replace `.dash-bar*`. |
+| `BD_FRONTEND/tests/unit/DashboardScreen.test.tsx` | Replaces the five-a-page test with loading every page, and adds the focus tooltip. |
+
+## T-707 Industry-wise emails card (2026-12-28)
+
+| File | What it holds or changed |
+|---|---|
+| `BD_FRONTEND/src/components/dashboard/IndustryEmails.tsx` (new) | `IndustryEmails()`: one bar per lead industry with a share tooltip, or "No emails sent yet". |
+| `BD_FRONTEND/src/lib/dashboard/{dashboard,api}.ts` | `industryRows()`: top six industries, then "Other" and "Not set"; re-exports `DashboardIndustryCount`. |
+| `BD_FRONTEND/src/components/dashboard/Dashboard.tsx`, `app/globals.css` | `.dash-overview` row of equal cards (status and industries) and `.dash-industry-*` bars. |
+| `BD_BACKEND/app/notifications/{dashboard,schemas}.py` | `_count_by_industry()`: sent emails per industry in the actor's scope; `DashboardResponse.industries` (`DashboardIndustryCount`). |
+| `BD_BACKEND/tests/test_dashboard_lead_status.py`, frontend `DashboardScreen` and `dashboard-helpers` tests | The count, scope and spelling merge; the card's top six, "Other", "Not set" and empty state. |
+
+## T-708 Notification bell sizes (2026-12-28)
+
+| File | What changed |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` | `.bell-*` rules: sizes in `--u`, a fixed panel heading over a scrolling list, and a text style for "Mark all as read" (`.bell-mark-all`). |
+| `BD_FRONTEND/src/components/notifications/NotificationBell.tsx` | "Mark all as read" uses `.bell-mark-all` instead of the shared button classes. |
+
+## T-709 Campaign bars side by side, tooltip beside the campaign (2026-12-28)
+
+| File | What changed |
+|---|---|
+| `BD_FRONTEND/src/components/dashboard/CampaignPerformance.tsx` | `CampaignGroup()` draws side-by-side bars scaled to the highest single count; `useSlotWidth()` and `fitOf()` replace `useColumnFit()`; `overlapping()` hides crowded numbers; `ChartTip()` and `placeTip()` put the tooltip beside the campaign (`detailsOf()` is its text). Replaces `CampaignColumn()` and `stackTotal()`. |
+| `BD_FRONTEND/src/app/globals.css` | `.dash-perf-*` rules replace `.dash-stack-*`. |
+
+## T-711 Email Activity chart (2026-12-28)
+
+| File | What it holds or changed |
+|---|---|
+| `BD_FRONTEND/src/components/dashboard/EmailActivity.tsx` (new) | `EmailActivity()` and `ActivityPlot()`: SVG lines for sent, failed and replies over 30 days, with a hover and arrow-key tooltip. |
+| `BD_FRONTEND/src/lib/dashboard/use-unit-width.ts` (new) | `useUnitWidth()`: an element's width in `--u` pixels, for the top row and the chart. |
+| `BD_FRONTEND/src/lib/dashboard/{dashboard,api}.ts` | `dayLabel()`, `axisStep()`; the activity type it re-exports was replaced in T-714. |
+| `BD_FRONTEND/src/components/dashboard/Dashboard.tsx`, `app/globals.css` | `overviewLayout()` and the 1 : 2 : 1 top row; `.dash-activity*` styles. |
+| `BD_BACKEND/app/notifications/{dashboard,schemas}.py` | The daily count of this task; replaced by `get_activity()` in T-714. |
+| `BD_BACKEND/tests/test_dashboard_lead_status.py`, frontend `DashboardScreen` and `dashboard-helpers` tests | The daily count and its scope; the card's lines, arrow keys and empty state. |
+
+## T-712 Lead Progress Funnel (2026-12-28)
+
+| File | What it holds or changed |
+|---|---|
+| `BD_BACKEND/app/notifications/dashboard_funnel.py` (new) | `get_funnel()`: leads per stage for all campaigns or one, and the campaign choices; `_has_reply()` is the reply condition. |
+| `BD_BACKEND/app/notifications/{schemas,notifications_api}.py` | `GET /notifications/dashboard/funnel` (`DashboardFunnelResponse`, `DashboardFunnelCampaign`). |
+| `BD_FRONTEND/src/components/dashboard/LeadFunnel.tsx` (new) | `LeadFunnel()`: campaign select and five stage bars; `loadFunnel()` tags the answer with its campaign. |
+| `BD_FRONTEND/src/lib/dashboard/{dashboard,api}.ts` | `percentOf()`, `funnelRows()`; re-exports the funnel call and type. |
+| `BD_FRONTEND/src/components/dashboard/Dashboard.tsx`, `app/globals.css` | Funnel in the top row, industries on their own row; `.dash-funnel*` styles. |
+| `BD_BACKEND/tests/{test_dashboard_lead_status,matrix_routes_dashboard}.py`, `BD_FRONTEND/tests/unit/DashboardScreen.test.tsx` | Stage counts and scope; the route's permission; the card and the layout. |
+
+## T-713 Company Size Performance (2026-12-28)
+
+| File | What it holds or changed |
+|---|---|
+| `BD_BACKEND/app/notifications/dashboard_sizes.py` (new) | `count_by_company_size()`: leads emailed and replied per size group, using `pick_size_key` and the saved ranges. |
+| `BD_BACKEND/app/notifications/dashboard_funnel.py` | `was_emailed()`, `has_reply()` and `replied_to_us()` are shared with the size count. |
+| `BD_BACKEND/app/notifications/{dashboard,schemas}.py` | `DashboardResponse.company_sizes` (`DashboardCompanySizes`, `DashboardSizeGroup`). |
+| `BD_FRONTEND/src/components/dashboard/CompanySizes.tsx` (new) | `CompanySizes()`: two bars per size group, range, reply rate and tooltip. |
+| `BD_FRONTEND/src/lib/dashboard/{dashboard,api}.ts` | `SIZE_NAMES`, `sizeRange()`; re-exports `DashboardCompanySizes`. |
+| `BD_FRONTEND/src/components/dashboard/Dashboard.tsx`, `app/globals.css` | `.dash-halves` row of industries and company sizes; `.dash-size-*` styles. |
+| `BD_BACKEND/tests/test_dashboard_lead_status.py`, frontend `DashboardScreen` and `dashboard-helpers` tests | The size count; the card and the new row. |
+
+## T-714 Overall Email Activity periods (2026-12-28)
+
+| File | What it holds or changed |
+|---|---|
+| `BD_BACKEND/app/notifications/dashboard.py` | `get_activity()` (day, week, month); `_period_starts()`, `_months_back()`, `_count_per_period()`, `_activity_events()`. They replace the 30-day-only functions of T-711. |
+| `BD_BACKEND/app/notifications/{notifications_api,schemas}.py` | `GET /notifications/dashboard/activity?period=` (`ActivityPeriod`, `DashboardActivityPoint`, `DashboardActivityResponse`); `DashboardResponse.activity` removed. |
+| `BD_FRONTEND/src/components/dashboard/EmailActivity.tsx` | `EmailActivity()` loads the chosen period and has the Daily / Weekly / Monthly buttons; `ActivityPlot()` adds dots. |
+| `BD_FRONTEND/src/lib/dashboard/{dashboard,api}.ts` | `periodLabel()`, `periodHeading()`; re-exports the activity call and types. |
+| `BD_BACKEND/tests/{test_dashboard_lead_status,matrix_routes_dashboard}.py`, frontend `DashboardScreen` and `dashboard-helpers` tests | Week and month counts, the route's permission, the filter. |
+
+## T-716 Email activity ranges and Yearly (2026-12-28)
+
+| File | What it holds or changed |
+|---|---|
+| `BD_BACKEND/app/notifications/dashboard.py` | `get_activity()` now gives 7 days, 8 rolling 7-day weeks (`date_bin`), 12 months, or all years (at least 3). |
+| `BD_BACKEND/app/notifications/schemas.py` | `ActivityPeriod.YEAR`. |
+| `BD_FRONTEND/src/components/dashboard/EmailActivity.tsx` | Four buttons; every point is labelled and dotted; labels break into two lines when close. |
+| `BD_FRONTEND/src/lib/dashboard/dashboard.ts` | `axisLabel()` replaces `periodLabel()`; `weekEnd()`; `periodHeading()` for 7-day weeks and years. |
+| `BD_BACKEND/tests/test_dashboard_lead_status.py`, `BD_FRONTEND/tests/unit/DashboardScreen.test.tsx` | 7-day weeks, yearly range, new labels and buttons. |
+
+## T-717 Dashboard row order (2026-12-28)
+
+| File | What it holds or changed |
+|---|---|
+| `BD_FRONTEND/src/components/dashboard/Dashboard.tsx` | The industry and company size row now comes before the campaign chart. |
+| `BD_FRONTEND/src/app/globals.css` | Below the wide layout the top cards are one per line in page order; no CSS `order`. |
+| `BD_FRONTEND/tests/unit/DashboardScreen.test.tsx` | Checks the new row order. |
+
+## T-718 All-time top cards (2026-12-28)
+
+| File | What it holds or changed |
+|---|---|
+| `BD_BACKEND/app/notifications/dashboard.py` | `_count_sent()` and `_count_replies_received()` take optional bounds; `_count_total_leads()` counts every lead once. |
+| `BD_BACKEND/app/notifications/schemas.py` | `DashboardResponse.total_emails_sent`, `total_test_emails_sent`, `total_replies_received`. |
+| `BD_FRONTEND/src/lib/dashboard/dashboard.ts` | `buildTiles()` shows the four all-time totals. |
+| `BD_BACKEND/tests/test_dashboard_lead_status.py`, frontend `dashboard-helpers`, `DashboardScreen` and `m5-journey` tests | The totals, their titles and small lines. |
+
+## T-719 One date range for the Dashboard (2026-12-28)
+
+| File | What it holds or changed |
+|---|---|
+| `BD_BACKEND/app/notifications/dashboard_range.py` (new) | `DateRange` (`within()` filters a timestamp), `day_start()`, `dashboard_today()`, `clamp_day()`, `InvalidDateRangeError`; days are IST. |
+| `BD_BACKEND/app/notifications/dashboard*.py` | Every dated query uses `DateRange`; `get_activity()` covers chosen days (`_period_of()`, `_period_end()`, `_default_first()`, `_period_starts()`). |
+| `BD_BACKEND/app/notifications/{notifications_api,schemas}.py` | `date_from` / `date_to` on five endpoints (`_read_range()`); activity points gain `first_day`, `last_day`, `partial`, `current`. |
+| `BD_FRONTEND/src/components/dashboard/DateRangeFields.tsx` (new) | `DateRangeFields()`: From, To and All time, with the From-after-To message. |
+| `BD_FRONTEND/src/lib/dashboard/{dashboard,use-dashboard}.ts` | `DashboardDates`, `NO_DATA`, `dateQuery()`, `rangeText()`, `spanHeading()`; the hook reports `dates` and `stale`. |
+| `BD_FRONTEND/src/components/dashboard/*.tsx`, `app/globals.css` | Every dated card shows the range in its subtitle, its empty state, and dims while stale. |
+| Backend and frontend dashboard tests | Both end days, From only, To only, empty range, All time. |
+
+### T-720: My Profile page, with the backend it needs
+
+| File | What changed and why |
+|---|---|
+| `BD_BACKEND/migrations/versions/0053_user_profile_preferences.py` (new) | One migration after 0052: `users` gains `phone`, `job_title`, `department`, `last_login_at` (all optional), `time_zone` ('Asia/Kolkata'), `date_format` ('d_mon_yyyy', CHECK on the four values) and the three switches `notify_approval_requests`, `notify_send_failures`, `notify_system` (true). Existing users are kept with the defaults. |
+| `BD_BACKEND/app/core/models.py` | The new `User` columns and the constants `PHONE_MAX_LENGTH`, `PROFILE_TEXT_MAX_LENGTH`, `DEFAULT_TIME_ZONE`, `DEFAULT_DATE_FORMAT`, `DATE_FORMATS`. |
+| `BD_BACKEND/app/core/schemas.py` | `SessionUserResponse` also returns `name`, `time_zone`, `date_format` (the shell needs them on every page); `ProfileResponse` (own profile); `UpdateProfileRequest` (name required, phone shape and 7 to 15 digits, 100-character limits, `extra="forbid"` so role, status, email and id are refused with a 422); `UpdatePreferencesRequest` (time zone must be a real IANA zone). |
+| `BD_BACKEND/app/core/profile_services.py` (new) | `update_own_profile()` and `update_own_preferences()`: change only the caller, audit the field names changed (never values). |
+| `BD_BACKEND/app/core/api.py` | `GET /users/me` now returns `ProfileResponse`; new `PATCH /users/me` and `PATCH /users/me/preferences` (declared before `/users/{user_id}`); `session_user_response()` shared by login and `/auth/me`; `POST /auth/change-password` answers 429 after too many wrong current passwords. |
+| `BD_BACKEND/app/core/services.py`, `login_throttle.py`, `app/audit/services.py` | `login()` stores `last_login_at`; `change_password()` first checks `password_change_is_blocked()` (the login account limit and window: 5 wrong current passwords in 15 minutes, a success clears the count), audits each wrong attempt (`user.password_change_failed`, no password) and raises `TooManyPasswordAttemptsError`. New audit actions `user.profile_updated`, `user.preferences_updated`, `user.password_change_failed`. Other sessions were already revoked in the same transaction (`revoked_at`), and every request checks `revoked_at`, so old tokens stop working at once. |
+| `BD_BACKEND/app/notifications/alert_preferences.py` (new), `services.py`, `sla.py`, `reply_alerts.py`, `mailbox_alerts.py` | `AlertSwitch`, `SWITCH_FOR_TYPE`, `switch_for()`, `alert_enabled()`: which switch each alert type belongs to. `notify()` (the one place alerts are created) returns None and adds nothing when the user has the type's switch off; the unsubscribe alert is always sent; callers that counted or emailed the result now skip None. mail and outreach still never import notifications. |
+| `BD_BACKEND/tests/test_my_profile.py` (new), `test_permission_matrix.py`, `test_auth_routes.py`, `test_csrf.py` | Tests: own account only, refused fields, validation, preferences, last login, wrong current password and the 5-try limit, other sessions signed out, no password in a 422 or an audit row, each alert switch, the mapping covering every type; matrix rows for the two new routes; `/auth/me` and login bodies gained three fields. Written, not run. |
+| `BD_FRONTEND/src/app/(app)/profile/page.tsx`, `src/components/profile/*` (new) | `ProfileScreen` (loads `GET /users/me`, holds edit mode), `ProfileSummaryCard`, `PersonalDetailsCard`, `AccountSecurityCard`, `PasswordField`, `PreferencesCard`, `profile.module.css` (grid of three equal cards, 16px gap, two columns under 1200px, one under 800px). |
+| `BD_FRONTEND/src/lib/profile/{api,profile,display,flash}.ts` (new) | Door to the generated client; validation rules, option lists and messages; name and initials helpers; a one-line message that survives the re-draw after a date-preference change. |
+| `BD_FRONTEND/src/lib/datetime.ts` | The shared formatters follow the saved time zone and date format (`setDatePreferences`, `getDatePreferences`, `formatMonthYear`); the zone name after a time is the real one ("IST", "UTC", "EST"). `todayIstIso()` and the Dashboard stay on IST. |
+| `BD_FRONTEND/src/lib/auth-context.tsx`, `components/UserMenu.tsx`, `components/ui/TextField.tsx` | `AuthProvider` keeps the user in state with `updateUser`, applies the date preferences after mount and re-draws the page once when they change; `UserMenu` shows the saved name and its initials; `TextField` accepts a `ref`. |
+| `BD_FRONTEND/tests/unit/{ProfileScreen,profile-helpers}.test.tsx` (new), `datetime.test.ts` | Screen, rules, helpers and date-preference tests. Written, not run. |
+
+### T-722: My Profile looks like the supplied design
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/profile/ProfileIcons.tsx` (new) | Decorative inline icons and `CardHeader` (icon tile, title, subtitle). |
+| `BD_FRONTEND/src/components/profile/{ProfileSummaryCard,PersonalDetailsCard,AccountSecurityCard,PreferencesCard}.tsx`, `profile.module.css` | Summary band, card headings with subtitles, "Account Information" band, icon section headings, navy buttons, two-column short fields, coloured alert icons with the switch at the right. Layout, texts and behaviour are otherwise unchanged. |
+
+### T-723: My Profile rebuilt on the approved sample page
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/profile/profile.module.css` | Replaced by the sample's CSS (every rule unchanged, all selectors start with `.page`, sizes use `--u`), plus four extra rules: `.error`, `.success`, an invalid-field border and `.passwordForm` (`display: contents`). |
+| `BD_FRONTEND/src/components/profile/{ProfileScreen,ProfileSummaryCard,PersonalDetailsCard,AccountSecurityCard,PreferencesCard}.tsx` | Sample markup and class names with plain button, input and select; no shared Button, TextField, Select, Badge or PageHeader. Switches are `button role="switch"` with `aria-checked`; password boxes use placeholder, aria-label and an eye button ("Show password" / "Hide password"); third card order is Time Zone, Language (grey read-only), Date Format, Notification Preferences. Loading, saving, validation, password and preference behaviour unchanged. |
+| `BD_FRONTEND/src/components/profile/ProfileField.tsx` (new), `ProfileIcons.tsx` (rewritten) | `ProfileField` ties each visible label and help or error line to its control. `ProfileIcons` holds the sample's SVGs with no width or height; the size comes from the i18 to i36 classes. `PasswordField.tsx` was removed. |
+| `BD_FRONTEND/src/lib/profile/profile.ts`, `tests/unit/ProfileScreen.test.tsx` | `roleLabel()` gives "Administrator" for admin; `accountStatus()` returns `active` true or false for the green or grey pill. Tests follow the eye buttons, switch buttons and the Language field. |
+
+### T-725: The app's own calendar (shared DatePicker) on the Dashboard From / To fields
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/ui/DatePicker.tsx`, `DatePicker.module.css` (new) | `DatePicker({label, value, onChange, min, max, rangeFrom, rangeTo, wrapperClassName, inputClassName})`: a text field in "dd-mm-yyyy" (hyphens added while typing; a complete wrong date shows "Enter a valid date" and sends nothing; emptying sends undefined) with a calendar icon. Clicking the field or icon opens a 320px calendar (16px padding, 1px border, 8px corners, `--shadow-md`) 4px below, positioned inside the field's wrapper and moved to the right edge or upward when it would leave the window. Header: month and year (click it for a month chooser with year arrows) and 36px previous and next buttons; Su to Sa row; six weeks of 40 x 36px days (selected navy, today bordered, other months muted, days between `rangeFrom` and `rangeTo` light blue, `min`/`max` days `aria-disabled`); Clear and Today below. Arrow keys, Page Up and Down, Enter, Esc (back to the field) and outside click; each day button is labelled with the full date. All sizes use `--u`. |
+| `BD_FRONTEND/src/lib/ui/calendar.ts` (new) | Plain "YYYY-MM-DD" helpers (UTC arithmetic only, no time zone): `parseDisplay`, `formatDisplay`, `addDays`, `addMonths`, `monthGrid`, `spokenDate`, `isBlocked`, `clampDay`. |
+| `BD_FRONTEND/src/components/dashboard/DateRangeFields.tsx`, `src/app/globals.css` | From and To use `DatePicker` (To blocks days before From, From blocks days after To); All time also re-creates the pickers; filtering, All time and Refresh unchanged. `.dash-date input` gained `box-sizing: border-box`. |
+| `BD_FRONTEND/tests/unit/{DatePicker,calendar-helpers}.test.tsx` (new), `DashboardScreen.test.tsx` | Typing, wrong dates, picking, Clear, Today, blocked days, month chooser, keyboard, Esc, one calendar at a time, the helpers; the Dashboard date tests type dates instead of using the browser input. |
+
+### T-728: Buttons keep their text on hover (white and bold on dark hovers)
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/ui/ui.module.css` | Cause: global `a:hover` (0,1,1) beat `.primary` (0,1,0), so link buttons lost white text on the navy hover. `.primary`, `.secondary`, `.tertiary`, `.danger` and `.warning` now write their text colour for `:visited`, `:hover`, `:focus-visible` and `:active` (all guarded by `:not(:disabled)`, so disabled buttons do not change); `.primary` is bold (700) in every state so the width never moves; `.tab:hover` keeps its dark text and the selected tab its white; `.headButton:hover` keeps the heading colour. |
+| `BD_FRONTEND/src/app/globals.css`, `components/shell-theme.css`, `components/ui/DatePicker.module.css`, `components/profile/profile.module.css` | Legacy `.button` is 700 (`.button-secondary` and `.button-muted` stay 600); the pressed Dashboard All time button, the sidebar account button on hover, the selected calendar day and month, and the profile's primary and navy buttons are bold. |
+| `BD_FRONTEND/tests/unit/button-hover-colours.test.ts` (new) | Static check of the shared stylesheet: the colour is written for every variant and state, the primary is bold, hover rules exclude disabled buttons. |
+
+### T-729: My Profile fields always editable; every control checked
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/profile/{PersonalDetailsCard,ProfileSummaryCard,ProfileScreen}.tsx`, `profile.module.css` | The four personal fields are always editable (placeholder "Not added", never a value); Save Changes and Cancel are enabled when a field differs from the saved values; a success line and toast after saving; Edit Profile now scrolls to the card and focuses Full Name (`focusSignal`). CSS: `select.input` has no background image (the second arrow), and the shell's sticky first-heading background is switched off for this page's title. |
+| `BD_FRONTEND/src/lib/profile/profile.ts` | "Not added" typed or pasted is treated as empty (optional fields) or as a missing name. |
+| `BD_BACKEND/app/core/schemas.py` | `UpdateProfileRequest`: the text "Not added" is stored as empty for phone, job title and department and refused as a name. |
+| `BD_FRONTEND/src/components/import/ImportProgress.tsx`, `src/components/search/SearchScreen.tsx`, `src/lib/campaigns/operation/use-operation.ts` | Three displays that ignored the saved time zone and date format now use the shared date helper. |
+| `BD_BACKEND/tests/test_my_profile.py`, `BD_FRONTEND/tests/unit/ProfileScreen.test.tsx` | Tests: rep and admin save their own profile, preferences and password; "Not added" never saved; each switch off and on through the API and on screen; one user's switch does not affect another. |
+
+### T-730: "My mailboxes" removed from the account menu
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/lib/nav-menu.ts` | `USER_MENU_PATHS` is now only `/profile`, so `userMenu` (read by `UserMenu` in the sidebar and top bar, and by `MobileNav`) lists only My profile for rep and admin. `/mailboxes` stays a page and an item of `allItems`. |
+| `BD_FRONTEND/tests/unit/nav-menu.test.ts` | Expects `["/profile"]`; a new test checks that neither rep nor admin has My mailboxes in the account menu. |
+
+### T-731: Dashboard totals stay overall; the chosen days are explained in words
+
+| File | What changed and why |
+|---|---|
+| `BD_BACKEND/app/notifications/dashboard.py`, `schemas.py` | `total_campaigns`, `running_campaigns`, `campaign_groups`, `total_leads`, `cooling_off_leads`, `total_emails_sent`, `total_test_emails_sent` and `total_replies_received` are now always all time (the same queries with the all-time range). New fields `new_campaigns` and `new_leads` count what was created or added in the chosen days with the shared `DateRange`; `emails_sent`, `test_emails_sent` and `replies_received` stay the in-range counts. No field was removed or renamed. |
+| `BD_FRONTEND/src/lib/dashboard/dashboard.ts` | The one wording: `datesPhrase()` (five forms), `newInDates()` (singular, plural, none), `emptyInDates()`; `buildTiles()` keeps the overall number and small line ("All time", "1 running", "N cooling off...", "All time · includes N test sends") and adds `inDates`; `NO_DATA` removed. |
+| `BD_FRONTEND/src/components/dashboard/RangeEmpty.tsx` (new), `Dashboard.tsx`, `StatusDonut.tsx`, `EmailActivity.tsx`, `LeadFunnel.tsx`, `IndustryEmails.tsx`, `CompanySizes.tsx`, `CampaignPerformance.tsx`, `ReplyCategories.tsx`, `app/globals.css` | The tiles show the sentence under their small line (14px, normal colour); the donut is always "All campaigns · Now" with the Total Campaigns sentence below; subtitles use `datesPhrase`; an empty dated card shows its centred sentence and "Show all time" (same as the top All time button). To do now and the other waiting-now cards are unchanged. |
+| `BD_BACKEND/tests/test_dashboard_lead_status.py`, `BD_FRONTEND/tests/unit/{dashboard-helpers,DashboardScreen}.test.*` | Totals unchanged across date ranges; the five date forms, 0, 1 and many; the sentences and the Show all time button. |
+
+### T-733: Leads table columns and the Columns button
+
+| File | What changed and why |
+|---|---|
+| `BD_BACKEND/app/leads/search_schemas.py`, `search.py`, `tests/test_search_api.py` | `CompanySummary` gains `technologies`, `funding_stage` and `annual_revenue` (from the company row the search already loads, so no query per lead); a test checks them. Industry, `employee_count` and the HQ place were already returned. |
+| `BD_FRONTEND/src/lib/search/columns.ts`, `use-columns.ts` (new) | The column list (`COLUMN_CHOICES`, locked Name and Action), `DEFAULT_COLUMNS`, `normalizeColumns()` (drops unknown ids, restores the table order), saving and loading in localStorage under `alphaleo.leads.columns.v1.<user id>`, and the `useLeadColumns` hook (default on first paint, saved choice right after mount). |
+| `BD_FRONTEND/src/components/search/ColumnsButton.tsx`, `TechnologyCell.tsx` (new), `ResultsTable.tsx`, `SearchScreen.tsx`, `search.module.css` | The Columns button and panel beside Export CSV; new columns Industry, Company size, Technology (first two names and +N with a tooltip on hover and focus) and the optional Seniority, Country, State, City, Funding stage, Annual revenue; empty and "Unknown" show "—"; only columns the server can sort keep a sort button; `ResultsTable` takes an optional `visibleColumns` prop. |
+| `BD_FRONTEND/tests/unit/lead-columns.test.tsx` (new) | Default columns, hide and show, Reset, choice kept after reload, two users apart, empty values, sort icons, panel keyboard and outside click. |
+
+### T-734: Leads > Import "Choose columns" step
+
+| File | What changed and why |
+|---|---|
+| `BD_BACKEND/app/imports/layouts.py` | New generic header names: Company size, Employee count, Headcount (employee_count) and Technology, Tech stack, Technology stack (technologies). |
+| `BD_BACKEND/app/imports/mapping.py`, `schemas.py` | `read_headers_and_samples()` reads the header and up to three non-blank samples per column from the first 50 rows in one pass; `MappingColumn` and `MappingColumnResponse` gain `samples` and `suggested_field` (the field the header would suggest, shown even when the column is not imported). Saving, validation and the import job are unchanged: they already read only the saved columns. |
+| `BD_BACKEND/tests/test_import_mapping.py`, `test_import_unticked_columns.py` (new) | New header names, samples for CSV and XLSX with blank and repeated headers, unticked columns saved as unmapped, a missing required field, and an existing company keeping its industry, size and technologies when a later file leaves the columns out or has blank cells (and filling them when a later file has them). |
+| `BD_FRONTEND/src/components/import/MappingStep.tsx`, `src/components/import/ImportRunner.tsx`, `src/lib/import/mapping-form.ts` | The mapping step is "Choose columns": checkbox, file column, samples, "Import as"; `MAIN_FIELDS` ticked by default, required fields locked, missing-required and used-twice messages, a note for missing industry, company size and technology; buttons Import, Reset to default, Save as profile (the existing profile offer) and Cancel (a link to the upload page). |
+| `BD_FRONTEND/tests/unit/import-mapping.test.tsx`, `import-mapping-form.test.ts`, `import-runner.test.tsx` | Tests follow the new step: default ticks, locked required fields, unticking, choosing a field, Reset, a missing required field, a field used twice, the server's refusal, the profile flows. |
+
+### T-735: Enter submits the campaign review step
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/campaigns/CampaignWizard.tsx` | `useEnterToSubmit()` (document key listener only while the review step shows) runs the button's `submit()` on a separate plain Enter with nothing focused; `submit()` uses an immediate `useRef` guard for clicks and Enter. |
+| `BD_FRONTEND/tests/unit/CampaignWizard.test.tsx` | New group: Enter once, held and quick double presses, a click during Enter's submit, an Enter still held from step 1, another focused control, the Submit button itself, disabled button, modifiers, IME and open menu, retry after a failure, listener removed after leaving. |
+
+### T-736: Sidebar account menu opens to the right
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/NavDropdown.tsx` | Optional `flyout` prop: the list opens in a portal on the page body (`position: fixed`) to the right of the button, 8px gap, bottom aligned with the button, so the sidebar cannot clip it; menu and menuitem roles, `aria-haspopup`, the first item focused, Up, Down, Home and End, Escape back to the button, click outside closes; re-measured on resize, scroll and size changes of the button (sidebar collapse); with no room on the right it opens above as before. The arrow points right while it is a flyout. |
+| `BD_FRONTEND/src/components/UserMenu.tsx`, `LogoutButton.tsx`, `shell-theme.css` | The sidebar variant passes `flyout`; `LogoutButton` takes `menuItem` (menuitem role); `.nav-flyout` has the Leads flyout's look; the old rotate-the-arrow rule applies only to the non-flyout case. |
+| `BD_FRONTEND/tests/unit/account-flyout.test.tsx` (new) | Portal, order, roles, keyboard, closing, the fallback above and the unchanged non-flyout menu. |
+
+### T-737: Overall Email Activity gains Leads approached and Follow-ups
+
+| File | What changed and why |
+|---|---|
+| `BD_BACKEND/app/notifications/dashboard.py`, `schemas.py` | `_activity_events()` also returns the leads-approached events (sent and final-failed emails together, with `person_id`) and the follow-up events (sent emails whose `EmailDraft.step` is not `first_email`); `_count_per_period(..., distinct_leads=True)` counts different leads per period; `DashboardActivityPoint` gains `leads_approached` and `follow_ups`. Nothing else in the response changed. |
+| `BD_FRONTEND/src/components/dashboard/EmailActivity.tsx`, `lib/dashboard/dashboard.ts`, `app/globals.css` | Five lines (Leads approached grey solid at the back, Follow-ups green dashed), a legend of toggle buttons with line-style marks (one line always stays, `aria-pressed`), an info icon with a tooltip, the left axis fitting the visible lines, and `activityTipLines()` for the tooltip text. |
+| `BD_BACKEND/tests/test_dashboard_lead_status.py`, `BD_FRONTEND/tests/unit/{DashboardScreen.test.tsx,dashboard-helpers.test.ts}` | One lead with two emails in a day, a retried email, a lead on two days of a week, first emails plus follow-ups equal Sent, the legend, the hidden-line rule, the info icon and the tooltip wording. |
+
+### T-738: Campaign details show which emails each lead received
+
+| File | What changed and why |
+|---|---|
+| `BD_BACKEND/app/notifications/dashboard_progress.py` (new), `schemas.py`, `notifications_api.py` | `step_states()` gives each email of a lead's sequence one state (sent: row sent and counted as sent, no later bounce, so a retried email is sent; failed: row failed or a bounce after the send; stopped: row cancelled, only a test send, or no row and never to be created because the lead is excluded, the campaign cancelled, the sequence rejected or the lead replied; waiting: everything else). `get_progress()` counts them per step in the database for every lead of the campaign; `attach_progress()` fills `DashboardLeadItem.progress` for one page (reasons from the records that exist, then a reply entry). New route `GET /notifications/dashboard/campaigns/{campaign_id}/progress`, new schemas `DashboardEmailState`, `DashboardProgressStep`, `DashboardProgressCount`, `DashboardProgressResponse`; `DashboardLeadItem` gains `progress`. |
+| `BD_FRONTEND/src/components/dashboard/{EmailProgressDots,EmailProgress}.tsx` (new), `CampaignLeads.tsx`, `CampaignDetails.tsx`, `lib/dashboard/{api,dashboard}.ts`, `app/globals.css` | The "Email progress" column (20px circles joined by a thin line, a mark inside each state, hover and focus text, smaller above six steps), the legend under the table, and the "Email Progress" card in place of the Replies graph (bar per step, "N of M sent", muted other counts, Replied row, "No emails prepared yet"). `progressText`, `progressStepName` and `otherCounts` hold the wording; the unused Replies chart styles were removed. |
+| `BD_BACKEND/tests/test_dashboard_lead_status.py`, `tests/matrix_routes_dashboard.py`, `BD_FRONTEND/tests/unit/{DashboardScreen.test.tsx,dashboard-helpers.test.ts}` | Sent, failed, failed then sent, waiting, stopped after a reply, leads with different numbers of steps, no sequence; the new route in the permission matrix; the column, legend, card and wording. |
+
+### T-739: "Choose columns" table widths
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/import/MappingStep.tsx`, `src/app/globals.css` | A `<colgroup>` gives the fixed-layout table its widths (Import 80 x --u, File column 22%, Sample values the rest, Import as 26%; the unused `col-index`, `col-header` and `col-maps-to` rules were replaced); every cell has 12 x --u side padding; the checkbox sits in a `.mapping-check` wrapper so it lines up with the cell text. Text, colours, font sizes, default ticks and import behaviour are unchanged. |
+
+### T-740: A successful upload opens "Choose columns"
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/import/UploadWizard.tsx`, `ImportWizard.tsx` | The success banner and its "Next: open it with its file name link..." text were removed. `onUploaded(upload)` now means "open this file's Choose columns page": `ImportWizard` pushes `/leads/import/<id>` and the form keeps its uploading state until that page opens. A late answer after the user left the page does nothing. A multi-sheet workbook stays on the Upload page with "Choose a sheet below to select its columns." and the new `onSheetNeeded` callback (refresh and highlight the history row); choosing the sheet opens Choose columns. Upload failures, duplicates and the history links are unchanged. |
+| `BD_FRONTEND/tests/unit/import-runner.test.tsx`, `import-upload-feedback.test.tsx` | Tests for the push by the returned id, the several-sheets case, leaving during an upload, no banner and the "Uploaded, not started" status text; the old banner test was replaced. |
+
+### T-741: Reply text coloured by its category
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/lib/replies/replies.ts`, `components/replies/{CategoryBadge,ReplyThread,ReplyDetail,ReplyList}.tsx`, `components/dashboard/ReplyPanel.tsx`, `app/globals.css` | `categoryTone()` and `categoryTextClass()` are the one rule (stored category only): positive `interested`, negative `not_interested` and `unsubscribe`, all else neutral. `CategoryBadge` (check or cross, name) replaces the plain badge on the reply page and in the Inbox list; the badge colour follows the same tone. The thread shows the category beside "This reply" and colours only that reply's new text; the Dashboard reply preview uses its panel's category. The fixed `--reply-text` colour was removed; green and red text use `--ok` and `--danger`. |
+| `BD_BACKEND/app/ai/classify.py`, `PROMPT.md`, `tests/test_ai_classify.py` | REPLY_CLASSIFY v2: one added rule to judge meaning and ignore spelling mistakes ("Intreseted", "intrested", "yes intersted" are interested; "not intrested", "no intrest" are not_interested); v1 stays in PROMPT.md marked superseded. |
+| `BD_FRONTEND/tests/unit/reply-category-colour.test.tsx` (new) | Tone for every category, no category and an unknown one; text and badge agree; the thread colours only its own reply; a changed category changes the colour. |
+
+### T-742: My Profile details in the email signature
+
+| File | What changed and why |
+|---|---|
+| `BD_BACKEND/app/mail/signature.py`, `senders.py` | `SignatureData` gains `role_line` and `phone`; `role_line_of(title, department)` writes "Business Analyst, Sales" (one alone has no comma, none leaves the line out); the signature lines are name, role line, phone, the company line, then website, LinkedIn, location. `signature_data_for_owner()` (shared by sending, the recipient preview and the new card) fills them from the owner's My Profile, with the company's Default job title as the backup title; `title_line` is now just the company name. |
+| `BD_BACKEND/app/mail/signature_api.py` (new), `schemas.py`, `main.py` | `GET /signature/preview` (permission `view_content_config`): the caller's own signature HTML and text from the same function, and their saved job title. |
+| `BD_FRONTEND/src/components/content/{CompanyDetailsCard,SignaturePreviewCard,StructuresScreen}.tsx`, `lib/content/{api,companyProfile}.ts`, `components/profile/PersonalDetailsCard.tsx` | New Default job title help text, the "Your job title: ... (from My Profile)" line with a link, the read-only "Your signature preview" card (sandboxed frame, read again after Save and on window focus), and "Shown in your email signature" under Phone, Job Title and Department. |
+| `BD_BACKEND/tests/test_signature_profile.py` (new), `test_mail_signature_send.py`, `test_permission_matrix.py`, `BD_FRONTEND/tests/unit/{company-details-card,ProfileScreen}.test.tsx` | All values, each empty, backup title, two senders, escaping, a profile change before a scheduled send (draft untouched, sent copy fixed), a reviewer's profile unused, preview equal to the sent signature; the card and help texts. |
+
+### T-743: Saved segment "..." menu as a right-hand flyout
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/search/SegmentMenu.tsx` (new) | `SegmentMenu`: the "..." button and its menu, portalled to `document.body` (fixed position, so the filter panel cannot clip it), placed 8px right of the card with `place()`, top aligned with the button, closing on Escape (focus back to the button), outside click, a second click or choosing an item; arrow-key navigation; opens above the button when the right side has no room. |
+| `BD_FRONTEND/src/components/search/SegmentPanel.tsx`, `FilterCascade.tsx`, `search.module.css` | The row uses `SegmentMenu` instead of `<details>`; `FilterCascade` now exports `place` and `Position`; the unused details marker rule was removed. |
+| `BD_FRONTEND/tests/unit/search-segments.test.tsx` | Items are menu items found after opening the menu; new flyout tests. |
+
+### T-744: Product name "AlphaReach"
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/lib/brand.ts` (new) | `PRODUCT_NAME`: the one place the user-visible product name is written. |
+| `BD_FRONTEND/src/app/layout.tsx`, `components/AppShell.tsx`, `components/login/LoginShell.tsx`, `components/LoginForm.tsx` | Tab title, narrow-screen top bar and login texts read `PRODUCT_NAME`. |
+| `BD_FRONTEND/tests/unit/{AppShell,LoginShell}.test.tsx` | Expect "AlphaReach". |
+
+### T-745: Tagline in bold navy capitals
+
+| File | What changed and why |
+|---|---|
+| `BD_BACKEND/app/mail/signature.py` | `build_signature` upper-cases the tagline before escaping (HTML and text) and `_TAGLINE_STYLE` is bold 700 navy `#102D71` (new `TAGLINE_COLOR`), no grey. |
+| `BD_FRONTEND/src/lib/content/companyProfile.ts` | Tagline help text: "Shown in capital letters in the signature. If empty, this line is left out." |
+| `BD_BACKEND/tests/test_mail_signature.py`, `test_mail_signature_send.py` | Expect capitals; new tests for lower case, "&", empty tagline and the bold navy style. |
+
+### T-747: Segment menu fully visible
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/search/SegmentMenu.tsx` | Own placement: top = own button top minus the heading-to-first-button distance, then fitted by the measured menu height so it stays 8px inside the window; real-pixel 8px gaps; no max-height or scrolling. |
+| `BD_FRONTEND/src/components/search/SegmentPanel.tsx`, `search.module.css` | `data-segments-heading` marker on the heading button; `.segmentFlyout` (max-content, no overflow or max-height, one line per item). |
+| `BD_FRONTEND/src/components/search/FilterCascade.tsx` | The T-743 exports were removed again; the file is as before. |
+| `BD_FRONTEND/tests/unit/search-segments.test.tsx` | Checks the menu carries no inline max height or width. |
+
+### T-748: Sidebar brand = lion mark + typed name
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/components/AppShell.tsx` | The sidebar logo is now `.sidebar-brand`: a decorative lion-only image (`/brand/alphaleo-mark.png`, hidden from screen readers) and the text `PRODUCT_NAME`; the full `alphaleo-logo.png` is no longer used in the app. |
+| `BD_FRONTEND/src/components/shell-theme.css` | `.sidebar-brand*` rules (32 high lion window cropped from the canvas, 6 gap, 18 / 600 navy name, no text-transform); the collapsed rail hides `.sidebar-brand` and shows the existing mark button. |
+| `BD_FRONTEND/tests/unit/AppShell.test.tsx` | New test: lion image, text AlphaReach, no full logo. |

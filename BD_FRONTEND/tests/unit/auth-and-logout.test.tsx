@@ -25,7 +25,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: replaceMock, refresh: refreshMock }),
 }));
 
-const USER = { id: "1", email: "rep@example.test", role: "rep", must_change_password: false } as const;
+const USER = { id: "1", email: "rep@example.test", role: "rep", must_change_password: false, time_zone: "Asia/Kolkata", date_format: "d_mon_yyyy" } as const;
 
 /** Shows the context user as JSON, so a test can check what components are able to read. */
 function ShowUser() {

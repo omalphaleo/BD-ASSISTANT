@@ -1,0 +1,80 @@
+"use client";
+
+/**
+ * The "Email Progress" card of the campaign details (T-738).
+ *
+ * Needed so someone sees how far the campaign's leads have got: one row per email step (First
+ * email, Follow-up 1, ...) with "N of M sent" and a bar for the sent share of all leads, a muted
+ * line with the failed, waiting and stopped counts under it, and a Replied row. The server counts
+ * every lead of the campaign in the database, not only the page of the table; sent, failed,
+ * waiting and stopped add up to the leads that have the step ("of M"). Display only.
+ */
+import ErrorState from "@/components/ui/ErrorState";
+import Skeleton from "@/components/ui/Skeleton";
+import { getDashboardProgressNotificationsDashboardCampaignsCampaignIdProgressGet } from "@/lib/dashboard/api";
+import { leadCount, otherCounts, progressStepName } from "@/lib/dashboard/dashboard";
+import { useDashboardLoaded } from "@/lib/dashboard/use-dashboard";
+
+/** Width of a bar as a percentage of all leads. */
+function share(count: number, total: number): string {
+  return `${total > 0 ? Math.min(100, (count / total) * 100) : 0}%`;
+}
+
+/** Renders the card for `campaignId`; `version` changes when Refresh is pressed. */
+export default function EmailProgress({ campaignId, version }: Readonly<{ campaignId: string; version: number }>) {
+  const { data, error, loading, reload } = useDashboardLoaded(`progress:${campaignId}:${version}`, () =>
+    getDashboardProgressNotificationsDashboardCampaignsCampaignIdProgressGet({ path: { campaign_id: campaignId } }),
+  );
+  return (
+    <div className="card dash-inner dash-progress-card">
+      <h3>Email Progress</h3>
+      {loading && <Skeleton lines={4} label="Loading the email progress…" />}
+      {error && !loading && <ErrorState title="Couldn't load the email progress" message={error} onRetry={reload} />}
+      {data && data.with_emails === 0 && <p className="dash-note">No emails prepared yet</p>}
+      {data && data.with_emails > 0 && (
+        <>
+          <p className="dash-note">Leads at each step · {leadCount(data.total_leads)}</p>
+          <ul className="dash-steps">
+            {data.steps.map((row) => {
+              const name = progressStepName(row.step);
+              const others = otherCounts(row);
+              return (
+                <li key={row.step}>
+                  <div className="dash-step-line">
+                    <span>{name}</span>
+                    <span>
+                      {row.sent.toLocaleString("en-US")} of {row.leads.toLocaleString("en-US")} sent
+                    </span>
+                  </div>
+                  <div
+                    className="dash-bar"
+                    role="img"
+                    aria-label={`${name}: ${row.sent} of ${row.leads} sent${others ? `, ${others}` : ""}`}
+                  >
+                    <span data-kind="sent" style={{ width: share(row.sent, data.total_leads) }} />
+                  </div>
+                  {others && <p className="dash-bar-note">{others}</p>}
+                </li>
+              );
+            })}
+            <li>
+              <div className="dash-step-line">
+                <span>Replied</span>
+                <span>
+                  {data.replied.toLocaleString("en-US")} of {data.total_leads.toLocaleString("en-US")}
+                </span>
+              </div>
+              <div
+                className="dash-bar"
+                role="img"
+                aria-label={`Replied: ${data.replied} of ${data.total_leads}`}
+              >
+                <span data-kind="replied" style={{ width: share(data.replied, data.total_leads) }} />
+              </div>
+            </li>
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}

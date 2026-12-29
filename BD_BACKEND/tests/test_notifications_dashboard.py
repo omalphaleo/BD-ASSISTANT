@@ -7,7 +7,7 @@ the clock is frozen at noon IST on 2026-12-02 so "today" starts at 2026-12-01 18
 """
 
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -34,6 +34,7 @@ from app.outreach.models import OutreachMessage, OutreachMessageStatus
 # Noon in Kolkata (UTC+5:30), the default zone: the local day began at 18:30 UTC the day before.
 NOW = datetime(2026, 12, 2, 6, 30, tzinfo=UTC)
 TODAY_START = datetime(2026, 12, 1, 18, 30, tzinfo=UTC)
+TODAY = date(2026, 12, 2)
 ONE_MINUTE = timedelta(minutes=1)
 DEFAULT_ZONE = ZoneInfo("Asia/Kolkata")
 
@@ -58,18 +59,27 @@ def _mark_sent(message: OutreachMessage, when: datetime) -> None:
     message.sent_at = when
 
 
-def test_sent_figures_follow_the_local_day(db_session: Session) -> None:
-    """One minute after local midnight is today; one before it is yesterday, still in 7 days."""
+def test_sent_emails_follow_the_date_range(db_session: Session) -> None:
+    """A range of one local day counts from its first minute, not the minute before."""
     campaign, _, rows = make_planned_messages(db_session)
     _mark_sent(rows[0], TODAY_START + ONE_MINUTE)
     _mark_sent(rows[1], TODAY_START - ONE_MINUTE)
-    # Just before the first of the seven local days (today minus six days): not counted.
-    _mark_sent(rows[2], TODAY_START - timedelta(days=6) - ONE_MINUTE)
     db_session.flush()
+    rep = _owner(db_session, campaign)
 
-    figures = dashboard.get_dashboard(db_session, _owner(db_session, campaign))
+    today = dashboard.get_dashboard(db_session, rep, date_from=TODAY, date_to=TODAY)
+    month = dashboard.get_dashboard(db_session, rep)
 
-    assert (figures.sent_today, figures.sent_last_7_days) == (1, 2)
+    assert (today.emails_sent, month.emails_sent) == (1, 2)
+    assert (month.date_from, month.date_to) == (None, None)  # all time
+
+
+def test_a_range_that_ends_before_it_starts_is_refused(db_session: Session) -> None:
+    """date_from after date_to raises instead of returning zeros."""
+    with pytest.raises(dashboard.InvalidDateRangeError):
+        dashboard.get_dashboard(
+            db_session, make_user(db_session), date_from=TODAY, date_to=date(2026, 12, 1)
+        )
 
 
 def test_today_matches_the_daily_cap_day(db_session: Session) -> None:
@@ -80,18 +90,11 @@ def test_today_matches_the_daily_cap_day(db_session: Session) -> None:
     assert start == TODAY_START
 
 
-def test_the_admin_test_clock_moves_the_day(db_session: Session) -> None:
-    """After the clock advances one day, an email sent "today" is no longer today's."""
-    campaign, _, rows = make_planned_messages(db_session)
-    _mark_sent(rows[0], NOW)
-    db_session.flush()
-    rep = _owner(db_session, campaign)
-    assert dashboard.get_dashboard(db_session, rep).sent_today == 1
+def test_the_default_range_is_all_time(db_session: Session) -> None:
+    """Without dates nothing is filtered, and no dates are invented."""
+    figures = dashboard.get_dashboard(db_session, make_user(db_session))
 
-    clock.set_admin_offset(timedelta(days=1))
-    figures = dashboard.get_dashboard(db_session, rep)
-
-    assert (figures.sent_today, figures.sent_last_7_days) == (0, 1)
+    assert (figures.date_from, figures.date_to) == (None, None)
 
 
 def test_failed_sends_are_a_live_count_of_failed_rows(db_session: Session) -> None:
@@ -136,7 +139,7 @@ def _plan_follow_up_for_yesterday(rows: list[OutreachMessage]) -> None:
 
 
 def test_a_follow_up_past_its_day_after_a_sent_first_email_counts(db_session: Session) -> None:
-    """Step 1 sent and follow-up 1 still waiting after its planned day: one missed follow-up."""
+    """Step 1 sent and follow-up 1 still waiting after its planned day: one due follow-up."""
     campaign, _, rows = make_planned_messages(db_session)
     _plan_follow_up_for_yesterday(rows)
     rows[1].status = OutreachMessageStatus.DEFERRED
@@ -145,11 +148,11 @@ def test_a_follow_up_past_its_day_after_a_sent_first_email_counts(db_session: Se
 
     figures = dashboard.get_dashboard(db_session, _owner(db_session, campaign))
 
-    assert figures.follow_ups_past_due == 1
+    assert figures.follow_ups_due == 1
 
 
-def test_a_follow_up_planned_today_is_not_past_due(db_session: Session) -> None:
-    """A follow-up planned for later today has not missed its day yet."""
+def test_a_follow_up_planned_today_is_due(db_session: Session) -> None:
+    """A follow-up planned for later today is due today."""
     campaign, _, rows = make_planned_messages(db_session)
     _plan_follow_up_for_yesterday(rows)
     rows[1].planned_for = TODAY_START + ONE_MINUTE
@@ -157,7 +160,7 @@ def test_a_follow_up_planned_today_is_not_past_due(db_session: Session) -> None:
 
     figures = dashboard.get_dashboard(db_session, _owner(db_session, campaign))
 
-    assert figures.follow_ups_past_due == 0
+    assert figures.follow_ups_due == 1
 
 
 def test_a_follow_up_before_the_first_email_was_sent_is_not_counted(db_session: Session) -> None:
@@ -169,7 +172,7 @@ def test_a_follow_up_before_the_first_email_was_sent_is_not_counted(db_session: 
 
     figures = dashboard.get_dashboard(db_session, _owner(db_session, campaign))
 
-    assert figures.follow_ups_past_due == 0
+    assert figures.follow_ups_due == 0
 
 
 @pytest.mark.parametrize(
@@ -192,7 +195,7 @@ def test_finished_follow_ups_are_not_missed(
 
     figures = dashboard.get_dashboard(db_session, _owner(db_session, campaign))
 
-    assert figures.follow_ups_past_due == 0
+    assert figures.follow_ups_due == 0
 
 
 def test_every_reply_category_is_listed_with_zero_by_default(db_session: Session) -> None:
@@ -247,5 +250,5 @@ def test_admins_see_team_totals_and_a_rep_only_their_own(
     viewer = make_user(db_session, role=role)
     team = dashboard.get_dashboard(db_session, viewer)
 
-    assert (rep.scope, rep.sent_today) == (DashboardScope.OWN, 1)
-    assert (team.scope, team.sent_today) == (DashboardScope.TEAM, 2)
+    assert (rep.scope, rep.emails_sent) == (DashboardScope.OWN, 1)
+    assert (team.scope, team.emails_sent) == (DashboardScope.TEAM, 2)

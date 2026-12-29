@@ -55,6 +55,13 @@ class ReplyCategory(enum.StrEnum):
     OTHER = "other"  # set only by a person when marking handled; runs no action (T-675)
 
 
+# Replies that do not count as the lead having replied: the sequence goes on after them (D-093,
+# T-675). Every other category, "unsubscribe" included, is a real reply.
+CONTINUES_SEQUENCE_CATEGORIES: Final = frozenset(
+    {ReplyCategory.OUT_OF_OFFICE, ReplyCategory.OTHER}
+)
+
+
 class HandledVia(enum.StrEnum):
     """Whether the rep accepted the AI's result or chose one when marking a reply handled."""
 

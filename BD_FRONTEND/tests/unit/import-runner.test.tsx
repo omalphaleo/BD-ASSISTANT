@@ -22,13 +22,14 @@ vi.mock("@/lib/auth-context", () => ({
   useCurrentUser: () => ({ role: mocks.role.value }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
-// The runner passes the "Leave without importing" link to each step as `leave`, and the real
-// steps render it in their own action row; these stand-ins render it the same way.
+// The runner passes the "Cancel" link to the Choose columns step as `cancel` and the "Leave without
+// importing" link to the preview step as `leave`; the real steps render them in their own action
+// row, and these stand-ins render them the same way.
 vi.mock("@/components/import/MappingStep", () => ({
-  default: ({ onDone, leave }: { onDone: () => void; leave: ReactNode }) => (
+  default: ({ onDone, cancel }: { onDone: () => void; cancel: ReactNode }) => (
     <div>
       <button onClick={onDone}>mapping step</button>
-      {leave}
+      {cancel}
     </div>
   ),
 }));
@@ -51,10 +52,20 @@ vi.mock("@/components/import/ImportHistory", () => ({
     <div>upload history {highlightId ?? "no highlight"}</div>
   ),
 }));
-// The real form calls `onUploaded` (not `onReady`) when it is hosted by ImportWizard (T-636).
+// The real form calls `onUploaded` (not `onReady`) when it is hosted by ImportWizard, and
+// `onSheetNeeded` when a workbook with several sheets needs one chosen (T-636, T-740).
 vi.mock("@/components/import/UploadWizard", () => ({
-  default: ({ onUploaded }: { onUploaded: (upload: { id: string }) => void }) => (
-    <button onClick={() => onUploaded({ id: "new-import" })}>upload done</button>
+  default: ({
+    onUploaded,
+    onSheetNeeded,
+  }: {
+    onUploaded: (upload: { id: string }) => void;
+    onSheetNeeded: (upload: { id: string }) => void;
+  }) => (
+    <>
+      <button onClick={() => onUploaded({ id: "new-import" })}>upload done</button>
+      <button onClick={() => onSheetNeeded({ id: "sheet-import" })}>sheet needed</button>
+    </>
   ),
 }));
 
@@ -74,7 +85,7 @@ describe("ImportRunner", () => {
     render(<ImportRunner importId="i" />);
 
     expect(await screen.findByText("mapping step")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Leave without importing" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute(
       "href",
       "/leads/import",
     );
@@ -125,15 +136,25 @@ describe("ImportRunner", () => {
 });
 
 describe("ImportWizard", () => {
-  it("a finished upload stays on the Upload page and highlights its history row", async () => {
+  it("a finished upload opens that file's Choose columns page, by the id the upload returned", async () => {
+    const user = userEvent.setup();
+    render(<ImportWizard />);
+
+    await user.click(screen.getByText("upload done"));
+
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+    expect(mocks.push).toHaveBeenCalledWith("/leads/import/new-import");
+    expect(screen.getByText("upload history no highlight")).toBeInTheDocument();
+  });
+
+  it("a workbook that needs a sheet chosen stays on the Upload page and highlights its new row", async () => {
     const user = userEvent.setup();
     render(<ImportWizard />);
     expect(screen.getByText("upload history no highlight")).toBeInTheDocument();
 
-    await user.click(screen.getByText("upload done"));
+    await user.click(screen.getByText("sheet needed"));
 
-    // Since T-636 the page no longer jumps to the import: the new row is highlighted in the history.
     expect(mocks.push).not.toHaveBeenCalled();
-    expect(screen.getByText("upload history new-import")).toBeInTheDocument();
+    expect(screen.getByText("upload history sheet-import")).toBeInTheDocument();
   });
 });

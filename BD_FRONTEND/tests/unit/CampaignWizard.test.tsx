@@ -8,7 +8,7 @@
  * picker and its hints for a pending, rejected, revoked or missing mailbox are covered here
  * too (M7-B7).
  */
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -439,5 +439,148 @@ describe("CampaignWizard", () => {
     });
     render(<CampaignWizard />);
     expect(await screen.findByRole("radio", { name: /Old filters/ })).toBeDisabled();
+  });
+});
+
+describe("CampaignWizard: Enter on the review step (T-735)", () => {
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    Object.values(mocks).forEach((mock) => mock.mockReset());
+    mocks.segments.mockResolvedValue({ data: { items: [segment()] } });
+    mocks.list.mockResolvedValue({ data: { items: [] } });
+    mocks.ownMailboxes.mockResolvedValue({ data: { items: [] } });
+    mocks.create.mockResolvedValue({ data: draft });
+    mocks.submit.mockResolvedValue({ data: { ...draft, status: "generating" } });
+  });
+
+  /** Opens the review step and leaves nothing focused. */
+  async function openReview(extra?: React.ReactNode) {
+    const user = userEvent.setup();
+    const view = render(
+      <>
+        {extra}
+        <CampaignWizard />
+      </>,
+    );
+    await fillStepOne(user);
+    await user.click(screen.getByRole("button", { name: /Create draft/ }));
+    await screen.findByRole("button", { name: "Submit for drafting" });
+    return { user, view };
+  }
+
+  it("one Enter with nothing focused submits once, with the same result as the button", async () => {
+    const { user } = await openReview();
+
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/campaigns/c1"));
+    expect(mocks.submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("a held Enter, and two quick presses before anything re-renders, submit once", async () => {
+    const { user } = await openReview();
+
+    fireEvent.keyDown(document.body, { key: "Enter", repeat: true });
+    expect(mocks.submit).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    await user.keyboard("{Enter>3/}");
+
+    await waitFor(() => expect(mocks.push).toHaveBeenCalled());
+    expect(mocks.submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("a click while Enter's submit is running does not submit again", async () => {
+    mocks.submit.mockReturnValue(new Promise(() => undefined)); // never answers: still submitting
+    const { user } = await openReview();
+
+    await user.keyboard("{Enter}");
+    fireEvent.click(screen.getByRole("button", { name: "Submit for drafting" }));
+
+    expect(mocks.submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("the Enter still held from the previous step does not submit; a new press does", async () => {
+    const user = userEvent.setup();
+    render(<CampaignWizard />);
+    await fillStepOne(user);
+    fireEvent.keyDown(document.body, { key: "Enter" }); // the press that is "creating the draft"
+    await user.click(screen.getByRole("button", { name: /Create draft/ }));
+    await screen.findByRole("button", { name: "Submit for drafting" });
+
+    fireEvent.keyDown(document.body, { key: "Enter" }); // still the same, unreleased press
+    expect(mocks.submit).not.toHaveBeenCalled();
+    fireEvent.keyUp(document.body, { key: "Enter" });
+    fireEvent.keyDown(document.body, { key: "Enter" }); // a new press
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+  });
+
+  it("Enter on another focused control does not submit", async () => {
+    const { user } = await openReview(<a href="#elsewhere">Sidebar link</a>);
+    screen.getByRole("link", { name: "Sidebar link" }).focus();
+
+    await user.keyboard("{Enter}");
+
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+
+  it("Enter on the Submit button itself submits once, not twice", async () => {
+    const { user } = await openReview();
+    screen.getByRole("button", { name: "Submit for drafting" }).focus();
+
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(mocks.push).toHaveBeenCalled());
+    expect(mocks.submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("Enter does nothing while the button is disabled (no eligible lead)", async () => {
+    mocks.create.mockResolvedValue({ data: { ...draft, eligible_count: 0, excluded_count: 10, lead_count: 10 } });
+    const { user } = await openReview();
+
+    await user.keyboard("{Enter}");
+
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+
+  it("ignores Enter with a modifier key, in an IME composition, or with a menu or dialog open", async () => {
+    const { user, view } = await openReview();
+
+    fireEvent.keyDown(document.body, { key: "Enter", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "Enter", shiftKey: true });
+    fireEvent.keyDown(document.body, { key: "Enter", isComposing: true });
+    expect(mocks.submit).not.toHaveBeenCalled();
+
+    const menu = document.createElement("ul");
+    menu.className = "nav-dropdown-list";
+    document.body.appendChild(menu);
+    await user.keyboard("{Enter}");
+    expect(mocks.submit).not.toHaveBeenCalled();
+    menu.remove();
+    view.unmount();
+  });
+
+  it("after a failed submit the error shows and Enter tries again", async () => {
+    mocks.submit
+      .mockResolvedValueOnce({ data: undefined, response: { status: 403 }, error: {} })
+      .mockResolvedValueOnce({ data: { ...draft, status: "generating" } });
+    const { user } = await openReview();
+
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Not permitted");
+    expect(mocks.push).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/campaigns/c1"));
+    expect(mocks.submit).toHaveBeenCalledTimes(2);
+  });
+
+  it("the key listener is gone after leaving the page", async () => {
+    const { user, view } = await openReview();
+    view.unmount();
+
+    await user.keyboard("{Enter}");
+
+    expect(mocks.submit).not.toHaveBeenCalled();
   });
 });

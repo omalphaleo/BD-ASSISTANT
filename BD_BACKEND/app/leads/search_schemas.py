@@ -95,6 +95,12 @@ class CompanySummary(BaseModel):
     hq_city: str | None
     hq_state: str | None
     hq_country: str | None
+    # T-733: more company columns for the Leads table. They come from the company row the search
+    # already loads for the page, so they add no query.
+    technologies: list[str] = []
+    funding_stage: str | None = None
+    # As stored (no currency is recorded); a float is enough for display.
+    annual_revenue: float | None = None
 
 
 class OwnerSummary(BaseModel):

@@ -5,6 +5,13 @@ export type ClientOptions = {
 };
 
 /**
+ * ActivityPeriod
+ *
+ * How long one point of the email activity chart is.
+ */
+export type ActivityPeriod = 'day' | 'week' | 'month' | 'year';
+
+/**
  * AddNoteRequest
  *
  * Body of POST /people/{id}/notes.
@@ -798,6 +805,26 @@ export type CampaignEstimateResponse = {
      * Warnings
      */
     warnings: Array<string>;
+};
+
+/**
+ * CampaignGroup
+ *
+ * The slices of the campaign status donut; together they hold every campaign.
+ */
+export type CampaignGroup = 'running' | 'completed' | 'paused' | 'not_started' | 'draft' | 'cancelled';
+
+/**
+ * CampaignGroupCount
+ *
+ * How many campaigns are in one donut slice.
+ */
+export type CampaignGroupCount = {
+    /**
+     * Count
+     */
+    count: number;
+    group: CampaignGroup;
 };
 
 /**
@@ -1713,9 +1740,17 @@ export type CompanyRecordResponse = {
  */
 export type CompanySummary = {
     /**
+     * Annual Revenue
+     */
+    annual_revenue?: number | null;
+    /**
      * Employee Count
      */
     employee_count: number | null;
+    /**
+     * Funding Stage
+     */
+    funding_stage?: string | null;
     /**
      * Hq City
      */
@@ -1740,6 +1775,10 @@ export type CompanySummary = {
      * Name
      */
     name: string;
+    /**
+     * Technologies
+     */
+    technologies?: Array<string>;
 };
 
 /**
@@ -2026,9 +2065,473 @@ export type CreateUserRequest = {
 };
 
 /**
+ * DashboardActivityPoint
+ *
+ * Email activity in one period, in the default time zone.
+ */
+export type DashboardActivityPoint = {
+    /**
+     * Current
+     */
+    current: boolean;
+    /**
+     * Failed
+     */
+    failed: number;
+    /**
+     * First Day
+     */
+    first_day: string;
+    /**
+     * Follow Ups
+     */
+    follow_ups: number;
+    /**
+     * Last Day
+     */
+    last_day: string;
+    /**
+     * Leads Approached
+     */
+    leads_approached: number;
+    /**
+     * Partial
+     */
+    partial: boolean;
+    /**
+     * Replies
+     */
+    replies: number;
+    /**
+     * Sent
+     */
+    sent: number;
+    /**
+     * Start
+     */
+    start: string;
+};
+
+/**
+ * DashboardActivityResponse
+ *
+ * The email activity chart: one point per period up to now, oldest first.
+ */
+export type DashboardActivityResponse = {
+    period: ActivityPeriod;
+    /**
+     * Points
+     */
+    points: Array<DashboardActivityPoint>;
+    /**
+     * Test Mode
+     */
+    test_mode: boolean;
+};
+
+/**
+ * DashboardCampaignItem
+ *
+ * One campaign with its leads counted per status.
+ */
+export type DashboardCampaignItem = {
+    /**
+     * Failed
+     */
+    failed: number;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Not Replied
+     */
+    not_replied: number;
+    /**
+     * Not Sent
+     */
+    not_sent: number;
+    /**
+     * Replied
+     */
+    replied: number;
+    /**
+     * Sent
+     */
+    sent: number;
+    /**
+     * Test Sends
+     */
+    test_sends: number;
+    /**
+     * Total Leads
+     */
+    total_leads: number;
+};
+
+/**
+ * DashboardCampaignListResponse
+ *
+ * One page of campaigns, most leads first.
+ */
+export type DashboardCampaignListResponse = {
+    /**
+     * Items
+     */
+    items: Array<DashboardCampaignItem>;
+    /**
+     * Largest Count
+     */
+    largest_count: number;
+    /**
+     * Test Mode
+     */
+    test_mode: boolean;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * DashboardCompanySizes
+ *
+ * The three size groups, smallest first, and the emailed leads in none of them.
+ */
+export type DashboardCompanySizes = {
+    /**
+     * Groups
+     */
+    groups: Array<DashboardSizeGroup>;
+    /**
+     * Unsized Emailed
+     */
+    unsized_emailed: number;
+};
+
+/**
+ * DashboardEmailState
+ *
+ * Where one email of a lead's sequence stands, for the campaign details (T-738).
+ */
+export type DashboardEmailState = 'sent' | 'failed' | 'waiting' | 'stopped' | 'replied';
+
+/**
+ * DashboardFunnelCampaign
+ *
+ * One choice of the funnel's campaign list.
+ */
+export type DashboardFunnelCampaign = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * DashboardFunnelResponse
+ *
+ * Leads at each funnel stage, all time; each stage is part of the one above.
+ */
+export type DashboardFunnelResponse = {
+    /**
+     * Campaigns
+     */
+    campaigns: Array<DashboardFunnelCampaign>;
+    /**
+     * Eligible
+     */
+    eligible: number;
+    /**
+     * Emailed
+     */
+    emailed: number;
+    /**
+     * Interested
+     */
+    interested: number;
+    /**
+     * Replied
+     */
+    replied: number;
+    /**
+     * Test Mode
+     */
+    test_mode: boolean;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * DashboardIndustryCount
+ *
+ * Emails sent to the leads of one industry.
+ */
+export type DashboardIndustryCount = {
+    /**
+     * Count
+     */
+    count: number;
+    /**
+     * Industry
+     */
+    industry: string | null;
+};
+
+/**
+ * DashboardLeadDetail
+ *
+ * One lead of a campaign with its emails in order.
+ */
+export type DashboardLeadDetail = {
+    /**
+     * Company Name
+     */
+    company_name: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Person Id
+     */
+    person_id: string;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    status: DashboardLeadStatus;
+    /**
+     * Steps
+     */
+    steps: Array<DashboardStep>;
+    /**
+     * Test Mode
+     */
+    test_mode: boolean;
+};
+
+/**
+ * DashboardLeadItem
+ *
+ * One row of a campaign's lead list.
+ */
+export type DashboardLeadItem = {
+    /**
+     * Company Name
+     */
+    company_name: string | null;
+    /**
+     * Last Activity
+     */
+    last_activity: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Person Id
+     */
+    person_id: string;
+    /**
+     * Progress
+     */
+    progress?: Array<DashboardProgressStep>;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    status: DashboardLeadStatus;
+    /**
+     * Test Send
+     */
+    test_send: boolean;
+};
+
+/**
+ * DashboardLeadListResponse
+ *
+ * One page of a campaign's leads; `total` counts the rows matching search and filter.
+ */
+export type DashboardLeadListResponse = {
+    /**
+     * Items
+     */
+    items: Array<DashboardLeadItem>;
+    /**
+     * Test Mode
+     */
+    test_mode: boolean;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * DashboardLeadStatus
+ *
+ * What happened to a lead in one campaign; the four add up to the campaign's leads.
+ *
+ * `replied` and `not_replied` together are the sent leads.
+ */
+export type DashboardLeadStatus = 'replied' | 'not_replied' | 'not_sent' | 'failed';
+
+/**
+ * DashboardProgressCount
+ *
+ * How many leads that have this email are in each state; the four add up to `leads`.
+ */
+export type DashboardProgressCount = {
+    /**
+     * Failed
+     */
+    failed: number;
+    /**
+     * Leads
+     */
+    leads: number;
+    /**
+     * Sent
+     */
+    sent: number;
+    /**
+     * Step
+     */
+    step: string;
+    /**
+     * Stopped
+     */
+    stopped: number;
+    /**
+     * Waiting
+     */
+    waiting: number;
+};
+
+/**
+ * DashboardProgressResponse
+ *
+ * The "Email Progress" card: every email step of the campaign and the replies.
+ */
+export type DashboardProgressResponse = {
+    /**
+     * Replied
+     */
+    replied: number;
+    /**
+     * Steps
+     */
+    steps: Array<DashboardProgressCount>;
+    /**
+     * Total Leads
+     */
+    total_leads: number;
+    /**
+     * With Emails
+     */
+    with_emails: number;
+};
+
+/**
+ * DashboardProgressStep
+ *
+ * One circle of a lead's email progress: an email of the sequence, or the reply.
+ */
+export type DashboardProgressStep = {
+    /**
+     * At
+     */
+    at: string | null;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    state: DashboardEmailState;
+    /**
+     * Step
+     */
+    step: string;
+};
+
+/**
+ * DashboardReplyItem
+ *
+ * One reply in the list behind a category bar.
+ */
+export type DashboardReplyItem = {
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Campaign Name
+     */
+    campaign_name: string;
+    /**
+     * Company Name
+     */
+    company_name: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Person Id
+     */
+    person_id: string;
+    /**
+     * Preview
+     */
+    preview: string;
+    /**
+     * Received At
+     */
+    received_at: string;
+    /**
+     * Reply Id
+     */
+    reply_id: string;
+};
+
+/**
+ * DashboardReplyListResponse
+ *
+ * One page of a category's replies, newest first.
+ */
+export type DashboardReplyListResponse = {
+    /**
+     * Category Leads
+     */
+    category_leads: number;
+    /**
+     * Category Replies
+     */
+    category_replies: number;
+    /**
+     * Items
+     */
+    items: Array<DashboardReplyItem>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
  * DashboardResponse
  *
- * The simple activity page of D-102: one set of figures for the caller's scope.
+ * The dashboard figures for the caller's scope (D-102, T-691).
  */
 export type DashboardResponse = {
     /**
@@ -2036,13 +2539,38 @@ export type DashboardResponse = {
      */
     as_of: string;
     /**
+     * Campaign Groups
+     */
+    campaign_groups: Array<CampaignGroupCount>;
+    company_sizes: DashboardCompanySizes;
+    /**
+     * Cooling Off Leads
+     */
+    cooling_off_leads: number;
+    /**
+     * Date From
+     */
+    date_from: string | null;
+    /**
+     * Date To
+     */
+    date_to: string | null;
+    /**
+     * Emails Sent
+     */
+    emails_sent: number;
+    /**
      * Failed Sends
      */
     failed_sends: number;
     /**
-     * Follow Ups Past Due
+     * Follow Ups Due
      */
-    follow_ups_past_due: number;
+    follow_ups_due: number;
+    /**
+     * Industries
+     */
+    industries: Array<DashboardIndustryCount>;
     /**
      * Leads Awaiting Review
      */
@@ -2056,6 +2584,14 @@ export type DashboardResponse = {
      */
     missed_reply_follow_ups: number;
     /**
+     * New Campaigns
+     */
+    new_campaigns: number;
+    /**
+     * New Leads
+     */
+    new_leads: number;
+    /**
      * Replies
      */
     replies: Array<ReplyCount>;
@@ -2063,15 +2599,43 @@ export type DashboardResponse = {
      * Replies Awaiting Handling
      */
     replies_awaiting_handling: number;
+    /**
+     * Replies Received
+     */
+    replies_received: number;
+    /**
+     * Running Campaigns
+     */
+    running_campaigns: number;
     scope: DashboardScope;
     /**
-     * Sent Last 7 Days
+     * Test Emails Sent
      */
-    sent_last_7_days: number;
+    test_emails_sent: number;
     /**
-     * Sent Today
+     * Test Mode
      */
-    sent_today: number;
+    test_mode: boolean;
+    /**
+     * Total Campaigns
+     */
+    total_campaigns: number;
+    /**
+     * Total Emails Sent
+     */
+    total_emails_sent: number;
+    /**
+     * Total Leads
+     */
+    total_leads: number;
+    /**
+     * Total Replies Received
+     */
+    total_replies_received: number;
+    /**
+     * Total Test Emails Sent
+     */
+    total_test_emails_sent: number;
     /**
      * Unclear Replies
      */
@@ -2084,6 +2648,60 @@ export type DashboardResponse = {
  * Whose campaigns the figures cover: a rep's own, or every campaign (D-023, D-102).
  */
 export type DashboardScope = 'own' | 'team';
+
+/**
+ * DashboardSizeGroup
+ *
+ * Leads emailed and replied in one company-size group.
+ */
+export type DashboardSizeGroup = {
+    /**
+     * Emailed
+     */
+    emailed: number;
+    key: SizeProfileKey;
+    /**
+     * Max Employees
+     */
+    max_employees: number | null;
+    /**
+     * Min Employees
+     */
+    min_employees: number | null;
+    /**
+     * Replied
+     */
+    replied: number;
+};
+
+/**
+ * DashboardStep
+ *
+ * The initial email or one follow-up of a lead.
+ */
+export type DashboardStep = {
+    /**
+     * At
+     */
+    at: string | null;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    status: DashboardStepStatus;
+    step: EmailStructureStep;
+    /**
+     * Test Send
+     */
+    test_send: boolean;
+};
+
+/**
+ * DashboardStepStatus
+ *
+ * What happened to one email of a lead's sequence.
+ */
+export type DashboardStepStatus = 'sent' | 'planned' | 'waiting' | 'failed' | 'not_sent' | 'bounced';
 
 /**
  * DecisionRequest
@@ -3963,9 +4581,17 @@ export type MappingColumnResponse = {
      */
     origin: string;
     /**
+     * Samples
+     */
+    samples?: Array<string>;
+    /**
      * Source Header
      */
     source_header: string;
+    /**
+     * Suggested Field
+     */
+    suggested_field?: string | null;
     /**
      * Target Field
      */
@@ -5365,6 +5991,91 @@ export type ProfileOptionResponse = {
 };
 
 /**
+ * ProfileResponse
+ *
+ * The signed-in user's own My Profile data (GET and PATCH /users/me).
+ *
+ * Adds the optional personal fields, the stored last login (None until the next sign-in after
+ * migration 0053), the display preferences and the three bell-alert switches. Never includes
+ * the password hash.
+ */
+export type ProfileResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Date Format
+     */
+    date_format: 'd_mon_yyyy' | 'dd_mm_yyyy' | 'mm_dd_yyyy' | 'yyyy_mm_dd';
+    /**
+     * Department
+     */
+    department: string | null;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Is Active
+     */
+    is_active: boolean;
+    /**
+     * Job Title
+     */
+    job_title: string | null;
+    /**
+     * Last Login At
+     */
+    last_login_at: string | null;
+    /**
+     * Must Change Password
+     */
+    must_change_password: boolean;
+    /**
+     * Name
+     */
+    name: string | null;
+    /**
+     * Notify Approval Requests
+     */
+    notify_approval_requests: boolean;
+    /**
+     * Notify Send Failures
+     */
+    notify_send_failures: boolean;
+    /**
+     * Notify System
+     */
+    notify_system: boolean;
+    /**
+     * Phone
+     */
+    phone: string | null;
+    role: UserRole;
+    /**
+     * Status
+     */
+    status: 'active' | 'pending' | 'expired' | 'inactive';
+    /**
+     * Temp Password Expires At
+     */
+    temp_password_expires_at: string | null;
+    /**
+     * Time Zone
+     */
+    time_zone: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
  * ProfileSuggestionResponse
  *
  * A profile whose saved headers match the file; only a suggestion, the user confirms.
@@ -6700,13 +7411,18 @@ export type SequenceSummary = {
  * The signed-in user plus the CSRF token of the current session (login and /auth/me).
  *
  * The frontend keeps the token in memory and sends it as X-CSRF-Token on every POST, PUT,
- * PATCH and DELETE except login (A8).
+ * PATCH and DELETE except login (A8). It also carries what the shell needs on every page: the
+ * display name (sidebar and header) and the date display preferences (T-720).
  */
 export type SessionUserResponse = {
     /**
      * Csrf Token
      */
     csrf_token: string;
+    /**
+     * Date Format
+     */
+    date_format: 'd_mon_yyyy' | 'dd_mm_yyyy' | 'mm_dd_yyyy' | 'yyyy_mm_dd';
     /**
      * Email
      */
@@ -6719,7 +7435,15 @@ export type SessionUserResponse = {
      * Must Change Password
      */
     must_change_password: boolean;
+    /**
+     * Name
+     */
+    name?: string | null;
     role: UserRole;
+    /**
+     * Time Zone
+     */
+    time_zone: string;
 };
 
 /**
@@ -6963,6 +7687,30 @@ export type SettingOverrideResponse = {
  * NULL on the campaign (not a value here) means the campaign uses the global settings.
  */
 export type SettingOverrideStatus = 'pending_approval' | 'approved' | 'rejected';
+
+/**
+ * SignaturePreviewResponse
+ *
+ * The signed-in user's real signature, as the shared function builds it (T-742).
+ */
+export type SignaturePreviewResponse = {
+    /**
+     * Html Body
+     *
+     * Show only in a sandboxed iframe, never inject it raw.
+     */
+    html_body: string;
+    /**
+     * Own Job Title
+     *
+     * The job title saved in My Profile, if any.
+     */
+    own_job_title: string | null;
+    /**
+     * Text Body
+     */
+    text_body: string;
+};
 
 /**
  * SimulateAccepted
@@ -7974,6 +8722,64 @@ export type UpdateIndustryMappingRequest = {
      * Standard Industry
      */
     standard_industry?: string | null;
+};
+
+/**
+ * UpdatePreferencesRequest
+ *
+ * Body of PATCH /users/me/preferences: display preferences and the three bell switches.
+ *
+ * Sent together, so the screen saves them in one call. The time zone must be a real IANA name.
+ */
+export type UpdatePreferencesRequest = {
+    /**
+     * Date Format
+     */
+    date_format: 'd_mon_yyyy' | 'dd_mm_yyyy' | 'mm_dd_yyyy' | 'yyyy_mm_dd';
+    /**
+     * Notify Approval Requests
+     */
+    notify_approval_requests: boolean;
+    /**
+     * Notify Send Failures
+     */
+    notify_send_failures: boolean;
+    /**
+     * Notify System
+     */
+    notify_system: boolean;
+    /**
+     * Time Zone
+     */
+    time_zone: string;
+};
+
+/**
+ * UpdateProfileRequest
+ *
+ * Body of PATCH /users/me: the fields a person may change about themselves (T-720).
+ *
+ * extra="forbid" is what refuses role, status, email and id: any such key is a 422 (which
+ * never echoes the value). Name is required; phone, job title and department are optional and
+ * an empty value clears them.
+ */
+export type UpdateProfileRequest = {
+    /**
+     * Department
+     */
+    department?: string | null;
+    /**
+     * Job Title
+     */
+    job_title?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Phone
+     */
+    phone?: string | null;
 };
 
 /**
@@ -14393,7 +15199,16 @@ export type ListNotificationsNotificationsGetResponse = ListNotificationsNotific
 export type GetDashboardNotificationsDashboardGetData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Date From
+         */
+        date_from?: string | null;
+        /**
+         * Date To
+         */
+        date_to?: string | null;
+    };
     url: '/notifications/dashboard';
 };
 
@@ -14406,6 +15221,10 @@ export type GetDashboardNotificationsDashboardGetErrors = {
      * Not permitted
      */
     403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
 };
 
 export type GetDashboardNotificationsDashboardGetError = GetDashboardNotificationsDashboardGetErrors[keyof GetDashboardNotificationsDashboardGetErrors];
@@ -14418,6 +15237,393 @@ export type GetDashboardNotificationsDashboardGetResponses = {
 };
 
 export type GetDashboardNotificationsDashboardGetResponse = GetDashboardNotificationsDashboardGetResponses[keyof GetDashboardNotificationsDashboardGetResponses];
+
+export type GetDashboardActivityNotificationsDashboardActivityGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        period?: ActivityPeriod;
+        /**
+         * Date From
+         */
+        date_from?: string | null;
+        /**
+         * Date To
+         */
+        date_to?: string | null;
+    };
+    url: '/notifications/dashboard/activity';
+};
+
+export type GetDashboardActivityNotificationsDashboardActivityGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetDashboardActivityNotificationsDashboardActivityGetError = GetDashboardActivityNotificationsDashboardActivityGetErrors[keyof GetDashboardActivityNotificationsDashboardActivityGetErrors];
+
+export type GetDashboardActivityNotificationsDashboardActivityGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DashboardActivityResponse;
+};
+
+export type GetDashboardActivityNotificationsDashboardActivityGetResponse = GetDashboardActivityNotificationsDashboardActivityGetResponses[keyof GetDashboardActivityNotificationsDashboardActivityGetResponses];
+
+export type ListDashboardCampaignsNotificationsDashboardCampaignsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Date From
+         */
+        date_from?: string | null;
+        /**
+         * Date To
+         */
+        date_to?: string | null;
+    };
+    url: '/notifications/dashboard/campaigns';
+};
+
+export type ListDashboardCampaignsNotificationsDashboardCampaignsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListDashboardCampaignsNotificationsDashboardCampaignsGetError = ListDashboardCampaignsNotificationsDashboardCampaignsGetErrors[keyof ListDashboardCampaignsNotificationsDashboardCampaignsGetErrors];
+
+export type ListDashboardCampaignsNotificationsDashboardCampaignsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DashboardCampaignListResponse;
+};
+
+export type ListDashboardCampaignsNotificationsDashboardCampaignsGetResponse = ListDashboardCampaignsNotificationsDashboardCampaignsGetResponses[keyof ListDashboardCampaignsNotificationsDashboardCampaignsGetResponses];
+
+export type GetDashboardCampaignNotificationsDashboardCampaignsCampaignIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/notifications/dashboard/campaigns/{campaign_id}';
+};
+
+export type GetDashboardCampaignNotificationsDashboardCampaignsCampaignIdGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Campaign not found.
+     */
+    404: NotificationProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetDashboardCampaignNotificationsDashboardCampaignsCampaignIdGetError = GetDashboardCampaignNotificationsDashboardCampaignsCampaignIdGetErrors[keyof GetDashboardCampaignNotificationsDashboardCampaignsCampaignIdGetErrors];
+
+export type GetDashboardCampaignNotificationsDashboardCampaignsCampaignIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DashboardCampaignItem;
+};
+
+export type GetDashboardCampaignNotificationsDashboardCampaignsCampaignIdGetResponse = GetDashboardCampaignNotificationsDashboardCampaignsCampaignIdGetResponses[keyof GetDashboardCampaignNotificationsDashboardCampaignsCampaignIdGetResponses];
+
+export type ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: {
+        /**
+         * Search
+         */
+        search?: string | null;
+        /**
+         * Status
+         */
+        status?: DashboardLeadStatus | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/notifications/dashboard/campaigns/{campaign_id}/leads';
+};
+
+export type ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Campaign not found.
+     */
+    404: NotificationProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetError = ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetErrors[keyof ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetErrors];
+
+export type ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DashboardLeadListResponse;
+};
+
+export type ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetResponse = ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetResponses[keyof ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetResponses];
+
+export type GetDashboardLeadNotificationsDashboardCampaignsCampaignIdLeadsPersonIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Person Id
+         */
+        person_id: string;
+    };
+    query?: never;
+    url: '/notifications/dashboard/campaigns/{campaign_id}/leads/{person_id}';
+};
+
+export type GetDashboardLeadNotificationsDashboardCampaignsCampaignIdLeadsPersonIdGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Campaign not found.
+     */
+    404: NotificationProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetDashboardLeadNotificationsDashboardCampaignsCampaignIdLeadsPersonIdGetError = GetDashboardLeadNotificationsDashboardCampaignsCampaignIdLeadsPersonIdGetErrors[keyof GetDashboardLeadNotificationsDashboardCampaignsCampaignIdLeadsPersonIdGetErrors];
+
+export type GetDashboardLeadNotificationsDashboardCampaignsCampaignIdLeadsPersonIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DashboardLeadDetail;
+};
+
+export type GetDashboardLeadNotificationsDashboardCampaignsCampaignIdLeadsPersonIdGetResponse = GetDashboardLeadNotificationsDashboardCampaignsCampaignIdLeadsPersonIdGetResponses[keyof GetDashboardLeadNotificationsDashboardCampaignsCampaignIdLeadsPersonIdGetResponses];
+
+export type GetDashboardProgressNotificationsDashboardCampaignsCampaignIdProgressGetData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/notifications/dashboard/campaigns/{campaign_id}/progress';
+};
+
+export type GetDashboardProgressNotificationsDashboardCampaignsCampaignIdProgressGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Campaign not found.
+     */
+    404: NotificationProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetDashboardProgressNotificationsDashboardCampaignsCampaignIdProgressGetError = GetDashboardProgressNotificationsDashboardCampaignsCampaignIdProgressGetErrors[keyof GetDashboardProgressNotificationsDashboardCampaignsCampaignIdProgressGetErrors];
+
+export type GetDashboardProgressNotificationsDashboardCampaignsCampaignIdProgressGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DashboardProgressResponse;
+};
+
+export type GetDashboardProgressNotificationsDashboardCampaignsCampaignIdProgressGetResponse = GetDashboardProgressNotificationsDashboardCampaignsCampaignIdProgressGetResponses[keyof GetDashboardProgressNotificationsDashboardCampaignsCampaignIdProgressGetResponses];
+
+export type GetDashboardFunnelNotificationsDashboardFunnelGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Campaign Id
+         */
+        campaign_id?: string | null;
+        /**
+         * Date From
+         */
+        date_from?: string | null;
+        /**
+         * Date To
+         */
+        date_to?: string | null;
+    };
+    url: '/notifications/dashboard/funnel';
+};
+
+export type GetDashboardFunnelNotificationsDashboardFunnelGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Campaign not found.
+     */
+    404: NotificationProblemResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type GetDashboardFunnelNotificationsDashboardFunnelGetError = GetDashboardFunnelNotificationsDashboardFunnelGetErrors[keyof GetDashboardFunnelNotificationsDashboardFunnelGetErrors];
+
+export type GetDashboardFunnelNotificationsDashboardFunnelGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DashboardFunnelResponse;
+};
+
+export type GetDashboardFunnelNotificationsDashboardFunnelGetResponse = GetDashboardFunnelNotificationsDashboardFunnelGetResponses[keyof GetDashboardFunnelNotificationsDashboardFunnelGetResponses];
+
+export type ListDashboardRepliesNotificationsDashboardRepliesGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        category: ReplyCategory;
+        /**
+         * Search
+         */
+        search?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Date From
+         */
+        date_from?: string | null;
+        /**
+         * Date To
+         */
+        date_to?: string | null;
+    };
+    url: '/notifications/dashboard/replies';
+};
+
+export type ListDashboardRepliesNotificationsDashboardRepliesGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListDashboardRepliesNotificationsDashboardRepliesGetError = ListDashboardRepliesNotificationsDashboardRepliesGetErrors[keyof ListDashboardRepliesNotificationsDashboardRepliesGetErrors];
+
+export type ListDashboardRepliesNotificationsDashboardRepliesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DashboardReplyListResponse;
+};
+
+export type ListDashboardRepliesNotificationsDashboardRepliesGetResponse = ListDashboardRepliesNotificationsDashboardRepliesGetResponses[keyof ListDashboardRepliesNotificationsDashboardRepliesGetResponses];
 
 export type MarkAllReadNotificationsReadAllPostData = {
     body?: never;
@@ -17328,6 +18534,35 @@ export type UndoRejectionSequencesSequenceIdUndoRejectionPostResponses = {
 
 export type UndoRejectionSequencesSequenceIdUndoRejectionPostResponse = UndoRejectionSequencesSequenceIdUndoRejectionPostResponses[keyof UndoRejectionSequencesSequenceIdUndoRejectionPostResponses];
 
+export type PreviewSignatureSignaturePreviewGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/signature/preview';
+};
+
+export type PreviewSignatureSignaturePreviewGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+};
+
+export type PreviewSignatureSignaturePreviewGetError = PreviewSignatureSignaturePreviewGetErrors[keyof PreviewSignatureSignaturePreviewGetErrors];
+
+export type PreviewSignatureSignaturePreviewGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SignaturePreviewResponse;
+};
+
+export type PreviewSignatureSignaturePreviewGetResponse = PreviewSignatureSignaturePreviewGetResponses[keyof PreviewSignatureSignaturePreviewGetResponses];
+
 export type ListSourceProfilesSourceProfilesGetData = {
     body?: never;
     path?: never;
@@ -17766,10 +19001,76 @@ export type MyProfileUsersMeGetResponses = {
     /**
      * Successful Response
      */
-    200: UserDetailResponse;
+    200: ProfileResponse;
 };
 
 export type MyProfileUsersMeGetResponse = MyProfileUsersMeGetResponses[keyof MyProfileUsersMeGetResponses];
+
+export type UpdateMyProfileUsersMePatchData = {
+    body: UpdateProfileRequest;
+    path?: never;
+    query?: never;
+    url: '/users/me';
+};
+
+export type UpdateMyProfileUsersMePatchErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type UpdateMyProfileUsersMePatchError = UpdateMyProfileUsersMePatchErrors[keyof UpdateMyProfileUsersMePatchErrors];
+
+export type UpdateMyProfileUsersMePatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfileResponse;
+};
+
+export type UpdateMyProfileUsersMePatchResponse = UpdateMyProfileUsersMePatchResponses[keyof UpdateMyProfileUsersMePatchResponses];
+
+export type UpdateMyPreferencesUsersMePreferencesPatchData = {
+    body: UpdatePreferencesRequest;
+    path?: never;
+    query?: never;
+    url: '/users/me/preferences';
+};
+
+export type UpdateMyPreferencesUsersMePreferencesPatchErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted; or CSRF check failed
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type UpdateMyPreferencesUsersMePreferencesPatchError = UpdateMyPreferencesUsersMePreferencesPatchErrors[keyof UpdateMyPreferencesUsersMePreferencesPatchErrors];
+
+export type UpdateMyPreferencesUsersMePreferencesPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfileResponse;
+};
+
+export type UpdateMyPreferencesUsersMePreferencesPatchResponse = UpdateMyPreferencesUsersMePreferencesPatchResponses[keyof UpdateMyPreferencesUsersMePreferencesPatchResponses];
 
 export type RevokeViewAccessUsersViewAccessDeleteData = {
     body: ViewAccessRequest;

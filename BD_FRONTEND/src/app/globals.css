@@ -43,7 +43,6 @@
   --text-secondary: #4a5b73;
   --text-disabled: #6b6b6b;
   --text-link: #0f234b;
-  --reply-text: #b93c0a; /* T-672: a lead's new reply text; 4.7:1 on --accent-soft */
 
   /* Lines */
   --border-subtle: #d9e3ef;
@@ -563,7 +562,7 @@ input[type="radio"]:focus-visible {
   padding: 0 var(--control-padding-x);
   font: inherit;
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 700; /* T-728: bold in every state, so a dark hover never changes the width */
   line-height: 1;
   color: var(--accent-fg);
   background: var(--accent-primary);
@@ -588,6 +587,7 @@ input[type="radio"]:focus-visible {
 }
 
 .button-secondary {
+  font-weight: 600; /* light hover: stays as before (T-728) */
   color: var(--text-primary);
   background: var(--input-bg);
   border-color: var(--input-border);
@@ -1577,9 +1577,19 @@ input[type="radio"]:focus-visible {
 
 .thread-reply > .thread-new-text {
   margin-bottom: var(--space-2);
-  color: var(--reply-text);
   font-size: var(--text-body);
   font-weight: 700;
+}
+
+/* T-741: the lead's reply text takes its colour from the stored category (lib/replies/replies.ts
+   categoryTone): green for a positive one, red for a negative one, the normal text colour for the
+   rest. --ok and --danger are at least 4.5:1 on the light blue card (--accent-soft) and on white. */
+.reply-text-positive {
+  color: var(--ok);
+}
+
+.reply-text-negative {
+  color: var(--danger);
 }
 
 .badge.thread-badge {
@@ -2009,24 +2019,43 @@ input[type="radio"]:focus-visible {
   width: 100%;
 }
 
-.mapping-table col.col-index {
-  width: 56px;
+/* T-739: Import 80px fixed, File column 22%, Sample values the rest, Import as 26%. */
+.mapping-table col.col-import {
+  width: calc(80 * var(--u));
 }
 
-.mapping-table col.col-header {
-  width: 28%;
+.mapping-table col.col-file {
+  width: 22%;
 }
 
-.mapping-table col.col-maps-to {
-  width: 36%;
+.mapping-table col.col-import-as {
+  width: 26%;
 }
 
 .mapping-table th,
 .mapping-table td {
-  padding: 12px 16px;
+  padding: 12px calc(12 * var(--u));
   text-align: left;
   vertical-align: top;
   overflow-wrap: anywhere;
+}
+
+/* The IMPORT header stays on one line and is never clipped by its narrow column. */
+.mapping-table th {
+  overflow: visible;
+  white-space: nowrap;
+}
+
+/* The checkbox starts at the left edge of the cell text and is centred on its first line. */
+.mapping-check {
+  display: flex;
+  align-items: center;
+  min-height: 1lh;
+}
+
+.mapping-check input {
+  flex: none;
+  margin: 0;
 }
 
 .mapping-table th {
@@ -4009,34 +4038,14 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   background: var(--danger-soft);
 }
 
-/* White card for the Replies section; its empty state is centred in the card. */
-.dash-card {
-  margin-top: var(--space-4);
-  padding: var(--space-4);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-sm);
-}
-
-.dash-card > h2 {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-section);
-}
-
-.dash-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 180px;
-}
-
 .dash-updated {
   align-self: center;
   font-size: var(--text-sm);
   color: var(--text-secondary);
 }
 
+/* The bell and its panel (T-708). Sizes are in --u, and every text sets its own size: a button
+   does not inherit one, so it would take the browser's default. */
 .bell {
   position: relative;
 }
@@ -4046,7 +4055,9 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+  padding: 0;
   /* Secondary text colour on the light top strip; the SVG strokes inherit it. */
   color: var(--text-secondary);
   background: none;
@@ -4057,8 +4068,8 @@ form.profile-dialog-form .editable-field textarea[readonly] {
 
 .bell-button svg {
   display: block;
-  width: 24px;
-  height: 24px;
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
 }
 
 .bell-button:hover {
@@ -4068,17 +4079,19 @@ form.profile-dialog-form .editable-field textarea[readonly] {
 
 .bell-badge {
   position: absolute;
-  top: -2px;
-  right: -2px;
+  top: 0;
+  right: calc(-4 * var(--u)); /* stays within the gap before the account button */
   z-index: 1; /* stays on top of the icon and is not clipped by it */
-  min-width: 16px;
-  padding: 0 4px;
-  font-size: var(--text-xs);
-  line-height: 16px;
+  min-width: calc(18 * var(--u));
+  height: calc(18 * var(--u));
+  padding: 0 calc(4 * var(--u));
+  font-size: calc(11 * var(--u));
+  font-weight: 700;
+  line-height: calc(18 * var(--u));
   text-align: center;
   color: var(--danger-fg);
   background: var(--danger);
-  border-radius: 8px;
+  border-radius: var(--radius-pill);
 }
 
 .bell-panel {
@@ -4086,10 +4099,16 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   top: calc(100% + var(--space-2));
   right: 0;
   z-index: 30;
-  width: min(360px, calc(90vw / var(--ui-scale)));
-  max-height: calc(70vh / var(--ui-scale));
-  padding: var(--space-3);
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  width: min(calc(360 * var(--u)), calc(100vw / var(--page-zoom) - 32 * var(--u)));
+  /* 480, or what is left of the window under the header with a small margin. */
+  max-height: min(
+    calc(480 * var(--u)),
+    calc(100dvh / var(--page-zoom) - var(--topbar-height) - 24 * var(--u))
+  );
+  overflow: hidden;
+  font-size: var(--text-small);
   color: var(--text-primary);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -4099,29 +4118,76 @@ form.profile-dialog-form .editable-field textarea[readonly] {
 
 .bell-head {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-bottom: var(--space-2);
+  padding: calc(12 * var(--u)) calc(16 * var(--u));
+  border-bottom: 1px solid var(--border-subtle);
 }
 
+.bell-head strong {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.bell-mark-all {
+  flex: none;
+  min-height: calc(32 * var(--u));
+  padding: 0 var(--space-2);
+  font-size: calc(13 * var(--u));
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-link);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.bell-mark-all:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.bell-mark-all:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.bell-panel > .notice {
+  flex: none;
+  margin: var(--space-2) calc(16 * var(--u));
+}
+
+/* Only the list scrolls; the heading stays. */
 .bell-list {
+  min-height: 0;
   padding: 0;
   margin: 0;
+  overflow-y: auto;
   list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.bell-list li + li {
+  border-top: 1px solid var(--border-subtle);
 }
 
 .bell-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(4 * var(--u));
   width: 100%;
-  padding: var(--space-2);
+  padding: calc(12 * var(--u)) calc(16 * var(--u));
+  font-size: var(--text-small);
+  font-weight: 500;
+  line-height: calc(20 * var(--u));
+  overflow-wrap: anywhere;
   text-align: left;
   color: inherit;
   background: none;
   border: 0;
-  border-radius: var(--radius-control);
   cursor: pointer;
 }
 
@@ -4129,19 +4195,47 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   background: var(--bg-primary);
 }
 
+/* Inside the scrolling list an outside focus ring would be cut off. */
+.bell-item:focus-visible {
+  outline-offset: -2px;
+}
+
 .bell-item-unread {
   font-weight: 600;
 }
 
 .bell-when {
-  font-size: var(--text-sm);
+  font-size: var(--text-caption);
   font-weight: 400;
+  line-height: calc(16 * var(--u));
+  white-space: nowrap;
   color: var(--text-secondary);
 }
 
 .bell-empty {
-  margin: var(--space-2) 0;
+  margin: 0;
+  padding: calc(12 * var(--u)) calc(16 * var(--u));
   color: var(--text-secondary);
+}
+
+/* The narrow layout has no sidebar toggle, so the header is only
+   --topbar-height tall: the button takes what fits instead of making it taller. */
+@media (max-width: 685.98px) {
+  .bell-button {
+    height: min(calc(36 * var(--u)), var(--topbar-height));
+  }
+}
+
+/* Very narrow screens: the panel no longer fits left of the bell, so it hangs from the header. */
+@media (max-width: 281px) {
+  .bell {
+    position: static;
+  }
+
+  .bell-panel {
+    top: 100%;
+    right: calc(16 * var(--u));
+  }
 }
 
 @media (max-width: 482px) {
@@ -6520,6 +6614,10 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   color: var(--text-secondary);
 }
 
+.button-muted {
+  font-weight: 600;
+}
+
 .button-muted,
 .button-muted:hover,
 .button-muted:focus-visible {
@@ -7783,4 +7881,2150 @@ section[aria-label="All Mailboxes"] > h2 {
 
 .settings-page header p {
   margin-bottom: 16px;
+}
+
+/* ---------- Dashboard rebuild: cards, donut, bars and campaign details (T-691) ---------- */
+
+/*
+ * Text, controls, tables, cards, spacing and radius are the app's shared values, as on Campaigns,
+ * Leads and Outbox (T-700): sections use `.card`, the page gap is that of `.ui-page`. Only the
+ * donut and the campaign bars have sizes of their own, in the same unit as the shared text (`--u`).
+ * `position: relative` keeps the screen-reader-only captions and labels (position: absolute)
+ * inside the content scroller; without it they stretch the document and a second scrollbar appears.
+ */
+.dash-page {
+  /* Chart sizes: change them here. */
+  --dash-donut: calc(170 * var(--u));
+  --dash-legend-row: calc(30 * var(--u));
+  --dash-column-max: calc(200 * var(--u));
+  --dash-column-radius: calc(4 * var(--u));
+  --dash-name-max: calc(120 * var(--u));
+  --dash-reply-row: calc(26 * var(--u));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The one spacing between cards comes from the gaps, so blocks bring no margin of their own. */
+.dash-page > *,
+.dash-page .card,
+.dash-page .dash-grid,
+.dash-page > p[role="status"] {
+  margin: 0;
+}
+
+.dash-page .dash-grid {
+  gap: var(--space-4);
+}
+
+.dash-grid.dash-grid-four {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Design breakpoint 900px times --ui-scale. */
+@media (min-width: 603px) {
+  .dash-grid.dash-grid-four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Stat cards: the icon on the left; label, number and small text stacked to its right. */
+.dash-page .dash-grid > * {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  column-gap: var(--space-3);
+}
+
+.dash-page .dash-grid .stat-icon {
+  grid-row: 1 / span 3;
+  align-self: center;
+  margin: 0;
+}
+
+.dash-page .dash-grid > * > span:not(.stat-icon) {
+  grid-column: 2;
+}
+
+.dash-actions,
+.dash-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dash-date {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-small);
+}
+
+/* The one date range of the page (T-719), its error under the fields. */
+.dash-range {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.dash-range-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dash-range-row button[aria-pressed="true"],
+.dash-range-row button[aria-pressed="true"]:hover:not(:disabled) {
+  font-weight: 700;
+  color: var(--accent-fg);
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+.dash-range-error {
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--danger);
+}
+
+/* T-731: what happened in the chosen days, under a card's overall figure or list: 14px, normal text colour, may use two lines. */
+.dash-page .dash-tile-dates,
+.dash-in-dates {
+  display: block;
+  margin: var(--space-1) 0 0;
+  font-size: calc(14 * var(--u));
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+/* An empty dated card: the sentence centred in the card, with "Show all time" under it. */
+.dash-range-empty {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: calc(160 * var(--u));
+  padding: var(--space-4);
+  text-align: center;
+}
+
+.dash-range-empty p {
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--text-primary);
+}
+
+.dash-link-button {
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--text-small);
+  color: var(--text-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+.dash-link-button:hover {
+  color: var(--accent-hover);
+}
+
+/* Figures of the previous range stay, dimmed, until the new ones arrive. */
+.dash-page[data-stale="true"] :is(.dash-main, .dash-donut-card, .dash-industries, .dash-sizes),
+.dash-page[data-stale="true"] .dash-reply-card:not(.dash-detail),
+.dash-reply-card[data-stale="true"],
+.dash-performance[data-stale="true"] {
+  opacity: 0.5;
+}
+
+.dash-date input {
+  box-sizing: border-box;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--text-input);
+  color: var(--text-primary);
+  background: var(--input-bg);
+  border: var(--field-border-width) solid var(--input-border);
+  border-radius: var(--field-radius);
+}
+
+.dash-note {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-small);
+  color: var(--text-secondary);
+}
+
+/* Card titles: the shared card title size. */
+.dash-page .dash-card h2,
+.dash-page .dash-inner h3,
+.dash-page .dash-todo h2 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-large);
+}
+
+/* Cards side by side with equal height; they stack when both no longer fit. */
+.dash-detail-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-4);
+}
+
+.dash-pair > .dash-card {
+  min-width: 0;
+}
+
+.dash-donut-card {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Status, activity and funnel at 1 : 2 : 1 with equal height (T-707, T-711). `data-layout` is
+   set from the measured width: anything but "wide" is one card per line, in page order (T-717). */
+.dash-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.dash-overview[data-layout="wide"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+}
+
+/* Lead Progress Funnel (T-712). The select drops below the subtitle when it no longer fits. */
+.dash-funnel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.dash-funnel-title {
+  flex: 1 1 0;
+  min-width: min-content;
+}
+
+.dash-funnel-title h2 {
+  white-space: nowrap;
+}
+
+.dash-funnel-campaign {
+  flex: 0 1 calc(150 * var(--u));
+  min-width: 0;
+  height: calc(32 * var(--u));
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  color: var(--text-primary);
+  background: var(--input-bg);
+  border: var(--field-border-width) solid var(--input-border);
+  border-radius: var(--field-radius);
+}
+
+.dash-funnel-body[data-stale="true"] {
+  opacity: 0.5;
+}
+
+.dash-funnel-list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-funnel-list li > span {
+  display: flex;
+}
+
+.dash-funnel-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(52 * var(--u)) calc(60 * var(--u));
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  font-size: var(--text-small);
+}
+
+.dash-funnel[data-of-total="false"] .dash-funnel-line {
+  grid-template-columns: minmax(0, 1fr) calc(60 * var(--u));
+}
+
+.dash-funnel-columns {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-caption);
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+/* T-724: "From prior stage" may wrap to "From prior" / "stage" inside its fixed column (the bars keep
+   their width); it hangs 4px into the gap on its left, which stays at least 4px clear of "Of total". */
+.dash-funnel-columns > span:last-child {
+  margin-left: calc(-4 * var(--u));
+  line-height: 1.15;
+  white-space: normal;
+}
+
+/* The name and count lie over the whole track, so they stay readable on a short or empty bar. */
+.dash-funnel-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: calc(38 * var(--u));
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  color: var(--accent-primary);
+  background: var(--bg-muted);
+  border-radius: var(--radius-sm);
+}
+
+.dash-funnel-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--accent-soft);
+}
+
+.dash-funnel-label,
+.dash-funnel-bar strong {
+  position: relative;
+}
+
+.dash-funnel-label {
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.dash-funnel-percent {
+  text-align: right;
+}
+
+.dash-funnel-list [role="tooltip"] {
+  white-space: pre-line;
+}
+
+.dash-activity {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The period buttons drop below the subtitle when they no longer fit beside the title (T-714). */
+.dash-activity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.dash-activity-title {
+  flex: 1 1 0;
+  min-width: min-content;
+}
+
+.dash-activity-title h2 {
+  white-space: nowrap;
+}
+
+.dash-periods {
+  display: flex;
+}
+
+/* Joined buttons in the tab colours. */
+.dash-periods button {
+  height: calc(32 * var(--u));
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: 700;
+  color: var(--accent-primary);
+  cursor: pointer;
+  background: var(--bg-surface);
+  border: 1px solid var(--accent-primary);
+}
+
+.dash-periods button + button {
+  border-left-width: 0;
+}
+
+.dash-periods button:first-child {
+  border-radius: var(--control-radius) 0 0 var(--control-radius);
+}
+
+.dash-periods button:last-child {
+  border-radius: 0 var(--control-radius) var(--control-radius) 0;
+}
+
+.dash-periods button:hover {
+  background: var(--bg-hover);
+}
+
+.dash-periods button[aria-pressed="true"] {
+  color: var(--accent-fg);
+  background: var(--accent-primary);
+}
+
+.dash-periods button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* One height for the chart and the empty message, so switching does not move the page. */
+.dash-activity-body {
+  min-height: calc(220 * var(--u) + var(--space-3));
+}
+
+.dash-activity-body[data-stale="true"] {
+  opacity: 0.5;
+}
+
+.dash-card circle[data-line="sent"] { fill: var(--ok-border); stroke: none; }
+.dash-card circle[data-line="failed"] { fill: var(--danger-border); stroke: none; }
+.dash-card circle[data-line="replies"] { fill: var(--accent-primary); stroke: none; }
+
+.dash-card [data-line="sent"] { background: var(--ok-border); stroke: var(--ok-border); }
+.dash-card [data-line="failed"] { background: var(--danger-border); stroke: var(--danger-border); }
+.dash-card [data-line="replies"] { background: var(--accent-primary); stroke: var(--accent-primary); }
+
+/* T-737: Leads approached is a solid grey line (the "Not started" grey) drawn at the back; Follow-ups is
+   a dashed line in the green of Sent, because it is part of Sent. SVG lengths are view box units. */
+.dash-card circle[data-line="leads_approached"] { fill: var(--neutral-border); stroke: none; }
+.dash-card circle[data-line="follow_ups"] { fill: var(--ok-border); stroke: none; }
+.dash-card [data-line="leads_approached"] { background: var(--neutral-border); stroke: var(--neutral-border); }
+.dash-card [data-line="follow_ups"] { background: var(--ok-border); stroke: var(--ok-border); stroke-dasharray: 6 4; }
+
+/* The legend: each name is a button with its line style as the mark. */
+.dash-legend-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-1);
+  font: inherit;
+  color: var(--text-primary);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+.dash-legend-toggle[aria-pressed="false"] {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+
+.dash-legend-toggle[aria-pressed="false"] .dash-line-mark {
+  opacity: 0.35;
+}
+
+.dash-legend-toggle[aria-disabled="true"] {
+  cursor: default;
+}
+
+.dash-card .dash-line-mark[data-line] {
+  flex: none;
+  width: calc(22 * var(--u));
+  height: calc(4 * var(--u));
+  background: none;
+  overflow: visible;
+}
+
+.dash-line-mark line {
+  stroke-width: 2;
+}
+
+.dash-info {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  padding: 0;
+  color: var(--text-secondary);
+  cursor: help;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+.dash-activity-plot {
+  position: relative;
+  margin-top: var(--space-3);
+}
+
+.dash-activity-plot svg {
+  display: block;
+  width: 100%;
+  height: calc(220 * var(--u));
+}
+
+/* Lengths inside the SVG are view box units, which are `--u` pixels. */
+.dash-activity-plot text {
+  font-size: 12px;
+  fill: var(--text-secondary);
+}
+
+.dash-activity-grid {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+}
+
+.dash-card .dash-activity-line {
+  fill: none;
+  stroke-width: 2;
+}
+
+.dash-activity-cursor {
+  stroke: var(--text-secondary);
+  stroke-width: 1;
+}
+
+.dash-overview > .dash-card {
+  min-width: 0;
+}
+
+/* Two equal cards; one under the other when either would be under 360px (T-713). */
+.dash-halves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(360 * var(--u))), 1fr));
+  gap: var(--space-4);
+}
+
+.dash-halves > .dash-card {
+  min-width: 0;
+}
+
+.dash-size-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-size-list li > span {
+  display: flex;
+}
+
+.dash-size-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  font-size: var(--text-small);
+  text-align: center;
+}
+
+/* Room for the tallest bar and its count, so every group shares one baseline. */
+.dash-size-plot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: calc(4 * var(--u));
+  height: calc(184 * var(--u));
+  width: 100%;
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dash-size-cell {
+  display: flex;
+  flex: 0 1 calc(32 * var(--u));
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.dash-size-bar {
+  width: 100%;
+  border-radius: calc(4 * var(--u)) calc(4 * var(--u)) 0 0;
+}
+
+.dash-size-range,
+.dash-size-note {
+  font-size: var(--text-caption);
+  color: var(--text-secondary);
+}
+
+.dash-size-note {
+  margin: var(--space-3) 0 0;
+}
+
+/* Below the group, centred on it: never over the title or legend, nor wider than the group. */
+.dash-size-list [role="tooltip"] {
+  left: 50%;
+  max-width: 100%;
+  white-space: pre-line;
+  transform: translateX(-50%);
+}
+
+.dash-industry-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-industry-list li > span {
+  display: flex;
+}
+
+/* Name and count on one line, the bar under both. */
+.dash-industry-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  width: 100%;
+  font-size: var(--text-small);
+}
+
+.dash-industry-name {
+  overflow-wrap: anywhere;
+}
+
+.dash-industry-track {
+  grid-column: 1 / -1;
+  height: calc(10 * var(--u));
+}
+
+.dash-industry-bar {
+  display: block;
+  height: 100%;
+  background: var(--info-border);
+  border-radius: calc(4 * var(--u));
+}
+
+/* One fact per line. */
+.dash-industry-list [role="tooltip"] {
+  white-space: pre-line;
+}
+
+.dash-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.dash-legend,
+.dash-legend-list,
+.dash-perf-chart,
+.dash-step-list,
+.dash-reply-legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: var(--text-small);
+}
+
+.dash-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.dash-dot {
+  display: inline-block;
+  width: calc(11 * var(--u));
+  height: calc(11 * var(--u));
+  border-radius: 50%;
+}
+
+/* One colour per donut group and per bar series. */
+.dash-card [data-series="not_sent"] { background: var(--info-border); }
+.dash-card [data-series="sent"] { background: var(--ok-border); }
+.dash-card [data-series="failed"] { background: var(--danger-border); }
+.dash-card [data-series="replied"] { background: var(--ok-border); }
+.dash-card [data-series="not_replied"] { background: var(--neutral-border); }
+.dash-dot[data-group="running"] { background: var(--ok-border); }
+.dash-dot[data-group="completed"] { background: var(--info-border); }
+.dash-dot[data-group="paused"] { background: var(--warn-border); }
+.dash-dot[data-group="not_started"] { background: var(--neutral-border); }
+.dash-dot[data-group="draft"] { background: #b9d7f5; }
+.dash-dot[data-group="cancelled"] { background: var(--danger-border); }
+.dash-donut-slice[data-group="running"] { stroke: var(--ok-border); }
+.dash-donut-slice[data-group="completed"] { stroke: var(--info-border); }
+.dash-donut-slice[data-group="paused"] { stroke: var(--warn-border); }
+.dash-donut-slice[data-group="not_started"] { stroke: var(--neutral-border); }
+.dash-donut-slice[data-group="draft"] { stroke: #b9d7f5; }
+.dash-donut-slice[data-group="cancelled"] { stroke: var(--danger-border); }
+
+.dash-donut-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding-top: var(--space-2);
+}
+
+.dash-donut {
+  position: relative;
+  width: var(--dash-donut);
+  height: var(--dash-donut);
+}
+
+.dash-donut svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The ring is 6.45 units of a 38.28 wide box, so it scales with the donut. */
+.dash-donut circle {
+  fill: none;
+  stroke-width: 6.45;
+}
+
+.dash-donut-track {
+  stroke: var(--bg-muted);
+}
+
+.dash-donut-total {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.dash-donut-total strong {
+  font-size: var(--text-h2);
+}
+
+.dash-legend-list {
+  width: calc(200 * var(--u));
+  max-width: 100%;
+}
+
+.dash-legend-list li {
+  display: grid;
+  grid-template-columns: calc(11 * var(--u)) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--dash-legend-row);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/*
+ * Campaign bars (T-706, T-709). All campaigns share the card's width in equal slots, with no
+ * minimum, so the card never scrolls. Two grid rows (plot, then labels) are shared by every slot
+ * through subgrid: one baseline, and the card grows to the tallest labels.
+ */
+.dash-perf-chart {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  margin-top: var(--space-4);
+}
+
+.dash-perf-slot,
+.dash-perf-button {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0;
+  min-width: 0;
+}
+
+.dash-perf-button {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.dash-perf-button:hover {
+  background: var(--bg-hover);
+}
+
+/* Only the open campaign is highlighted. */
+.dash-perf-button[aria-pressed="true"] {
+  background: var(--accent-soft);
+}
+
+/* The tooltip is placed by script inside this box, below the legend. */
+.dash-perf-area {
+  position: relative;
+}
+
+/* One fact per line; it lets the pointer through. */
+.dash-perf-tip,
+.dash-activity-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  width: max-content;
+  max-width: calc(220 * var(--u));
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--bg-surface);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  pointer-events: none;
+  background: var(--text-primary);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+}
+
+.dash-activity-tip[data-side="right"] {
+  margin-left: calc(8 * var(--u));
+}
+
+.dash-activity-tip[data-side="left"] {
+  margin-left: calc(-8 * var(--u));
+  transform: translateX(-100%);
+}
+
+/* The bottom border of every plot joins into the one baseline. */
+.dash-perf-plot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  border-bottom: calc(1 * var(--u)) solid var(--border-subtle);
+}
+
+.dash-perf-value {
+  width: max-content;
+  font-size: var(--text-caption);
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+}
+
+.dash-perf-muted {
+  font-size: var(--text-caption);
+  line-height: 1.3;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* One campaign's bars, side by side on the baseline; the width and gap are set per campaign. */
+.dash-perf-bars {
+  display: flex;
+  align-items: flex-end;
+  margin-top: var(--space-1);
+}
+
+/* A label wider than its bar overflows equally on both sides. */
+.dash-perf-cell {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.dash-perf-bar {
+  width: 100%;
+  min-height: calc(1 * var(--u));
+  border-radius: var(--dash-column-radius) var(--dash-column-radius) 0 0;
+}
+
+.dash-perf-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-top: var(--space-2);
+  line-height: 1.3;
+  text-align: center;
+}
+
+.dash-perf-name {
+  display: -webkit-box;
+  max-width: 100%;
+  padding: 0 var(--space-1);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--text-small);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Narrow slots: one vertical line, read from bottom to top. */
+.dash-perf-chart[data-fit="narrow"] .dash-perf-name {
+  display: block;
+  max-width: none;
+  max-height: var(--dash-name-max);
+  padding: 0;
+  overflow-wrap: normal;
+  font-size: var(--text-caption);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.dash-page .dash-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The arrow shares the title's row, so it is centred on the title and not on the subtitle. */
+.dash-detail-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: center;
+}
+
+.dash-detail-head h2 {
+  overflow-wrap: anywhere;
+}
+
+.dash-detail-head .dash-note {
+  grid-column: 2;
+  margin: 0;
+}
+
+.dash-back {
+  display: grid;
+  place-items: center;
+  width: var(--icon-hit);
+  height: var(--icon-hit);
+  padding: 0;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.dash-back svg {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+
+.dash-inner {
+  min-width: 0;
+}
+
+.dash-detail-body > .dash-inner:first-child {
+  flex: 1 1 min(100%, calc(410 * var(--u)));
+}
+
+.dash-detail-body > .dash-inner:last-child {
+  flex: 2.5 1 min(100%, calc(730 * var(--u)));
+}
+
+.dash-unsent {
+  margin: 0;
+}
+
+/* Title, search, filter and buttons on one line; they wrap only when the card is too narrow. */
+.dash-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.dash-page .dash-list-head h2,
+.dash-page .dash-list-head h3 {
+  margin: 0;
+}
+
+.dash-filters > div:first-child {
+  width: calc(240 * var(--u));
+}
+
+.dash-filters > div:nth-child(2) {
+  width: calc(160 * var(--u));
+}
+
+.dash-filters a {
+  white-space: nowrap;
+}
+
+/* Lead tables: one line per cell; the table's own box scrolls if the columns cannot fit. */
+.dash-lead-list td,
+.dash-reply-table td {
+  white-space: nowrap;
+}
+
+/* The reply preview takes the spare width, on two lines at most. */
+.dash-reply-table td:nth-child(5) {
+  width: 100%;
+  min-width: calc(220 * var(--u));
+  white-space: normal;
+}
+
+.dash-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.dash-open-reply {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.dash-link {
+  padding: 0;
+  font: inherit;
+  color: var(--text-link);
+  text-align: left;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.dash-reason {
+  display: block;
+  font-size: var(--text-caption);
+  color: var(--text-secondary);
+}
+
+/* In a table the reason sits beside the status badge. */
+.dash-page td .dash-reason {
+  display: inline;
+  margin-left: var(--space-2);
+}
+
+.dash-steps {
+  margin-top: var(--space-3);
+}
+
+.dash-step-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dash-step-list .dash-reason {
+  display: inline;
+}
+
+.dash-todo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.dash-page .dash-todo h2 {
+  margin: 0;
+}
+
+.dash-todo p,
+.dash-todo ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-todo ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.dash-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  color: var(--text-primary);
+  text-decoration: none;
+  background: var(--info-soft);
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-pill);
+}
+
+.dash-chip[data-tone="warn"] {
+  background: var(--warn-soft);
+  border-color: var(--warn-border);
+}
+
+.dash-chip[data-tone="danger"] {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+}
+
+.dash-chip:hover {
+  box-shadow: var(--shadow-card);
+  text-decoration: underline;
+}
+
+/* Only links react to the pointer. */
+.dash-page .dash-grid > a:hover {
+  box-shadow: var(--shadow-md, var(--shadow-card));
+  border-top-color: var(--accent-primary);
+  border-right-color: var(--accent-primary);
+  border-bottom-color: var(--accent-primary);
+}
+
+/* A thin colour strip on the left of each main card (decorative; the label names the card). */
+.dash-page .dash-main > * {
+  border-left: 4px solid var(--info);
+}
+
+.dash-page .dash-main > :nth-child(2) {
+  border-left-color: var(--accent-primary);
+}
+
+.dash-page .dash-main > :nth-child(4) {
+  border-left-color: var(--ok);
+}
+
+/* Reply categories (40%) beside the chosen one's leads (60%), equal height; stacked on phones. */
+.dash-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* Design breakpoint 1100px times --ui-scale. */
+@media (min-width: 737px) {
+  .dash-pair {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+}
+
+/* The two reply cards have a full-width tinted header, so the card itself has no padding. */
+.dash-page .dash-reply-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+}
+
+.dash-band {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  background: radial-gradient(circle at 100% 0, var(--accent-soft) 22%, transparent 22.5%), var(--info-soft);
+  border-radius: calc(var(--radius-card) - 2px) calc(var(--radius-card) - 2px) 0 0;
+}
+
+.dash-page .dash-band .dash-note {
+  margin: 0;
+}
+
+.dash-page .dash-band.dash-list-head {
+  margin: 0;
+}
+
+.dash-band-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.dash-band-icon {
+  display: grid;
+  place-items: center;
+  width: var(--icon-hit);
+  height: var(--icon-hit);
+  color: var(--info);
+  background: var(--accent-soft);
+  border-radius: var(--radius-control);
+}
+
+.dash-category-icon {
+  display: inline-flex;
+  color: var(--category);
+}
+
+.dash-page [data-category="interested"] {
+  --category: #4a90f5;
+}
+
+.dash-page [data-category="not_now"] {
+  --category: #9b6fe0;
+}
+
+.dash-page [data-category="not_interested"] {
+  --category: #45b893;
+}
+
+.dash-page [data-category="out_of_office"] {
+  --category: #f7922b;
+}
+
+.dash-page [data-category="wrong_person"] {
+  --category: #9b6fe0;
+}
+
+.dash-page [data-category="unsubscribe"] {
+  --category: #e8494b;
+}
+
+.dash-page [data-category="unclear"] {
+  --category: #aab4c6;
+}
+
+.dash-page [data-category="unclassified"] {
+  --category: #22b8cf;
+}
+
+.dash-page [data-category="other"] {
+  --category: #3b86f5;
+}
+
+.dash-reply-body {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+}
+
+.dash-reply-body .dash-donut-track {
+  stroke: #d9dee8;
+}
+
+.dash-donut circle.dash-reply-slice {
+  stroke: var(--category);
+}
+
+.dash-reply-legend {
+  flex: 1 1 calc(180 * var(--u));
+  line-height: 1.25;
+}
+
+.dash-reply-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--dash-reply-row);
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--text-small);
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+button.dash-reply-row {
+  cursor: pointer;
+}
+
+button.dash-reply-row:hover {
+  background: var(--bg-hover);
+}
+
+.dash-page button.dash-reply-row[aria-pressed="true"] {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--category) 16%, var(--bg-surface));
+}
+
+.dash-reply-dot {
+  width: calc(11 * var(--u));
+  height: calc(11 * var(--u));
+  background: var(--category);
+  border-radius: 50%;
+}
+
+.dash-reply-content {
+  padding: var(--space-4) var(--space-5);
+}
+
+.dash-page .dash-reply-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.dash-reply-placeholder h2,
+.dash-reply-placeholder p {
+  margin: 0;
+}
+
+.dash-art-blob {
+  fill: var(--info-soft);
+}
+
+.dash-art-envelope {
+  fill: var(--accent-soft);
+}
+
+.dash-art-line {
+  fill: none;
+  stroke: var(--info-border);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dash-legend,
+.dash-legend-list,
+.dash-perf-chart,
+.dash-columns,
+.dash-step-list,
+.dash-reply-legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: var(--text-small);
+}
+
+.dash-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.dash-dot {
+  display: inline-block;
+  width: calc(11 * var(--u));
+  height: calc(11 * var(--u));
+  border-radius: 50%;
+}
+
+/* One colour per donut group and per bar series. */
+.dash-card [data-series="not_sent"] { background: var(--info-border); }
+.dash-card [data-series="sent"] { background: var(--ok-border); }
+.dash-card [data-series="failed"] { background: var(--danger-border); }
+.dash-card [data-series="replied"] { background: var(--ok-border); }
+.dash-card [data-series="not_replied"] { background: var(--neutral-border); }
+.dash-dot[data-group="running"] { background: var(--ok-border); }
+.dash-dot[data-group="completed"] { background: var(--info-border); }
+.dash-dot[data-group="paused"] { background: var(--warn-border); }
+.dash-dot[data-group="not_started"] { background: var(--neutral-border); }
+.dash-dot[data-group="draft"] { background: #b9d7f5; }
+.dash-dot[data-group="cancelled"] { background: var(--danger-border); }
+.dash-donut-slice[data-group="running"] { stroke: var(--ok-border); }
+.dash-donut-slice[data-group="completed"] { stroke: var(--info-border); }
+.dash-donut-slice[data-group="paused"] { stroke: var(--warn-border); }
+.dash-donut-slice[data-group="not_started"] { stroke: var(--neutral-border); }
+.dash-donut-slice[data-group="draft"] { stroke: #b9d7f5; }
+.dash-donut-slice[data-group="cancelled"] { stroke: var(--danger-border); }
+
+.dash-donut-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding-top: var(--space-2);
+}
+
+.dash-donut {
+  position: relative;
+  width: var(--dash-donut);
+  height: var(--dash-donut);
+}
+
+.dash-donut svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The ring is 6.45 units of a 38.28 wide box, so it scales with the donut. */
+.dash-donut circle {
+  fill: none;
+  stroke-width: 6.45;
+}
+
+.dash-donut-track {
+  stroke: var(--bg-muted);
+}
+
+.dash-donut-total {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.dash-donut-total strong {
+  font-size: var(--text-h2);
+}
+
+.dash-legend-list {
+  width: calc(200 * var(--u));
+  max-width: 100%;
+}
+
+.dash-legend-list li {
+  display: grid;
+  grid-template-columns: calc(11 * var(--u)) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--dash-legend-row);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/*
+ * Campaign bars (T-706, T-709). All campaigns share the card's width in equal slots, with no
+ * minimum, so the card never scrolls. Two grid rows (plot, then labels) are shared by every slot
+ * through subgrid: one baseline, and the card grows to the tallest labels.
+ */
+.dash-perf-chart {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  margin-top: var(--space-4);
+}
+
+.dash-perf-slot,
+.dash-perf-button {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0;
+  min-width: 0;
+}
+
+.dash-perf-button {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.dash-perf-button:hover {
+  background: var(--bg-hover);
+}
+
+/* Only the open campaign is highlighted. */
+.dash-perf-button[aria-pressed="true"] {
+  background: var(--accent-soft);
+}
+
+/* The tooltip is placed by script inside this box, below the legend. */
+.dash-perf-area {
+  position: relative;
+}
+
+/* One fact per line; it lets the pointer through. */
+.dash-perf-tip,
+.dash-activity-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  width: max-content;
+  max-width: calc(220 * var(--u));
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--bg-surface);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  pointer-events: none;
+  background: var(--text-primary);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+}
+
+.dash-activity-tip[data-side="right"] {
+  margin-left: calc(8 * var(--u));
+}
+
+.dash-activity-tip[data-side="left"] {
+  margin-left: calc(-8 * var(--u));
+  transform: translateX(-100%);
+}
+
+/* The bottom border of every plot joins into the one baseline. */
+.dash-perf-plot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  border-bottom: calc(1 * var(--u)) solid var(--border-subtle);
+}
+
+.dash-perf-value {
+  width: max-content;
+  font-size: var(--text-caption);
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+}
+
+.dash-perf-muted {
+  font-size: var(--text-caption);
+  line-height: 1.3;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* One campaign's bars, side by side on the baseline; the width and gap are set per campaign. */
+.dash-perf-bars {
+  display: flex;
+  align-items: flex-end;
+  margin-top: var(--space-1);
+}
+
+/* A label wider than its bar overflows equally on both sides. */
+.dash-perf-cell {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.dash-perf-bar {
+  width: 100%;
+  min-height: calc(1 * var(--u));
+  border-radius: var(--dash-column-radius) var(--dash-column-radius) 0 0;
+}
+
+.dash-perf-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-top: var(--space-2);
+  line-height: 1.3;
+  text-align: center;
+}
+
+.dash-perf-name {
+  display: -webkit-box;
+  max-width: 100%;
+  padding: 0 var(--space-1);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--text-small);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Narrow slots: one vertical line, read from bottom to top. */
+.dash-perf-chart[data-fit="narrow"] .dash-perf-name {
+  display: block;
+  max-width: none;
+  max-height: var(--dash-name-max);
+  padding: 0;
+  overflow-wrap: normal;
+  font-size: var(--text-caption);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.dash-page .dash-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The arrow shares the title's row, so it is centred on the title and not on the subtitle. */
+.dash-detail-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: center;
+}
+
+.dash-detail-head h2 {
+  overflow-wrap: anywhere;
+}
+
+.dash-detail-head .dash-note {
+  grid-column: 2;
+  margin: 0;
+}
+
+.dash-back {
+  display: grid;
+  place-items: center;
+  width: var(--icon-hit);
+  height: var(--icon-hit);
+  padding: 0;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.dash-back svg {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+
+.dash-inner {
+  min-width: 0;
+}
+
+.dash-detail-body > .dash-inner:first-child {
+  flex: 1 1 min(100%, calc(410 * var(--u)));
+}
+
+.dash-detail-body > .dash-inner:last-child {
+  flex: 2.5 1 min(100%, calc(730 * var(--u)));
+}
+
+.dash-unsent {
+  margin: 0;
+}
+
+/* Title, search, filter and buttons on one line; they wrap only when the card is too narrow. */
+.dash-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.dash-page .dash-list-head h2,
+.dash-page .dash-list-head h3 {
+  margin: 0;
+}
+
+.dash-filters > div:first-child {
+  width: calc(240 * var(--u));
+}
+
+.dash-filters > div:nth-child(2) {
+  width: calc(160 * var(--u));
+}
+
+.dash-filters a {
+  white-space: nowrap;
+}
+
+/* Lead tables: one line per cell; the table's own box scrolls if the columns cannot fit. */
+.dash-lead-list td,
+.dash-reply-table td {
+  white-space: nowrap;
+}
+
+/* The reply preview takes the spare width, on two lines at most. */
+.dash-reply-table td:nth-child(5) {
+  width: 100%;
+  min-width: calc(220 * var(--u));
+  white-space: normal;
+}
+
+.dash-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.dash-open-reply {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.dash-link {
+  padding: 0;
+  font: inherit;
+  color: var(--text-link);
+  text-align: left;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.dash-reason {
+  display: block;
+  font-size: var(--text-caption);
+  color: var(--text-secondary);
+}
+
+/* In a table the reason sits beside the status badge. */
+.dash-page td .dash-reason {
+  display: inline;
+  margin-left: var(--space-2);
+}
+
+.dash-steps {
+  margin-top: var(--space-3);
+}
+
+.dash-step-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dash-step-list .dash-reason {
+  display: inline;
+}
+
+.dash-todo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.dash-page .dash-todo h2 {
+  margin: 0;
+}
+
+.dash-todo p,
+.dash-todo ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-todo ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.dash-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  color: var(--text-primary);
+  text-decoration: none;
+  background: var(--info-soft);
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-pill);
+}
+
+.dash-chip[data-tone="warn"] {
+  background: var(--warn-soft);
+  border-color: var(--warn-border);
+}
+
+.dash-chip[data-tone="danger"] {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+}
+
+.dash-chip:hover {
+  box-shadow: var(--shadow-card);
+  text-decoration: underline;
+}
+
+/* Only links react to the pointer. */
+.dash-page .dash-grid > a:hover {
+  box-shadow: var(--shadow-md, var(--shadow-card));
+  border-top-color: var(--accent-primary);
+  border-right-color: var(--accent-primary);
+  border-bottom-color: var(--accent-primary);
+}
+
+/* A thin colour strip on the left of each main card (decorative; the label names the card). */
+.dash-page .dash-main > * {
+  border-left: 4px solid var(--info);
+}
+
+.dash-page .dash-main > :nth-child(2) {
+  border-left-color: var(--accent-primary);
+}
+
+.dash-page .dash-main > :nth-child(4) {
+  border-left-color: var(--ok);
+}
+
+/* Reply categories (40%) beside the chosen one's leads (60%), equal height; stacked on phones. */
+.dash-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* Design breakpoint 1100px times --ui-scale. */
+@media (min-width: 737px) {
+  .dash-pair {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+}
+
+/* The two reply cards have a full-width tinted header, so the card itself has no padding. */
+.dash-page .dash-reply-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+}
+
+.dash-band {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  background: radial-gradient(circle at 100% 0, var(--accent-soft) 22%, transparent 22.5%), var(--info-soft);
+  border-radius: calc(var(--radius-card) - 2px) calc(var(--radius-card) - 2px) 0 0;
+}
+
+.dash-page .dash-band .dash-note {
+  margin: 0;
+}
+
+.dash-page .dash-band.dash-list-head {
+  margin: 0;
+}
+
+.dash-band-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.dash-band-icon {
+  display: grid;
+  place-items: center;
+  width: var(--icon-hit);
+  height: var(--icon-hit);
+  color: var(--info);
+  background: var(--accent-soft);
+  border-radius: var(--radius-control);
+}
+
+.dash-category-icon {
+  display: inline-flex;
+  color: var(--category);
+}
+
+.dash-page [data-category="interested"] {
+  --category: #4a90f5;
+}
+
+.dash-page [data-category="not_now"] {
+  --category: #9b6fe0;
+}
+
+.dash-page [data-category="not_interested"] {
+  --category: #45b893;
+}
+
+.dash-page [data-category="out_of_office"] {
+  --category: #f7922b;
+}
+
+.dash-page [data-category="wrong_person"] {
+  --category: #9b6fe0;
+}
+
+.dash-page [data-category="unsubscribe"] {
+  --category: #e8494b;
+}
+
+.dash-page [data-category="unclear"] {
+  --category: #aab4c6;
+}
+
+.dash-page [data-category="unclassified"] {
+  --category: #22b8cf;
+}
+
+.dash-page [data-category="other"] {
+  --category: #3b86f5;
+}
+
+.dash-reply-body {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+}
+
+.dash-reply-body .dash-donut-track {
+  stroke: #d9dee8;
+}
+
+.dash-donut circle.dash-reply-slice {
+  stroke: var(--category);
+}
+
+.dash-reply-legend {
+  flex: 1 1 calc(180 * var(--u));
+  line-height: 1.25;
+}
+
+.dash-reply-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--dash-reply-row);
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--text-small);
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+button.dash-reply-row {
+  cursor: pointer;
+}
+
+button.dash-reply-row:hover {
+  background: var(--bg-hover);
+}
+
+.dash-page button.dash-reply-row[aria-pressed="true"] {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--category) 16%, var(--bg-surface));
+}
+
+.dash-reply-dot {
+  width: calc(11 * var(--u));
+  height: calc(11 * var(--u));
+  background: var(--category);
+  border-radius: 50%;
+}
+
+.dash-reply-content {
+  padding: var(--space-4) var(--space-5);
+}
+
+.dash-page .dash-reply-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.dash-reply-placeholder h2,
+.dash-reply-placeholder p {
+  margin: 0;
+}
+
+.dash-art-blob {
+  fill: var(--info-soft);
+}
+
+.dash-art-envelope {
+  fill: var(--accent-soft);
+}
+
+.dash-art-line {
+  fill: none;
+  stroke: var(--info-border);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Nothing sent yet: the Replies card shrinks to its text and the lead list takes the full width. */
+.dash-detail-body > .dash-inner.dash-inner-compact {
+  flex-basis: 100%;
+}
+
+.dash-inner-compact .dash-note {
+  margin: 0;
+}
+
+/* ---------- Email progress of a campaign's leads (T-738) ---------- */
+.dash-progress {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The thin grey line between two circles. */
+.dash-progress li + li::before {
+  display: inline-block;
+  width: calc(10 * var(--u));
+  height: 0;
+  vertical-align: middle;
+  content: "";
+  border-top: 1px solid var(--neutral-border);
+}
+
+.dash-progress li {
+  display: inline-flex;
+  align-items: center;
+}
+
+.dash-circle {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+  color: var(--bg-surface);
+  background: var(--bg-surface);
+  border: 2px solid var(--neutral-border);
+  border-radius: 50%;
+}
+
+.dash-circle svg {
+  width: 70%;
+  height: 70%;
+}
+
+.dash-circle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.dash-circle[data-state="sent"] { background: var(--ok); border-color: var(--ok); }
+.dash-circle[data-state="failed"] { background: var(--danger); border-color: var(--danger); }
+.dash-circle[data-state="waiting"] { background: var(--bg-surface); border-color: var(--neutral-border); }
+.dash-circle[data-state="stopped"] { color: var(--bg-surface); background: var(--neutral-border); border-color: var(--neutral-border); }
+.dash-circle[data-state="replied"] { background: var(--accent-primary); border-color: var(--accent-primary); }
+
+/* More than six emails: smaller circles and a shorter joining line, so the column does not scroll. */
+.dash-progress[data-dense] .dash-circle {
+  width: calc(14 * var(--u));
+  height: calc(14 * var(--u));
+  border-width: 1px;
+}
+
+.dash-progress[data-dense] li + li::before {
+  width: calc(4 * var(--u));
+}
+
+.dash-circle-small {
+  width: calc(14 * var(--u));
+  height: calc(14 * var(--u));
+}
+
+/* The legend under the table: the same circles with their names. */
+.dash-state-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  font-size: var(--text-small);
+  list-style: none;
+}
+
+.dash-state-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The Email Progress card: a name and a count on one line, a 12px bar and a muted 12px line. */
+.dash-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-step-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-small);
+}
+
+.dash-bar {
+  height: calc(12 * var(--u));
+  margin-top: var(--space-1);
+  overflow: hidden;
+  background: var(--bg-muted);
+  border-radius: var(--radius-pill);
+}
+
+.dash-bar span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+}
+
+.dash-bar span[data-kind="sent"] { background: var(--ok-border); }
+.dash-bar span[data-kind="replied"] { background: var(--accent-primary); }
+
+.dash-bar-note {
+  margin: var(--space-1) 0 0;
+  font-size: calc(12 * var(--u));
+  color: var(--text-secondary);
 }

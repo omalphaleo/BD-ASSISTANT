@@ -198,6 +198,9 @@ def test_login_returns_user_without_secrets(user: User, client: TestClient) -> N
         "role": "rep",
         "must_change_password": False,  # A7: no pending first-login reset
         "csrf_token": csrf_token_for_session_token(response.cookies[COOKIE_NAME]),
+        "name": user.name,  # T-720: shown in the sidebar and header
+        "time_zone": "Asia/Kolkata",  # T-720: default display preferences
+        "date_format": "d_mon_yyyy",
     }
     assert "password_hash" not in response.text
     assert "argon2" not in response.text
@@ -261,6 +264,9 @@ def test_me_after_login_returns_same_user_and_401_without_cookie(
         "role": "rep",
         "must_change_password": False,  # A7
         "csrf_token": csrf_token_for_session_token(cookie_token),
+        "name": user.name,  # T-720
+        "time_zone": "Asia/Kolkata",
+        "date_format": "d_mon_yyyy",
     }
     assert make_client().get("/auth/me").status_code == 401
 

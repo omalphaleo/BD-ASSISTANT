@@ -13,6 +13,7 @@ import pytest
 from csrf_client import CsrfTestClient
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
+from matrix_routes_dashboard import DASHBOARD_EXPECTED_ROUTES
 from matrix_routes_m5 import M5_EXPECTED_ROUTES
 from matrix_routes_m6_a import M6_A_EXPECTED_ROUTES
 from matrix_routes_m6_b import M6_B_EXPECTED_ROUTES
@@ -109,6 +110,9 @@ M1_TO_M3_REAL_ROUTES = {
     ("GET", "/auth/me"): "view_own_profile",
     ("POST", "/auth/change-password"): "view_own_profile",  # A7: also open to a pending reset
     ("GET", "/users/me"): "view_own_profile",
+    ("PATCH", "/users/me"): "view_own_profile",  # T-720
+    ("PATCH", "/users/me/preferences"): "view_own_profile",  # T-720
+    ("GET", "/signature/preview"): "view_content_config",  # T-742
     ("GET", "/users"): "manage_users",
     ("POST", "/users"): "manage_users",
     ("PATCH", "/users/{user_id}"): "manage_users",
@@ -220,6 +224,7 @@ EXPECTED_REAL_ROUTES = {
     **M7_A_EXPECTED_ROUTES,
     **M7_B_EXPECTED_ROUTES,
     **OPEN_TRACKING_EXPECTED_ROUTES,
+    **DASHBOARD_EXPECTED_ROUTES,
 }
 
 
@@ -355,6 +360,7 @@ def test_no_route_is_claimed_by_two_expected_sets() -> None:
         M7_A_EXPECTED_ROUTES,
         M7_B_EXPECTED_ROUTES,
         OPEN_TRACKING_EXPECTED_ROUTES,
+        DASHBOARD_EXPECTED_ROUTES,
     ]
     total = sum(len(route_set) for route_set in sets)
     assert len(EXPECTED_REAL_ROUTES) == total

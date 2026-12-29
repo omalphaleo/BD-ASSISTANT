@@ -118,6 +118,14 @@ GENERIC_ALIASES: dict[str, str] = {
     "Number of Employees": "employee_count",
     "Revenue": "annual_revenue",
     "Sector": "industry",
+    # T-734: names other tools use for the company size and the technology list.
+    "Company Size": "employee_count",
+    "Employee Count": "employee_count",
+    "Headcount": "employee_count",
+    "Head Count": "employee_count",
+    "Technology": "technologies",
+    "Tech Stack": "technologies",
+    "Technology Stack": "technologies",
 }
 
 

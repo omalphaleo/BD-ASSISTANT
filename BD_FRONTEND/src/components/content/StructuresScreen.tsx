@@ -37,7 +37,7 @@ export default function StructuresScreen() {
           </>
         }
       />
-      <CompanyDetailsCard isAdmin={isAdmin} />
+      <CompanyDetailsCard isAdmin={isAdmin} withSignaturePreview />
       {loading && <p aria-live="polite">Loading…</p>}
       {error && (
         <p className="notice notice-error" role="alert">

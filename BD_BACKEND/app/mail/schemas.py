@@ -59,6 +59,14 @@ class OutboxProblemResponse(BaseModel):
     code: str
 
 
+class SignaturePreviewResponse(BaseModel):
+    """The signed-in user's real signature, as the shared function builds it (T-742)."""
+
+    html_body: str = Field(description="Show only in a sandboxed iframe, never inject it raw.")
+    text_body: str
+    own_job_title: str | None = Field(description="The job title saved in My Profile, if any.")
+
+
 class DraftPreviewResponse(BaseModel):
     """A saved draft rendered as the recipient will receive it (T-527); nothing is stored."""
 

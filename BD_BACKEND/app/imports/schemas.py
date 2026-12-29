@@ -217,6 +217,10 @@ class MappingColumnResponse(BaseModel):
     target_field: str | None
     origin: str
     is_reassigned: bool
+    # T-734: up to three sample values, and the field the header would suggest even when the column
+    # is not imported. Neither is saved.
+    samples: list[str] = []
+    suggested_field: str | None = None
 
 
 class ProfileSuggestionResponse(BaseModel):
@@ -249,6 +253,8 @@ class MappingResponse(BaseModel):
                     target_field=c.target_field,
                     origin=c.origin.value,
                     is_reassigned=c.is_reassigned,
+                    samples=list(c.samples),
+                    suggested_field=c.suggested_target,
                 )
                 for c in view.columns
             ],

@@ -31,13 +31,14 @@ export const COMPANY_FIELDS = [
   {
     key: "tagline",
     label: "Tagline",
-    helper: "Plain text, optional. If empty, this line is left out of the signature.",
+    helper: "Shown in capital letters in the signature. If empty, this line is left out.",
     error: "The tagline",
   },
   {
     key: "default_title",
     label: "Default job title",
-    helper: "Plain text, optional. If empty, this line is left out of the signature.",
+    helper:
+      "Used only when the sender has no job title in My Profile. If both are empty, this line is left out.",
     error: "The default title",
   },
 ] as const;

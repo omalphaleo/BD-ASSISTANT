@@ -14,6 +14,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import CategoryBadge from "@/components/replies/CategoryBadge";
 import HandleReplyDialog from "@/components/replies/HandleReplyDialog";
 import ReplyThread from "@/components/replies/ReplyThread";
 import Button from "@/components/ui/Button";
@@ -24,7 +25,6 @@ import Skeleton from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import type { ReplyCategory, ReplyDetail as ReplyDetailData } from "@/lib/replies/api";
 import {
-  categoryBadgeClass,
   categoryLabel,
   confidenceLabel,
   formatWhen,
@@ -116,7 +116,7 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
 
       <div className="card">
         <p>
-          <span className={categoryBadgeClass(reply.category)}>{categoryLabel(reply.category)}</span>{" "}
+          <CategoryBadge category={reply.category} />{" "}
           <span className={state.badgeClass}>{state.label}</span>
           {reply.is_simulated && (
             <>
@@ -144,7 +144,7 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
         )}
       </div>
 
-      <ReplyThread thread={reply.thread} />
+      <ReplyThread thread={reply.thread} category={reply.category} />
 
       {actionError && (
         <p className="notice notice-error" role="alert">

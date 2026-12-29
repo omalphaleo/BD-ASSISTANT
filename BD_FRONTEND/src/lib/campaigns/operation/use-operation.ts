@@ -8,6 +8,8 @@
  */
 import { useState } from "react";
 
+import { formatDateTimeIST } from "@/lib/datetime";
+
 import {
   describeControlFailure,
   describeSkipped,
@@ -124,7 +126,7 @@ export function useCampaignOperation({
           return { kind: "error", text: `Still paused: ${result.reason}` };
         }
         const from = result.scheduled_start_at
-          ? new Date(result.scheduled_start_at).toLocaleString()
+          ? formatDateTimeIST(result.scheduled_start_at)
           : "now";
         return `Resumed: ${result.resumed_messages} emails are planned again from ${from}.`;
       },

@@ -478,6 +478,7 @@
 }
 
 .menuButton {
+  font: inherit;
   display: grid;
   place-items: center;
   min-width: 36px;
@@ -493,10 +494,6 @@
   cursor: pointer;
 }
 
-.menuButton::-webkit-details-marker {
-  display: none;
-}
-
 .menuList {
   position: absolute;
   right: 0;
@@ -510,6 +507,22 @@
   border: 2px solid var(--border-subtle);
   border-radius: 8px;
   box-shadow: var(--shadow-md);
+}
+
+/* T-746: the segment menu is the "Filter by" flyout look, but never scrolls or shrinks: it is as
+   wide and tall as its items, each on one line (the flyout's own overflow-y would also have
+   turned on a horizontal scrollbar). */
+.segmentFlyout {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: calc(180 * var(--u));
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+}
+
+.segmentFlyout .cascadeItem {
+  white-space: nowrap;
 }
 
 .menuList button {
@@ -555,7 +568,6 @@
   padding: 12px;
   background: var(--bg-surface);
   border-top: 1px solid var(--border-subtle);
-  border-radius: 0 0 var(--radius-card) var(--radius-card);
 }
 
 /* Apply filters: full-width accent button with a filter icon; Clear all: outlined in the accent. */
@@ -1372,6 +1384,12 @@ tr.rowSelected {
   padding-bottom: calc(8 * var(--u));
 }
 
+/* "Uses Salesforce" under Apply and Clear all, divided from them by a thin line. */
+.salesforceBox {
+  padding-bottom: calc(12 * var(--u));
+  border-top: 1px solid var(--border-subtle);
+}
+
 /* Every text field and dropdown in the column: 32px, same radius, full width, one line of text. */
 .sidebar .input,
 .sidebar .select,
@@ -1415,6 +1433,7 @@ tr.rowSelected {
 
 /* --- B. Apply filters and Clear all: one row, two equal columns, 8px apart --- */
 .actions {
+  position: static; /* "Uses Salesforce" follows it (T-701), so it must not float over that */
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: calc(8 * var(--u));
@@ -1705,4 +1724,46 @@ tr.rowSelected {
 .tableCard nav[aria-label="Pagination"] button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
+}
+
+/* ---------- Columns button and panel (T-733) ---------- */
+.columnsBox {
+  position: relative;
+  display: inline-block;
+}
+
+.columnsPanel {
+  position: absolute;
+  top: calc(100% + 4 * var(--u));
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: calc(260 * var(--u));
+  /* Taller than the window: the list scrolls inside the panel (the window height is not zoomed). */
+  max-height: calc(70vh / var(--page-zoom));
+  padding: var(--space-3);
+  overflow-y: auto;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-md);
+}
+
+.columnsTitle {
+  margin: 0;
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.columnsList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

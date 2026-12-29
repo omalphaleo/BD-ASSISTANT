@@ -18,7 +18,7 @@ describe("LoginShell", () => {
       </LoginShell>,
     );
 
-    expect(screen.getByText("Alphaleo BD")).toBeInTheDocument();
+    expect(screen.getByText("AlphaReach")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
       "Smarter Outreach.Stronger Connections.",
     );
@@ -31,7 +31,7 @@ describe("LoginShell", () => {
       expect(screen.getByText(feature)).toBeInTheDocument();
     }
     expect(screen.getByText("Secure & Trusted")).toBeInTheDocument();
-    expect(screen.getByText("Powered by Alphaleo BD")).toBeInTheDocument();
+    expect(screen.getByText("Powered by AlphaReach")).toBeInTheDocument();
     expect(screen.getByText("form stand-in")).toBeInTheDocument();
   });
 

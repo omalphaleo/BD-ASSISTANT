@@ -12,7 +12,7 @@ validates, matches or merges leads: that is W2's job behind ingest_row.
 import uuid
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Literal
 
@@ -97,6 +97,11 @@ class MappingColumn:
     target_field: str | None
     origin: MappingOrigin
     is_reassigned: bool = False
+    # T-734, for the "Choose columns" step only (nothing here is saved): up to three non-blank
+    # values of the column, and the field the built-in names or the profile would pick for its
+    # header, shown even when the column is not imported.
+    samples: tuple[str, ...] = ()
+    suggested_target: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +196,41 @@ def read_headers(
     if first is None:
         raise MappingRejectedError(MappingErrorKind.FILE_NOT_READABLE, FILE_NOT_READABLE_MESSAGE)
     return tuple(_header_text(cell) for cell in first[1])
+
+
+# How many leading data rows are scanned for sample values, how many samples a column shows, and
+# how long one sample may be (a long cell is cut so the screen and the response stay small).
+SAMPLE_ROWS_SCANNED = 50
+SAMPLES_PER_COLUMN = 3
+SAMPLE_MAX_LENGTH = 80
+
+
+def read_headers_and_samples(
+    import_file: ImportFile, storage: FileStorage, limits: UploadLimits
+) -> tuple[tuple[str, ...], tuple[tuple[str, ...], ...]]:
+    """Return the header row and up to three sample values per column (T-734).
+
+    Reads only the header and the first SAMPLE_ROWS_SCANNED data rows, in one pass over the stored
+    file. Blank cells are skipped, so a column that is empty in those rows has no samples.
+
+    Raises:
+        MappingRejectedError: FILE_NOT_READABLE if the file has no header row.
+    """
+    with open_import_records(import_file, storage, limits) as records:
+        first = next(records, None)
+        if first is None:
+            raise MappingRejectedError(
+                MappingErrorKind.FILE_NOT_READABLE, FILE_NOT_READABLE_MESSAGE
+            )
+        headers = tuple(_header_text(cell) for cell in first[1])
+        samples: list[list[str]] = [[] for _ in headers]
+        for scanned, (_, cells) in enumerate(records):
+            if scanned >= SAMPLE_ROWS_SCANNED:
+                break
+            for index, cell in enumerate(cells[: len(headers)]):
+                if len(samples[index]) < SAMPLES_PER_COLUMN and not is_blank(cell):
+                    samples[index].append(_header_text(cell)[:SAMPLE_MAX_LENGTH])
+    return headers, tuple(tuple(column) for column in samples)
 
 
 # --- profiles and suggestions -----------------------------------------------------------------
@@ -324,7 +364,8 @@ def get_mapping_view(
         UploadRejectedError: If the stored file is no longer readable.
     """
     import_file = get_import_for_viewer(db, actor, import_id)
-    headers = read_headers(import_file, storage, limits)
+    headers, samples = read_headers_and_samples(import_file, storage, limits)
+    defaults = load_defaults(_profile_of(db, import_file))
     saved = _saved_rows(db, import_id)
     if saved:
         columns = [
@@ -338,7 +379,15 @@ def get_mapping_view(
             for row in saved
         ]
     else:
-        columns = suggest_columns(headers, load_defaults(_profile_of(db, import_file)))
+        columns = suggest_columns(headers, defaults)
+    columns = [
+        replace(
+            column,
+            samples=samples[column.column_index] if column.column_index < len(samples) else (),
+            suggested_target=_suggest_target(column.source_header, defaults)[0],
+        )
+        for column in columns
+    ]
     return MappingView(
         import_file=import_file,
         columns=tuple(columns),

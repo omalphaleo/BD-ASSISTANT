@@ -5,7 +5,7 @@
  * validation message placed next to the field. The label is tied to the input with htmlFor/id and
  * the helper or error text with aria-describedby.
  */
-import { useId, type InputHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes, type Ref } from "react";
 
 import styles from "@/components/ui/ui.module.css";
 
@@ -16,6 +16,8 @@ type Props = Readonly<
     /** Inline validation message; marks the field invalid. */
     error?: string | null;
     id?: string;
+    /** Ref to the input (React 19 passes it as a prop), for example to move focus to it. */
+    ref?: Ref<HTMLInputElement>;
     /** Class for the outer wrapper (label + input), for page-specific sizing. */
     wrapperClassName?: string;
   }

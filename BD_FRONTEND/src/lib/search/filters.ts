@@ -50,6 +50,16 @@ export function setLeadStatus(filters: FilterSet, status: LeadStatus | null): Fi
   return { ...filters, lead_status: status };
 }
 
+/**
+ * Sets "Uses Salesforce"; null (no choice) drops the key, so the filters read as unfiltered again.
+ */
+export function setSalesforce(filters: FilterSet, value: boolean | null): FilterSet {
+  const next = { ...filters };
+  if (value === null) delete next.uses_salesforce;
+  else next.uses_salesforce = value;
+  return next;
+}
+
 /** A search with no filter: the server's default view (every lead except opted-out ones). */
 export const EMPTY_FILTERS: FilterSet = {};
 

@@ -1,14 +1,13 @@
 /**
- * Empty shell for the My profile screen (task B3).
+ * The My Profile route (tasks B3, T-720).
  *
- * Needed so the route exists now; the profile screen needs the "my profile" API (backend task A7)
- * and is built after it.
+ * Needed so every signed-in person (rep or admin) can open /profile from the account menu and
+ * manage their own details, password and preferences. The screen reads and saves only the caller's
+ * own account through the profile API; the server decides everything.
  */
-import PlaceholderPage from "@/components/PlaceholderPage";
+import ProfileScreen from "@/components/profile/ProfileScreen";
 
-/** Renders the placeholder for My profile. */
+/** Renders the My Profile screen. */
 export default function ProfilePage() {
-  return (
-    <PlaceholderPage title="My profile" availability="The profile screen follows the user management API (A7)." />
-  );
+  return <ProfileScreen />;
 }

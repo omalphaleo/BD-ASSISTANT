@@ -37,6 +37,7 @@ from app.leads.segments_api import router as segments_router
 from app.mail.connections_api import callback_router as mailbox_callback_router
 from app.mail.connections_api import router as mailbox_connections_router
 from app.mail.draft_preview_api import router as draft_preview_router
+from app.mail.signature_api import router as signature_router
 from app.mail.mailbox_approval_api import router as mailbox_approvals_router
 from app.mail.open_tracking_api import router as open_tracking_router
 from app.mail.outbox_api import router as outbox_router
@@ -105,6 +106,7 @@ app.include_router(campaign_slots_router)
 app.include_router(campaigns_router)
 app.include_router(sequences_router)
 app.include_router(draft_preview_router)
+app.include_router(signature_router)  # T-742: Your signature preview
 # M5 routers are mounted empty here once (M5-A0) so no later M5 task edits main.py again. The
 # campaign-control router shares the /campaigns prefix with the M4 router (paths never overlap,
 # the permission-matrix test fails on a duplicate); it lives in outreach because campaigns may

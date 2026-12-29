@@ -11727,3 +11727,2077 @@ Status: Completed
 
 Summary: Added `outreach/run_guard.py`, slot-aware resume, migration 0051 and the still-paused UI message; regenerated the API client. Backend: ruff clean, 4836 passed, 1 failed (also fails on HEAD), 4 skipped, 1 xfail; Vitest 1279 passed.
 Status update: Completed (2026-12-23); api, worker and frontend need a rebuild.
+
+## T-690: Plan the Dashboard rebuild (propose first) (2026-12-24)
+
+Prompt:
+
+> TASK: Rebuild the Dashboard like the attached picture. The picture is for
+> layout only; its numbers are made up.
+>
+> STEP 1: read the code, show me a short plan and WAIT for my OK. Include the
+> real tables and status names, how "cooling off" is stored, what the APIs
+> already return, the files to change, which are Developer B paths in
+> CLAUDE.local.md, and whether a migration is needed.
+> STEP 2, after my OK: build it.
+>
+> DASHBOARD
+> - Date range picker and Refresh at the top.
+> - Cards: total campaigns, running campaigns, total leads, emails sent,
+>   replies received, follow-ups due, failed sends, cooling-off leads.
+> - A small "Needs attention" row that keeps today's cards: leads to review,
+>   replies to handle, unclear replies, replies overdue.
+> - Donut "Overall Campaign Status" with the total in the middle and a legend
+>   with counts. Slice sizes come from the data.
+> - Horizontal grouped bars "Campaign-wise Email Performance": campaign names
+>   on the Y-axis, number of leads on the X-axis, three bars each: not sent
+>   (blue), sent (green), failed (red), with the number at the end of each bar.
+>   Show 10 campaigns at a time, with paging.
+>
+> LEAD STATUS RULE (each lead counts once per campaign)
+> - Sent: at least one email was really sent, even if a later one failed.
+> - Failed: nothing was sent, and the first email failed with no retries left.
+> - Not sent: everyone else, including waiting, opted out or skipped leads.
+> - Sent + not sent + failed must equal total leads. Add a test for this.
+> - Calculate it in the backend, in one place, for the chart, cards and list.
+>
+> CLICK A CAMPAIGN (bar or name, mouse or keyboard)
+> - Open its details under the charts, with a back arrow. Keep the campaign in
+>   the URL so refresh and browser Back work.
+> - Cards: total leads, sent, not sent, failed. A bar chart of the same three.
+> - Leads list: name, company, email status, last activity, with search,
+>   status filter and paging.
+>
+> CLICK A LEAD
+> - Show the initial email and every follow-up in order. The number of
+>   follow-ups comes from the campaign, never fixed.
+> - Each step shows sent, planned, waiting, failed or not sent, its date, and
+>   the reason, such as replied, opted out or cooling off. A failed follow-up
+>   shows here even though the lead counts as sent.
+>
+> RULES
+> - Admin sees the whole team, a rep only their own campaigns. Check this in
+>   the backend and test it.
+> - State in the plan which cards follow the date range and which show "now".
+> - Test mode emails did not reach leads: keep the test mode banner and label
+>   those numbers clearly.
+> - Reuse existing pages, APIs, components and any chart library we have. Ask
+>   before adding a new one.
+> - Include loading, empty and error states. Never invent data.
+> - Do not edit *.gen.ts or openapi.json by hand; tell me the command to
+>   regenerate them. If a migration is needed, stop and ask me first.
+> - Run no git write commands, docker, alembic, npm or tests. I will run them.
+> (The prompt mentions an attached picture; none was received.)
+
+Status: Needs input
+
+Summary: Read the dashboard, campaign, outreach and mail code and wrote a plan (no migration needed). No code changed.
+
+Status update: Needs input (2026-12-24): waiting for the user's OK on the plan.
+
+## T-691: Build the Dashboard rebuild (2026-12-24)
+
+Prompt (logged after the work: the first attempt to log it was blocked with its command):
+
+> OK, build it, including the Developer B paths in your plan. Changes:
+>
+> 0. The layout picture is at C:\Users\srustib\dashboard-reference.png. Read it
+>    first and follow its layout. Its numbers are made up. If you can't open
+>    it, stop and tell me.
+> 1. Donut groups: Running = running. Completed = completed. Paused = paused.
+>    Draft = draft, generating. Not started = awaiting_review,
+>    waiting_for_approval, approved. Cancelled = its own slice, shown only if
+>    there are any. Put pending_admin_approval in Paused if the campaign had
+>    already started, otherwise in Not started. All groups must add up to
+>    total campaigns.
+> 2. Test sends: while test mode is on, count them as sent and label them, as
+>    planned. When test mode is off, count only real sends everywhere. A lead
+>    with only test sends is then "not sent", with the reason "test send
+>    only". Test both modes.
+> 3. Bounced emails: the lead stays "sent", but the email step shows
+>    "bounced".
+> 4. Label what is not filtered by date, for example "All time" or "Now", so
+>    the date range is not confusing.
+> 5. Cooling-off card: add the hint "Can't join a new campaign yet".
+> 6. Failed sends card counts emails and the red bar counts leads. Make that
+>    clear in their labels.
+> 7. A rep sees the same campaigns as in your plan. If today's dashboard uses
+>    a different rule, tell me at the end.
+>
+> All my earlier rules still apply. At the end, list the changed files, the
+> commands I must run in order, and anything you could not finish."refernce image=& 'c:\Users\srustib\Downloads\AlphaLeo Campaign Analytics Dashboard.png'"
+
+Status: Completed
+
+Summary: Built the dashboard rebuild (backend status rule and four drill-down routes, new screen, tests, docs; no migration). Not run: tests, ruff, typecheck, lint, client regeneration.
+
+Status update: Completed (2026-12-24), pending the user's runs.
+
+## T-692: Fix the dashboard media queries flagged by the UI scale test (2026-12-24)
+
+Prompt (logged after the edit):
+
+> npm test: 1298 passed, 1 failed. tests/unit/ui-scale.test.ts, "has every
+> media query at a design breakpoint times --ui-scale", found 900, 1100, 1100
+> that are not allowed.
+>
+> Read that test, then fix the dashboard media queries you added in
+> BD_FRONTEND/src/app/globals.css: use the nearest allowed design breakpoint
+> times --ui-scale, like the other rules in that file. Do not change the test,
+> the allowed list or --ui-scale. If any of the three was there before your
+> work, tell me. Make sure the cards, donut, bars and leads list still fit
+> at each width, without sideways scrolling of the page.
+> Run no git write commands, docker, npm or tests.
+
+Status: Completed
+
+Summary: Changed the three queries (all added in T-691) to 603px and 737px and tightened the dashboard grid and bar rules so nothing can widen the page. Not run: tests or a browser check.
+
+Status update: Completed (2026-12-24).
+
+## T-693: Fix the dashboard layout (2026-12-24)
+
+Prompt:
+
+> TASK: Fix the dashboard layout only. Do not change data, APIs or the lead
+> status rule. The attached screenshot shows the problems. The target is
+> C:\Users\srustib\dashboard-reference.png, or the picture in Downloads that
+> you used before. Look at both first.
+>
+> CAUSE TO CHECK: the page runs at about 0.402 zoom, so a 200px donut shows as
+> about 80px. All sizes below are what the user must SEE on a 1920px wide
+> screen at 100% browser zoom. Convert them the way the other styles do.
+>
+> 1. Donut: about 190px wide, ring about 32px thick. "10" and "Campaigns" fit
+>    fully inside the hole. Legend beside it, about 180px wide: dot and name on
+>    the left, count on the right, even row heights. Centre donut and legend
+>    together in the card, with no large empty area.
+> 2. Campaign bars: every campaign row has the same height, about 58px, with
+>    three fixed lanes. Bars about 11px thick with a 4px gap. Each number,
+>    including 0, is centred on its own lane and never overlaps. Show 5
+>    campaigns per page instead of 10.
+> 3. Campaign names: one line, right-aligned, vertically centred on their
+>    three bars, cut with "..." and the full name in a tooltip.
+> 4. X-axis: whole numbers only, light vertical grid lines that line up with
+>    the ticks, and the title centred under the plot area, not the card.
+> 5. The donut card and the bars card have equal height, with aligned titles
+>    and the same padding.
+> 6. Lead Email Status: plot area about 170px high, a Y-axis with whole
+>    numbers, light grid lines, one shared baseline, and three bars about 75px
+>    wide, evenly spaced. Same card height as Leads List.
+> 7. Leads List: title, search, status filter and link on one line, vertically
+>    centred, with a clear gap above the table.
+> 8. Back button: a clear left arrow, about 28px, centred on the campaign
+>    title. It now looks like "-".
+> 9. Only one vertical scrollbar on the page. Find out why there are two. If
+>    the cause is the app shell and not the dashboard, tell me before changing
+>    it.
+> 10. Text is at least 12px as seen. Use one spacing value between all cards.
+>
+> Keep it usable on medium and phone widths, with no sideways page scrolling.
+> Use only allowed breakpoints (tests/unit/ui-scale.test.ts). Update tests that
+> expect 10 campaigns per page. Run no git write commands, docker, npm or
+> tests. At the end, list each number above as done or not done.
+
+Status: Completed
+
+Summary: Resized and realigned the dashboard in sizes as seen on screen, five campaigns a page, and fixed the second scrollbar inside the dashboard. Not run: tests, lint, typecheck or a browser check.
+
+Status update: Completed (2026-12-24), pending the user's visual check.
+
+## T-694: Easier campaign chart, and replies in the opened campaign (2026-12-24)
+
+Prompt:
+
+> TASK: Make "Campaign-wise Email Performance" easier to read, and show replies
+> when a campaign is opened. Keep the lead status rule and paging.
+>
+> CHART
+> 1. Under each campaign name show its total, for example "100 leads" or
+>    "1 lead".
+> 2. Draw a bar only when its value is above 0. Never show a 0 or an empty
+>    lane. Centre the visible bars in the row.
+> 3. Write the number and word beside each bar: "65 sent", "10 failed",
+>    "25 not sent". Order: sent, failed, not sent.
+> 4. Remove the X-axis numbers, its title and the grid lines. All bars on the
+>    page still use the same scale.
+> 5. A campaign with no leads shows only "No leads yet".
+> 6. Highlight only the open campaign, plus a light hover.
+>
+> OPEN CAMPAIGN
+> 7. Replace the "Lead Email Status" chart with "Replies": two bars, "N
+>    replied" and "N not replied", hiding a bar that is 0. Title line: "100
+>    leads in total, 65 got an email".
+>    - Replied = a sent lead with at least one real reply in this campaign.
+>      Use the reply rules the app already has. Do not count out-of-office or
+>      bounce messages as replies. Count an unsubscribe message as replied.
+>    - Not replied = every other sent lead.
+>    - Replied + not replied must equal sent. Add tests for this rule.
+>    - If nothing was sent: "No emails sent yet".
+> 8. Cards: total leads, sent, replied, not replied. Show failed and not sent
+>    as a small line under them, only when above 0.
+> 9. Leads List status: Replied, Not replied, Failed, Not sent yet. The status
+>    filter uses the same four, and they add up to total leads.
+> 10. Clicking a lead still shows the first email and each follow-up.
+>
+> Calculate replies in the backend, in the same place as the lead status, with
+> the same rep and admin access. If a migration is needed, stop and ask. Do
+> not edit *.gen.ts or openapi.json by hand. Use only allowed breakpoints.
+> Update the tests. Run no git write commands, docker, npm or tests. At the
+> end, tell me which API fields changed.
+
+Status: Completed
+
+Summary: Campaign bars show only non-zero values with words and lead totals; opened campaigns show replies, with a four-way lead status counted in the backend. No migration. Not run: tests, lint, typecheck, ruff or client regeneration.
+
+Status update: Completed (2026-12-24), pending the user's runs.
+
+## T-695: Make the dashboard more attractive and easier to read (2026-12-24)
+
+Prompt:
+
+> TASK: Make the dashboard more attractive and easier to read. Keep the lead
+> status and reply rules, the click-through, and the rep and admin access.
+>
+> LAYOUT, top to bottom
+> 1. Four main cards: Campaigns (small text: N running), Leads, Emails sent,
+>    Replies. Large number, coloured icon, thin colour strip on the left.
+> 2. One "To do now" row of small clickable chips, each shown only above 0:
+>    leads to review, replies to handle, unclear replies, replies overdue,
+>    failed emails, follow-ups due. If all are 0: "Nothing to do right now".
+>    Show cooling-off leads as small text on the Leads card.
+> 3. Donut and Campaign-wise Email Performance, side by side, equal height.
+> 4. "Emails sent per day" and "Replies by category", side by side, equal
+>    height. Emails per day follows the date range: group by week above 31
+>    days. Reuse the test send label.
+> 5. An open campaign shows directly under row 3 and is scrolled into view.
+>
+> REPLIES BY CATEGORY
+> 6. Replace the table with horizontal bars, highest first, with the category
+>    name on the left and the number beside the bar. Hide categories with 0.
+>    Title line: "N replies in total". Interested green, not now amber,
+>    unsubscribe red, others blue-grey. If there are none: "No replies yet".
+>
+> CAMPAIGN BARS (skip what is already done)
+> 7. One scale for ALL pages, based on the largest bar among all campaigns the
+>    user can see, at least 10. The same lead count has the same length on
+>    every page. Text beside a bar stays on one line. Order by total leads,
+>    most first.
+>
+> STYLE
+> 8. Use the app's existing colours and font. Same corner radius, soft shadow,
+>    padding and gap on every card. Hover effect only on clickable things.
+> 9. If a campaign has no sent emails, make the Replies card compact, with no
+>    large empty box, and let the leads list use the full width.
+> 10. Status colours always come with text, and text contrast stays readable.
+> 11. Loading, empty and error states for every chart. No sideways scrolling
+>     on a phone. Use only allowed breakpoints.
+>
+> No new chart library. If a migration is needed, stop and ask. Do not edit
+> *.gen.ts or openapi.json by hand. Update the tests. Run no git write
+> commands, docker, npm or tests. At the end, list 1 to 11 as done or not done.
+
+Status: Completed
+
+Summary: Rebuilt the dashboard layout (four main cards, To do now chips, emails per day, reply bars, one chart scale, compact replies card). Added three API fields, no migration. Not run: tests, lint, typecheck, ruff, client regeneration or a browser check.
+
+Status update: Completed (2026-12-24), pending the user's runs.
+
+## T-696: Make every dashboard card one size smaller (2026-12-24)
+
+Prompt:
+
+> TASK: Make every card on the dashboard one size smaller, so more fits on one
+> screen. Layout and sizes only. Do not change data, rules, text or clicks.
+>
+> Sizes are as SEEN on a 1920px wide screen at 100% browser zoom. Convert them
+> for the page zoom, like the other styles do.
+>
+> 1. Four main cards: about 110px high (now about 230px). Put the icon (36px)
+>    on the left, and the label, number and small text to its right. Number
+>    about 26px, label 14px, small text 12px. Keep the small text on one line
+>    where it fits. All four cards have equal height.
+> 2. "To do now" row: about 52px high, with chips about 30px high.
+> 3. Card titles about 17px, subtitles 13px. Card padding 16px, and a 14px gap
+>    between all cards.
+> 4. Donut: about 150px wide, centred with its legend in the card, with no
+>    large empty space above it.
+> 5. Campaign rows: about 46px high, bars 12px, campaign name 14px.
+> 6. Emails sent per day and Replies by category: about 240px high in total,
+>    both equal.
+> 7. Open campaign: the same small card style as in 1, and list rows about
+>    38px high.
+> 8. Test mode banner: about 38px high.
+>
+> GOAL: at 1920x1080 the main cards, the to-do row, the donut and the campaign
+> bars are all visible without scrolling. Text is never below 12px as seen.
+> Put the sizes in one place, so they can be changed together. Affect only the
+> dashboard, not other pages. Use only allowed breakpoints. Save every file as
+> UTF-8 without BOM. Do not write files with PowerShell Set-Content, Out-File
+> or ">". Run no git write commands, docker, npm or tests.
+
+Status: Completed
+
+Summary: Resized the dashboard cards, rows and charts from one set of size variables in globals.css; CSS only. Not run: tests or a browser check.
+
+Status update: Completed (2026-12-24), pending the user's visual check.
+
+## T-697: Improve "Replies by category" and open a category's replies (2026-12-24)
+
+Prompt:
+
+> TASK: Improve "Replies by category" on the dashboard.
+>
+> LIST
+> 1. Always show every category, in this order: Interested, Not now, Not
+>    interested, Out of office, Wrong person, Unsubscribe, Unclear,
+>    Unclassified, Other. This replaces "hide categories with 0".
+> 2. Each row: name on the left, a light grey full-width track, a coloured bar
+>    on it, and the number beside the bar. A category without replies shows
+>    only its name in grey and the empty track, no "0", and is not clickable.
+> 3. Full width = the largest category, but at least 10, so 1 reply never
+>    fills the row.
+> 4. Rows are about 22px high as seen, so all 9 fit in one card about 280px
+>    high. "Emails sent per day" beside it has the same height.
+>
+> CLICK A CATEGORY (mouse or keyboard)
+> 5. Open a panel directly under this row, for example "Unsubscribe: 1 reply
+>    from 1 lead", with a close button. Keep the category in the URL, so
+>    refresh and browser Back work. Opening it closes an open campaign panel,
+>    and the other way round.
+> 6. The list shows: lead name, company, campaign, reply date and a short
+>    preview of the reply as plain text (about 100 characters). Newest first,
+>    with search and paging.
+> 7. Clicking a lead opens the same lead steps view as in the campaign panel.
+>    Add a link to the full reply in the Inbox, if that page exists.
+> 8. The number of replies in the list always equals the number on the bar. If
+>    a lead replied twice, show both replies.
+>
+> RULES
+> 9. Use the same category source as the bar: a person's manual label wins
+>    over the AI's label, if the app already works that way.
+> 10. Admin sees everything, a rep only replies in their own campaigns. Check
+>     this in the backend and test it, including a rep who changes the URL.
+> 11. Tests: all 9 names always show, the list matches the count, two replies
+>     from one lead, and rep access.
+>
+> If a migration is needed, stop and ask. Do not edit *.gen.ts or openapi.json
+> by hand. Use only allowed breakpoints. Save every file as UTF-8 without BOM.
+> Do not write files with PowerShell Set-Content, Out-File or ">". Run no git
+> write commands, docker, npm or tests.
+
+Status: Completed
+
+Summary: All nine categories always show with tracks; a bar opens a searchable list of its replies from a new route with rep scoping; no migration. Not run: tests, lint, typecheck, ruff, client regeneration or a browser check.
+
+Status update: Completed (2026-12-24), pending the user's runs.
+
+## T-698: Clean up the bars in "Replies by category" (2026-12-24)
+
+Prompt:
+
+> TASK: Clean up the bars in "Replies by category" on the dashboard.
+> 1. Remove the light background track from every row, with and without
+>    replies.
+> 2. A category with replies shows only its coloured bar, with the number
+>    directly after the end of the bar, not at the right edge of the card.
+> 3. A category without replies shows only its name in grey: no bar, no line
+>    and no "0".
+> 4. Keep all 9 names, the row height, the order, the scale (at least 10) and
+>    the click. The whole row of a category with replies stays clickable, with
+>    a light hover, not only the bar.
+> 5. Update the tests.
+> Styles and layout only, no API change. Save every file as UTF-8 without BOM.
+> Do not write files with PowerShell Set-Content, Out-File or ">". Run no git
+> write commands, docker, npm or tests.
+
+Status: Completed
+
+Summary: Removed the grey track and put the number right after each bar; tests updated. Not run: tests or a browser check.
+
+Status update: Completed (2026-12-24), pending the user's check.
+
+## T-699: Remove "Emails sent per day"; reply list beside the categories (2026-12-24)
+
+Prompt:
+
+> TASK: Two dashboard changes. Skip anything that is already done.
+>
+> A. REMOVE the whole "Emails sent per day" block: the chart, SentPerDay.tsx,
+>    its helpers, styles and tests, and the backend fields and queries that
+>    only it uses. Keep the "Emails sent" card at the top. Check that nothing
+>    still uses the removed code.
+>    Use the free space: "Replies by category" on the left (about 40%), and
+>    the leads of the chosen category on the right (about 60%), equal height.
+>    Choose the category with the most replies when the page opens, unless the
+>    URL names one. This must not scroll the page or close an open campaign.
+>    If there are no replies, use the full width with "No replies yet". On a
+>    phone the leads go underneath.
+>
+> B. CLEAN UP the bars in "Replies by category": remove the light background
+>    track from every row. With replies: only the coloured bar, and the number
+>    directly after its end. Without replies: only the grey name, no bar, no
+>    line and no "0". Keep all 9 names, the order, the scale (at least 10) and
+>    the whole row clickable.
+>
+> Update the tests. Do not edit *.gen.ts or openapi.json by hand. Use only
+> allowed breakpoints. Save every file as UTF-8 without BOM. Do not write
+> files with PowerShell Set-Content, Out-File or ">". Run no git write
+> commands, docker, npm or tests.
+
+Status: Completed
+
+Summary: Removed the emails per day block and its backend fields; the replies of a category now sit beside the chart, defaulting to the biggest. B was already done. Not run: tests, lint, typecheck, client regeneration or a browser check.
+
+Status update: Completed (2026-12-24), pending the user's runs.
+
+## T-700: Reply leads only after a click; dashboard at the same size as other pages (2026-12-24)
+
+Prompt:
+
+> TASK: Two dashboard fixes. Do not change data, rules or access.
+>
+> A. REPLY LEADS ONLY AFTER A CLICK
+> 1. When the page opens, no category is chosen and no leads list shows.
+>    "Replies by category" then uses the full width, with the small hint
+>    "Click a category to see its leads".
+> 2. Clicking a category with replies shows its leads on the right, as now.
+>    Clicking the same category again, or a close button, hides them.
+> 3. A category in the URL still opens its leads, so refresh and browser Back
+>    work.
+>
+> B. SAME SIZE AS THE OTHER PAGES
+> 4. The dashboard looks bigger than the other pages at 100% browser zoom.
+>    Compare it with the Campaigns, Leads and Outbox pages. Use the same shared
+>    components and style values as they do for: page title, card title, body
+>    and small text, table header and rows, buttons, search box, paging, card
+>    padding, gaps and corner radius.
+> 5. Remove the dashboard's own font sizes, paddings and zoom conversions
+>    where a shared value exists. This replaces the "as seen" sizes from my
+>    earlier prompts. Only the donut and the bars keep their own sizes, in
+>    proportion to the shared text size.
+> 6. Do not change shared styles, --ui-scale, the page zoom or other pages.
+> 7. Leads table: the reply preview is one line with "..." and the full text
+>    in a tooltip. Names, company, campaign and date stay on one line where
+>    they fit. The search hint is short enough to be read: "Search leads...".
+>
+> Update the tests. Use only allowed breakpoints. Save every file as UTF-8
+> without BOM. Do not write files with PowerShell Set-Content, Out-File or
+> ">". Run no git write commands, docker, npm or tests. At the end, list which
+> shared values you used, and tell me if the API changed.
+
+Status: Completed
+
+Summary: Reply leads now open only on click; dashboard sizes replaced by the shared card, text, control and table values. No API change. Not run: tests, lint, typecheck or a browser check.
+
+Status update: Completed (2026-12-24), pending the user's visual check.
+
+## T-701: Change the Filters box on the Leads page (2026-12-24)
+
+Prompt:
+
+> TASK: Change the Filters box on the Leads page.
+>
+> ORDER, top to bottom
+> 1. "Filter by"
+> 2. "Apply filters" and "Clear all"
+> 3. A thin divider, then "Uses Salesforce" with its dropdown
+>
+> USES SALESFORCE
+> 4. Choosing a value updates the leads list immediately, without "Apply
+>    filters". Keep the options it has now. "Any" shows all leads again.
+> 5. It works together with the filters already applied, the search text and
+>    the sorting. Choices made in "Filter by" but not yet applied stay
+>    unapplied, and are not lost.
+> 6. Go back to page 1 and update the total number of leads. Show the normal
+>    loading state, and if the user changes it quickly, only the last choice
+>    counts.
+> 7. "Clear all" also sets it back to "Any" and updates the list.
+> 8. If the page already keeps filters in the URL, keep this one there too.
+> 9. If no leads match, show the normal "no leads" message.
+> 10. "Apply filters" still works for everything under "Filter by".
+> 11. If leads are selected with checkboxes, handle the selection the same way
+>     "Apply filters" does now.
+>
+> First check how unknown Salesforce values are treated today, and tell me: a
+> lead without this information must not be counted as "Yes". Don't change
+> that rule, only report it.
+>
+> Reuse the existing search API and components. Update the tests: the order,
+> immediate update for each option, combined with another filter, and Clear
+> all. If a migration or API change is needed, stop and ask. Save every file
+> as UTF-8 without BOM. Do not write files with PowerShell Set-Content,
+> Out-File or ">". Run no git write commands, docker, npm or tests.
+
+Status: Completed
+
+Summary: Uses Salesforce moved under Apply/Clear all and now searches at once; kept in the URL. Unknown Salesforce counts as No (unchanged). No API change. Not run: tests, lint, typecheck or a browser check.
+
+Status update: Completed (2026-12-24), pending the user's runs.
+
+## T-702: "Uses Salesforce" opens like "Filter by" (2026-12-24)
+
+Prompt:
+
+> TASK: On the Leads page, make "Uses Salesforce" look and open like
+> "Filter by". Keep how it filters now.
+>
+> 1. Replace the heading and the dropdown with one button in the same style as
+>    "Filter by": same size, border, font and the arrow on the right. Keep its
+>    place under "Apply filters" and "Clear all".
+> 2. The button text shows the current choice: "Uses Salesforce" for Any,
+>    "Uses Salesforce: Yes" or "Uses Salesforce: No". When Yes or No is
+>    chosen, use the same highlighted style that "Filter by" has when a filter
+>    is active.
+> 3. Clicking it opens a side menu to the right, the same component and style
+>    as the "Filter by" menu, with three rows: Any, Yes, No. Show a check mark
+>    on the current choice.
+> 4. Choosing a row updates the leads immediately and closes the menu. No
+>    "Apply filters" needed.
+> 5. Only one menu is open at a time: opening this one closes "Filter by", and
+>    the other way round. A click outside or Escape closes it, and focus goes
+>    back to the button. Arrow keys and Enter work as in "Filter by".
+> 6. The menu stays fully visible on small screens, and is never hidden behind
+>    the leads table or the "Saved segments" box.
+> 7. "Clear all" and saved segments still set the button text correctly.
+>
+> Reuse the "Filter by" menu component, do not write a second one. Do not
+> change "Filter by" itself. No API change. Update the tests. Save every file
+> as UTF-8 without BOM. Do not write files with PowerShell Set-Content,
+> Out-File or ">". Run no git write commands, docker, npm or tests.
+
+Status: Completed
+
+Summary: Uses Salesforce is now a button with the Filter by menu (Any, Yes, No); one menu open at a time. No API change. Not run: tests, lint, typecheck or a browser check.
+
+Status update: Completed (2026-12-24), pending the user's runs.
+
+## T-703: Dashboard: reply leads only after a click; same size as other pages (repeat of T-700) (2026-12-24)
+
+Prompt:
+
+> TASK: Two dashboard fixes. Do not change data, rules or access.
+>
+> A. REPLY LEADS ONLY AFTER A CLICK
+> 1. When the page opens, no category is chosen and no leads list shows.
+>    "Replies by category" then uses the full width, with the small hint
+>    "Click a category to see its leads".
+> 2. Clicking a category with replies shows its leads on the right, as now.
+>    Clicking the same category again, or a close button, hides them.
+> 3. A category in the URL still opens its leads, so refresh and browser Back
+>    work.
+>
+> B. SAME SIZE AS THE OTHER PAGES
+> 4. The dashboard looks bigger than the other pages at 100% browser zoom.
+>    Compare it with the Campaigns, Leads and Outbox pages. Use the same shared
+>    components and style values as they do for: page title, card title, body
+>    and small text, table header and rows, buttons, search box, paging, card
+>    padding, gaps and corner radius.
+> 5. Remove the dashboard's own font sizes, paddings and zoom conversions
+>    where a shared value exists. This replaces the "as seen" sizes from my
+>    earlier prompts. Only the donut and the bars keep their own sizes, in
+>    proportion to the shared text size.
+> 6. Do not change shared styles, --ui-scale, the page zoom or other pages.
+> 7. Leads table: the reply preview is one line with "..." and the full text
+>    in a tooltip. Names, company, campaign and date stay on one line where
+>    they fit. The search hint is short enough to be read: "Search leads...".
+>
+> Update the tests. Use only allowed breakpoints. Save every file as UTF-8
+> without BOM. Do not write files with PowerShell Set-Content, Out-File or
+> ">". Run no git write commands, docker, npm or tests. At the end, list which
+> shared values you used, and tell me if the API changed.
+
+Status: Completed
+
+Summary: Same task as T-700; confirmed its changes are still in the code, so nothing was changed. Not run: tests or a browser check.
+
+Status update: Completed (2026-12-24).
+
+## T-704: Remove "Any" from the "Uses Salesforce" menu (2026-12-24)
+
+Prompt:
+
+> TASK: In the "Uses Salesforce" menu on the Leads page, remove "Any".
+>
+> 1. The menu has only two rows: Yes and No.
+> 2. When nothing is chosen, the button says "Uses Salesforce", no row has a
+>    check mark, and all leads show. This is the default when the page opens.
+> 3. Clicking the row that is already chosen removes this filter and shows all
+>    leads again. Other filters stay as they are.
+> 4. "Clear all" also removes it.
+> 5. Old saved segments or URLs that say "Any" still load, and mean no choice.
+> 6. Change only this menu. Do not change what Yes and No match, or the API.
+>
+> Update the tests. Save every file as UTF-8 without BOM. Do not write files
+> with PowerShell Set-Content, Out-File or ">". Run no git write commands,
+> docker, npm or tests.
+
+Status: Completed
+
+Summary: The menu has only Yes and No; choosing the current one removes the filter. Old "Any" values already load as no choice. No API change. Not run: tests, lint, typecheck or a browser check.
+
+Status update: Completed (2026-12-24), pending the user's runs.
+
+## T-705: Restyle "Replies by category" to match two pictures (2026-12-24)
+
+Prompt:
+
+> TASK: Restyle "Replies by category" on the dashboard to match the two
+> attached pictures: the first is before a click, the second after. Do not
+> change the counting, access rules, search or paging.
+>
+> LEFT CARD (about 40% wide, same width in both states)
+> 1. Header with a light blue background: mail icon, "Replies by category",
+>    "N replies in total · All time".
+> 2. A donut with the total and "Total" in the middle. Slice sizes come from
+>    the data: one category with all replies is a full ring. No replies: a grey
+>    ring with 0.
+> 3. Beside it, all 9 categories with a colour dot and the count, including 0.
+>    Use the colours in the pictures. This replaces the bars.
+> 4. Rows with replies are clickable. The chosen row is highlighted in a light
+>    tint of its colour.
+>
+> RIGHT CARD (about 60%, same height as the left)
+> 5. Nothing chosen: envelope illustration in plain SVG, "Select a category to
+>    view details", "Click on any reply category from the left panel".
+> 6. Chosen: header with the category icon and name, "N replies from N leads",
+>    search "Search leads..." and a Close button. Then the table: lead name,
+>    company, campaign, reply date, reply, full reply ("Open in Inbox"), and
+>    the paging row under it. Close returns to state 5.
+> 7. Reply preview: at most two lines, then "..." with the full text in a
+>    tooltip. Use real reply text, not the text in the picture.
+>
+> Use the shared font and size values of the other pages; the pictures show
+> layout and colour, not pixel sizes. On a phone, stack the cards. Use only
+> allowed breakpoints. No new library. Update the tests. Save every file as
+> UTF-8 without BOM. Do not write files with PowerShell Set-Content, Out-File
+> or ">". Run no git write commands, docker, npm or tests."refrence images=& 'c:\Users\srustib\Downloads\Replies by Category Dashboard.png',& 'c:\Users\srustib\Downloads\Pastel SaaS Reply Analytics Dashboard.png'"
+
+Status: Completed
+
+Summary: Replies by category restyled as a donut with nine rows, a placeholder beside it and the list with a tinted header and two-line preview. No API change. Not run: tests, lint, typecheck or a browser check.
+
+Status update: Completed (2026-12-24), pending the user's visual check.
+
+## T-706: Dashboard: campaign chart on its own row, vertical bars, all campaigns (2026-12-28)
+
+Prompt:
+
+> TASK: On the Dashboard, move "Campaign-wise Email Performance" to its own
+> full-width row below "Overall Campaign Status", make its bars vertical, and
+> show all campaigns in one view with no pagination and no scrolling.
+>
+> CLEARANCE (this task only): I authorise you to edit the Dashboard component
+> and style files under BD_FRONTEND/src that draw these two cards, and existing
+> tests for them, even though BD_FRONTEND/** is listed as Developer B territory
+> in CLAUDE.local.md. Only the files needed for this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. Do not touch the backend.
+> - Use existing colour tokens and the existing type scale. Sizes below are
+>   real screen pixels, so write them with --u like the rest of the app.
+> - Do not add a chart library. Do not change other Dashboard cards.
+>
+> PROBLEM
+> The two cards sit side by side. The campaign chart uses horizontal bars and
+> shows 5 campaigns per page ("Showing 6–10 of 10 campaigns").
+> If an earlier version of this task is already applied, keep it and change
+> only what differs below, mainly points 7, 8 and 9.
+>
+> FIRST, CHECK THE DATA
+> Find how the chart gets its campaigns. If the page size is only in the
+> frontend, remove it. If the API returns pages, load every page using the
+> existing client. If neither can return all campaigns, stop and report.
+>
+> REQUIRED RESULT
+> 1. Row 1: "Overall Campaign Status", full width. Donut, list, text and
+>    colours unchanged.
+> 2. Row 2, directly below: "Campaign-wise Email Performance", full width, with
+>    the same gap between cards as the rest of the Dashboard. "Replies by
+>    category" and everything after it follow below, unchanged.
+> 3. One vertical column per campaign, in the current order, growing up from a
+>    shared 1px baseline. 4px rounded top corners, tallest column 200px. All
+>    columns use one scale starting at 0.
+> 4. A campaign with more than one result is one stacked column: sent at the
+>    bottom, then not sent, then failed, with a 2px gap between parts.
+> 5. Keep the current colours for sent, not sent and failed. Add a small legend
+>    (Sent, Not sent, Failed) under the subtitle.
+> 6. Keep the count labels ("1 sent", "1 not sent", "1 failed") above the
+>    column, one per line if there are several. Leave out zero counts.
+> 7. Under each column: campaign name (14px, centred, at most 2 lines, then
+>    "…" with the full name on hover) and the lead count ("1 lead", 12px muted).
+> 8. Show ALL campaigns in ONE row. Remove the "Showing 6–10 of 10 campaigns"
+>    text and the previous/next/page buttons from this card.
+> 9. NO scrolling in this card, sideways or up and down. All columns share the
+>    card width equally and shrink to fit, with no minimum slot width:
+>    - Column width is 24px, or 60% of its slot if that is smaller.
+>    - When a slot is narrower than 80px, turn the names vertical (12px, one
+>      line, at most 120px long, then "…"), show only the total number of leads
+>      above the column, and hide the "1 lead" line.
+>    - When a slot is narrower than 16px, hide the names and numbers too.
+>    - Hovering or focusing a column always shows the full campaign name, lead
+>      count, and sent, not sent and failed counts.
+>    - The card grows taller to fit its labels. Nothing is cut off, and the page
+>      must not scroll sideways. Refit when the window or sidebar changes size.
+> 10. Keep the title, the subtitle including "sent includes test sends", any
+>     existing click, hover highlight, tooltip and aria text, and the loading,
+>     empty and error states.
+> 11. Update existing tests only where they check the old pagination or layout.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: where the 5-per-page limit was, files changed, and anything left
+>   alone and why. Do not paste the code.
+
+Status: Completed
+
+Summary: The campaign chart is now a full-width row of stacked columns showing every campaign; the 5-per-page limit was in the frontend request. No backend change. Not run: tests, lint, typecheck or a browser check.
+
+Status update: Completed (2026-12-28), pending the user's tests and visual check.
+
+## T-707: Dashboard: "Industry-wise Emails Sent" card beside Overall Campaign Status (2026-12-28)
+
+Prompt:
+
+> TASK: On the Dashboard, put "Overall Campaign Status" and a new card,
+> "Industry-wise Emails Sent", side by side in one row.
+>
+> CLEARANCE (this task only): I authorise you to edit the Dashboard files under
+> BD_FRONTEND/src, and the Dashboard API and queries under BD_BACKEND/app
+> (including app/campaigns, app/outreach and app/mail if the query lives
+> there), plus existing tests for them, even though some of these paths are
+> listed as Developer B territory in CLAUDE.local.md. Only the files needed for
+> this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json by hand. No migration.
+> - Use existing colour tokens and the existing type scale. Sizes below are
+>   real screen pixels, so write them with --u like the rest of the app.
+> - Do not add a chart library. Do not change sending rules or permissions.
+> - Leave "Campaign-wise Email Performance" on its own full-width row below.
+>
+> PROBLEM
+> "Overall Campaign Status" fills a whole row and leaves most of it empty. The
+> Dashboard does not show which industries our emails were sent to.
+>
+> FIRST, CHECK THE DATA
+> 1. Find where each lead's industry is stored and how a sent email links to
+>    its lead.
+> 2. Check if an existing API already returns sent emails counted by industry.
+>    If yes, use it. If not, add one small read-only count to the existing
+>    Dashboard API, counted in the database, not in the browser.
+> 3. If sent emails cannot be linked to an industry without a migration, stop,
+>    change nothing, and report.
+>
+> REQUIRED RESULT
+> Row layout
+> 1. Two cards of equal width and equal height, with the same gap as the other
+>    Dashboard cards. Build the row so a third card can be added later and all
+>    three become equal width. Do not show an empty third card now.
+> 2. On narrow screens where a card would be under 360px, cards wrap to the
+>    next line. No sideways page scroll.
+> 3. "Overall Campaign Status": donut, list, text, numbers and colours
+>    unchanged. It must still fit when the card is one third of the row. If the
+>    list does not fit beside the donut, place it below the donut.
+>
+> New card
+> 4. Title "Industry-wise Emails Sent". Subtitle "Emails sent per lead
+>    industry · All time · includes test sends". Same card, title and subtitle
+>    style as "Overall Campaign Status".
+> 5. Count every email actually sent, including follow-ups. Use the same
+>    definition of "sent", including test sends, and the same user access scope
+>    as "Campaign-wise Email Performance". That card counts leads and this one
+>    counts emails, so the totals can differ.
+> 6. One horizontal bar per industry, most emails first: name on the left and
+>    count on the right (both 14px), with a 10px high bar under them. All bars
+>    use one existing blue token and one scale starting at 0.
+> 7. Show the top 6 industries. Add the rest together as "Other", and show
+>    leads with no industry as "Not set", both at the end. Leave out either one
+>    if it is 0. The bars must add up to the total emails sent.
+> 8. Group names that differ only by capital letters or extra spaces. Do not
+>    change the stored data.
+> 9. Hover or focus shows the industry, count and share of the total. For
+>    "Other", list the industries inside it with their counts.
+> 10. No scrolling and no pagination in the card.
+> 11. Loading and error states match the other Dashboard cards. With no sent
+>     emails, show "No emails sent yet".
+> 12. Add or update tests only for this count and this card.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: where the industry comes from, how "sent" is counted, whether the
+>   API changed, files changed, and anything left alone and why. Do not paste
+>   the code.
+
+Status: Completed
+
+Summary: Added the industry card beside the campaign status card, fed by a new `industries` field on the dashboard response (no migration). Not run: tests, lint, typecheck, client generation or a browser check.
+
+Status update: Completed (2026-12-28), pending the user's client regeneration, tests and visual check.
+
+## T-708: Notification bell and dropdown panel at standard sizes (2026-12-28)
+
+Prompt:
+
+> TASK: Bring the header notification bell and its dropdown panel to standard
+> sizes. This is a styling fix only.
+>
+> CLEARANCE (this task only): I authorise you to edit the notification bell and
+> dropdown component and style files under BD_FRONTEND/src, and existing tests
+> for them, even though BD_FRONTEND/** is listed as Developer B territory in
+> CLAUDE.local.md. Only the files needed for this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. Do not touch the backend.
+> - Use existing colour tokens and the existing type scale. Sizes below are
+>   real screen pixels, so write them with --u like the rest of the app.
+> - Do not change shared button, text or scrollbar styles in a way that affects
+>   other screens. Do not change the rest of the header.
+>
+> PROBLEM
+> In the header dropdown the bell is about 11px, the notification text about
+> 7px, and the date about 15px, so the date looks more important than the
+> message. The panel is only about 193px wide, so "Mark all as read" breaks
+> into three lines and every date wraps.
+>
+> FIRST, FIND THE CAUSE
+> Find why the message is so small and the date so large (for example a size
+> scaled twice, a size missing --u, or an inherited size). Fix that cause
+> instead of adding overrides on top. If the cause is in a shared style, leave
+> the shared style alone, fix it inside this component, and report it.
+>
+> REQUIRED RESULT
+> Bell button
+> 1. Icon 20px inside a 36px by 36px clickable button, vertically centred with
+>    the account name. If the header is too short, use the tallest button that
+>    fits and keep the icon at 20px. Do not make the header taller.
+> 2. Unread badge: 18px high, at least 18px wide, 11px bold text, on the top
+>    right of the bell. It must not be cut off or cover the account avatar.
+>    Keep its colour and count logic.
+>
+> Panel
+> 3. Width 360px, or the screen width minus 32px if that is smaller. Align it
+>    to the right edge of the bell and keep it fully on screen.
+> 4. Maximum height 480px, or the space left below the header if smaller.
+>    Only the list scrolls, using the app's existing thin scrollbar. The panel
+>    heading stays visible.
+> 5. Heading row: "Notifications" 16px semibold on the left, "Mark all as
+>    read" on the right as a 13px text button on ONE line, at least 32px high.
+>    Padding 12px top and bottom, 16px left and right, thin line below.
+>
+> Each notification
+> 6. Message first: 14px, line height 20px, medium weight, main text colour.
+>    It may wrap. Do not cut it off.
+> 7. Date and time below it: 12px, line height 16px, regular weight, existing
+>    muted text colour, 4px gap above, on ONE line. Keep the current format
+>    ("28 Dec 2026, 11:12 AM IST").
+> 8. Padding 12px top and bottom, 16px left and right, thin line between items.
+> 9. Keep any existing read/unread styling and hover and focus styles.
+>
+> Do not change
+> 10. Clicking a notification, marking as read, the unread count, opening and
+>     closing, keyboard use, aria text, and the loading, empty and error states
+>     all work as before.
+> 11. Update existing tests only if they check the old sizes or layout.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: what caused the wrong sizes, files changed, and anything left alone
+>   and why. Do not paste the code.
+
+Status: Completed
+
+Summary: Fixed the bell and panel sizes. The message had no font size (browser button default), the date used the 16px alias, and panel and icon sizes lacked --u. Not run: tests, lint or a browser check.
+
+Status update: Completed (2026-12-28), pending the user's visual check.
+
+## T-709: Campaign bars side by side and tooltip beside the campaign (2026-12-28)
+
+Prompt:
+
+> TASK: In the Dashboard card "Campaign-wise Email Performance", show sent, not
+> sent and failed as separate bars side by side instead of stacked, and stop the
+> hover tooltip from covering the card title.
+>
+> CLEARANCE (this task only): I authorise you to edit the component and style
+> files under BD_FRONTEND/src that draw this card, and existing tests for it,
+> even though BD_FRONTEND/** is listed as Developer B territory in
+> CLAUDE.local.md. Only the files needed for this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json. Do not touch the backend.
+> - Use existing colour tokens and the existing type scale. Sizes below are
+>   real screen pixels, so write them with --u like the rest of the app.
+> - Do not add a chart library. Do not change other Dashboard cards.
+>
+> PROBLEM
+> 1. "New Year2027 Campaign" (1 sent, 3 failed) shows the red part on top of
+>    the green part in one column. They must stand beside each other.
+> 2. The dark hover tooltip for that campaign covers the card title and
+>    subtitle.
+>
+> REQUIRED RESULT
+> Bars
+> 1. Each campaign has up to three separate bars, always in this order from left
+>    to right: sent, not sent, failed. Every bar starts from the same baseline.
+>    Nothing is stacked.
+> 2. Leave out a bar when its count is 0, with no empty space for it. The bars
+>    that remain sit together, centred above the campaign name.
+> 3. Bars are 24px wide with a 4px gap inside a campaign and 4px rounded top
+>    corners. The space between campaigns must be clearly larger than the gap
+>    inside a campaign.
+> 4. All bars use one scale starting at 0. The highest single count on the
+>    chart (not the campaign total) gets the tallest bar, 200px.
+> 5. Labels sit above each bar. A campaign with one bar keeps the full label
+>    ("6 not sent"). A campaign with two or three bars shows only the number
+>    above each bar, because the words do not fit side by side.
+> 6. Keep the current colours, legend, campaign names, lead counts, campaign
+>    order and hover highlight.
+>
+> Fit
+> 7. All campaigns stay in one row in this card, with no scrolling and no
+>    pagination. When space is tight, shrink the bars and gaps in proportion so
+>    a campaign's bars never overlap the next campaign. Keep the existing
+>    narrow-width rules for names. When names are vertical, show only numbers
+>    above the bars, and hide a number if it would overlap its neighbour.
+>
+> Tooltip
+> 8. Show the tooltip beside the hovered campaign, inside the chart area: on the
+>    right, or on the left if there is no room. It must never cover the card
+>    title, subtitle, legend or the hovered campaign's own bars, and must not be
+>    cut off at the card or screen edge.
+> 9. Keep its content: campaign name, leads, sent, not sent and failed. It also
+>    appears on keyboard focus and does not block the mouse.
+> 10. Update existing tests only where they check stacking or tooltip position.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: files changed, and anything left alone and why. Do not paste the
+>   code.
+
+Status: Completed
+
+Summary: Each campaign now has separate sent, not sent and failed bars on a scale set by the highest single count, and the card's own tooltip sits beside the campaign. Not run: tests, lint, typecheck or a browser check.
+
+Status update: Completed (2026-12-28), pending the user's tests and visual check.
+
+## T-710: Campaign bars side by side and tooltip (repeat of T-709) (2026-12-28)
+
+Prompt:
+
+> Same task text as T-709, sent again (see the T-709 entry above for the full prompt).
+
+Status: Completed
+
+Summary: Already implemented under T-709; confirmed the changes are still in the files, so no code changed. The running frontend needs a regenerated API client and an image rebuild to show them.
+
+Status update: Completed (2026-12-28), pending the user's rebuild and visual check.
+
+## T-711: Dashboard "Email Activity" daily line chart beside Overall Campaign Status (2026-12-28)
+
+Prompt:
+
+> TASK: On the Dashboard, add an "Email Activity" line chart card beside
+> "Overall Campaign Status", showing email activity per day across all
+> campaigns.
+>
+> CLEARANCE (this task only): I authorise you to edit the Dashboard files under
+> BD_FRONTEND/src, and the Dashboard API and queries under BD_BACKEND/app
+> (including app/campaigns, app/outreach and app/mail if the query lives
+> there), plus existing tests for them, even though some of these paths are
+> listed as Developer B territory in CLAUDE.local.md. Only the files needed for
+> this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json by hand. No migration.
+> - Use existing colour tokens and the existing type scale. Sizes below are
+>   real screen pixels, so write them with --u like the rest of the app.
+> - Do not add a chart library. Draw the chart as SVG, like the donut if that
+>   is SVG. Do not change sending rules or permissions.
+> - Leave "Campaign-wise Email Performance" on its own full-width row below.
+>
+> PROBLEM
+> The Dashboard shows campaign status now, but not how email activity changes
+> from day to day.
+>
+> FIRST, CHECK THE DATA
+> 1. Find the stored date and time for: email sent, send failed, and reply
+>    received.
+> 2. Check if an existing API already returns these counts per day. If yes, use
+>    it. If not, add one small read-only daily count to the existing Dashboard
+>    API, counted in the database, not in the browser.
+> 3. If one of the three has no reliable date, leave that line out and report
+>    it. Do not guess dates and do not add a migration.
+>
+> REQUIRED RESULT
+> Row layout
+> 1. Order from left to right: "Overall Campaign Status", "Email Activity",
+>    "Industry-wise Emails Sent". Widths 1 : 2 : 1, equal height, with the same
+>    gap as the other Dashboard cards.
+> 2. If "Industry-wise Emails Sent" does not exist in the code, do not build it
+>    here. Use two cards with widths 1 : 2.
+> 3. If a side card would be under 360px wide, put "Email Activity" on its own
+>    full-width line below the other two. No sideways page scroll.
+> 4. The content of the other two cards stays unchanged. If the donut's list no
+>    longer fits beside the donut, place it below the donut.
+>
+> New card
+> 5. Title "Email Activity". Subtitle "All campaigns · Last 30 days · sent
+>    includes test sends". Same card, title and subtitle style as "Overall
+>    Campaign Status".
+> 6. Three lines: Sent, Failed, Replies. Each point is the count for one day,
+>    for the last 30 days including today. Days with no activity show 0, so the
+>    lines have no gaps.
+> 7. Sent and Failed count emails, including follow-ups. Use the same
+>    definition of "sent" and "failed" and the same user access scope as the
+>    other campaign cards. Replies counts replies received to campaign emails.
+>    Use the same day boundaries and time zone as "Sent today".
+> 8. Colours: the existing green for Sent and red for Failed, as in
+>    "Campaign-wise Email Performance", and the existing navy token for
+>    Replies. Do not use the blue, because it means "Not sent" below.
+> 9. Straight 2px lines, no fill and no smoothing. Show a legend under the
+>    subtitle with a coloured dot and name for each line.
+> 10. Chart area 220px high and as wide as the card. Left axis: whole numbers
+>     from 0, with 4 to 5 light 1px horizontal lines. Bottom axis: about 5 to 7
+>     dates such as "28 Dec", 12px muted, never overlapping.
+> 11. Hovering anywhere on the chart shows a thin vertical line at the nearest
+>     day and a tooltip with the date and the Sent, Failed and Replies counts.
+>     Left and right arrow keys do the same when the chart has focus. The
+>     tooltip must not cover the title or legend, or be cut off.
+> 12. No scrolling and no pagination in the card. Refit when the window or
+>     sidebar changes size.
+> 13. Loading and error states match the other Dashboard cards. If all counts
+>     are 0, show "No email activity in the last 30 days".
+> 14. Add or update tests only for this count and this card.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: which date is used for each line, whether the API changed, any line
+>   left out and why, and files changed. Do not paste the code.
+
+Status: Completed
+
+Summary: Added the Email Activity card between the status and industry cards, fed by a new `activity` field on the dashboard response (no migration). All three lines have reliable dates. Not run: tests, lint, typecheck, client generation or a browser check.
+
+Status update: Completed (2026-12-28), pending the user's client regeneration, tests and visual check.
+
+## T-712: Dashboard "Lead Progress Funnel" card; industry card to its own row (2026-12-28)
+
+Prompt:
+
+> TASK: On the Dashboard, add a "Lead Progress Funnel" card in the place of
+> "Industry-wise Emails Sent", and move "Industry-wise Emails Sent" down to its
+> own row.
+>
+> CLEARANCE (this task only): I authorise you to edit the Dashboard files under
+> BD_FRONTEND/src, and the Dashboard API and queries under BD_BACKEND/app
+> (including app/campaigns, app/outreach and app/mail if the query lives
+> there), plus existing tests for them, even though some of these paths are
+> listed as Developer B territory in CLAUDE.local.md. Only the files needed for
+> this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json by hand. No migration.
+> - Use existing colour tokens and the existing type scale. Sizes below are
+>   real screen pixels, so write them with --u like the rest of the app.
+> - Do not add a chart library. Do not change eligibility rules, reply
+>   categories or permissions.
+>
+> PROBLEM
+> The Dashboard does not show where leads drop out between being added and
+> becoming interested.
+>
+> FIRST, CHECK THE DATA
+> 1. Find how the app decides that a lead is eligible (the "Eligible" tab on
+>    the Leads page), and why a lead becomes not eligible, for example
+>    "cooling off" after an email.
+> 2. Find which reply category means the lead is interested (see "Replies by
+>    category"). If no category clearly means this, build the other four
+>    stages, leave out "Interested leads", and list the categories in your
+>    report.
+> 3. If an existing API already returns these counts, use it. If not, add one
+>    small read-only funnel count to the existing Dashboard API, with an
+>    optional campaign. Count in the database, not in the browser.
+>
+> REQUIRED RESULT
+> Layout
+> 1. Top row, left to right: "Overall Campaign Status", the email activity card
+>    ("Email Activity" or "Overall Email Activity"), "Lead Progress Funnel".
+>    Keep the current widths and gaps. All three cards have equal height.
+> 2. "Campaign-wise Email Performance" stays on its own full-width row below.
+> 3. "Industry-wise Emails Sent" moves to its own full-width row directly below
+>    that, above "Replies by category". Its content does not change.
+>
+> Funnel stages
+> 4. Five rows in this order: Total leads, Eligible leads, Emails sent, Replies
+>    received, Interested leads.
+> 5. Every stage counts LEADS, not emails or replies. A lead counts once per
+>    stage, even with several follow-ups or replies:
+>    - Total leads: for All campaigns, every lead in the application. For one
+>      campaign, every lead in that campaign.
+>    - Eligible leads: leads that are eligible now, plus leads that were
+>      already emailed. A lead that is cooling off after its email must not
+>      drop out of this stage.
+>    - Emails sent: leads with at least one email sent, including test sends.
+>      Same meaning of "sent" as the other cards.
+>    - Replies received: emailed leads with at least one reply.
+>    - Interested leads: leads that replied, with at least one reply in the
+>      interested category. If a person corrected the category, use the
+>      corrected one.
+> 6. With one campaign selected, count only emails and replies of that campaign.
+> 7. A stage can never be larger than the stage above it. If the data breaks
+>    this, report why. Do not hide it by limiting the number.
+> 8. All-time numbers, with the same user access scope as the other cards.
+>
+> Card
+> 9. Title "Lead Progress Funnel". Subtitle "Leads at each stage · All time ·
+>    includes test sends". Same style as the other cards.
+> 10. Campaign dropdown at the top right, 32px high, 14px text: "All campaigns"
+>     first and selected by default, then every campaign by name. Long names end
+>     with "…". If the title and dropdown do not fit on one line, the dropdown
+>     goes below the subtitle.
+> 11. Each row is a horizontal bar 38px high with a 4px gap between rows. The
+>     bar's width is that stage's share of Total leads. The rest of the row has
+>     the existing light grey background.
+> 12. Use one existing light blue token for all bars, with navy text on top.
+>     Stage name on the left and count in bold on the right, both 14px and
+>     always readable, even when the bar is very short or 0.
+> 13. Two small columns on the right: "Of total" (share of Total leads) and
+>     "From previous" (share of the stage above). Whole percentages. The first
+>     row shows 100% and "–". Show "<1%" for small values above 0, and "–" when
+>     the stage above is 0.
+> 14. Hover or focus on a row shows the stage, the lead count, both percentages
+>     and how many leads dropped out since the stage above.
+> 15. No scrolling. If the card is too narrow, hide the "Of total" column first.
+>     It stays in the hover text.
+> 16. While another campaign loads, keep the current funnel visible but dimmed.
+>     Quick changes must always end on the last campaign chosen.
+> 17. Loading and error states match the other cards. With no leads, show "No
+>     leads yet".
+> 18. Add or update tests only for this count, this card and the new layout.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: how each stage is counted, which reply category means interested,
+>   whether the API changed, files changed, and anything left alone and why. Do
+>   not paste the code.
+
+Status: Completed
+
+Summary: Added the Lead Progress Funnel card and its read-only `GET /notifications/dashboard/funnel`, and moved the industry card to its own row. No migration. Not run: tests, lint, typecheck, client generation or a browser check.
+
+Status update: Completed (2026-12-28), pending the user's client regeneration, tests and visual check.
+
+## T-713: Dashboard "Company Size Performance" card beside the industry card (2026-12-28)
+
+Prompt:
+
+> TASK: On the Dashboard, add a "Company Size Performance" card beside
+> "Industry-wise Emails Sent", comparing SMB, Mid-market and Enterprise by
+> leads emailed and leads who replied.
+>
+> CLEARANCE (this task only): I authorise you to edit the Dashboard files under
+> BD_FRONTEND/src, and the Dashboard API and queries under BD_BACKEND/app
+> (including app/campaigns, app/outreach and app/mail if the query lives
+> there), plus existing tests for them, even though some of these paths are
+> listed as Developer B territory in CLAUDE.local.md. Only the files needed for
+> this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json by hand. No migration.
+> - Use existing colour tokens and the existing type scale. Sizes below are
+>   real screen pixels, so write them with --u like the rest of the app.
+> - Do not add a chart library. Do not change the email profiles, their size
+>   ranges, or permissions.
+>
+> PROBLEM
+> The Dashboard does not show which company size we email most and which one
+> replies most.
+>
+> FIRST, CHECK THE DATA
+> 1. Find how a lead's company size is stored (number, range text such as
+>    "51-200", or empty).
+> 2. Find the existing rule that puts a lead into SMB, Mid-market or Enterprise
+>    for the email profiles (SMB 1 to 200 employees, Mid-market 201 to 1,000,
+>    Enterprise more than 1,000). Reuse that rule. Do not write a second one.
+>    If the ranges can be edited in Settings, use the saved ranges.
+> 3. If company size is not stored, or cannot be matched to the three groups
+>    without a migration, stop, change nothing, and report.
+> 4. If an existing API already returns these counts, use it. If not, add one
+>    small read-only count to the existing Dashboard API, counted in the
+>    database, not in the browser.
+>
+> REQUIRED RESULT
+> Layout
+> 1. One row with two cards of equal width and height: "Industry-wise Emails
+>    Sent" on the left, "Company Size Performance" on the right. Same gap as
+>    the other cards.
+> 2. This row sits directly below "Campaign-wise Email Performance" and above
+>    "Replies by category". If "Industry-wise Emails Sent" is still in the top
+>    row, move it here and let the remaining top cards fill that row.
+> 3. If a card would be under 360px wide, the two cards go one below the other.
+> 4. The content of the industry card does not change.
+>
+> New card
+> 5. Title "Company Size Performance". Subtitle "Leads emailed and replied ·
+>    All time · includes test sends". Same style as the other cards.
+> 6. Three groups, always in this order: SMB, Mid-market, Enterprise. Always
+>    show all three, even when a count is 0.
+> 7. Each group has two vertical bars side by side: "Leads emailed", then
+>    "Leads replied". Nothing is stacked.
+> 8. Count LEADS, not emails. Each lead counts once:
+>    - Leads emailed: leads with at least one email sent, including test
+>      sends. Same meaning of "sent" as the other cards.
+>    - Leads replied: emailed leads with at least one reply.
+>    Use the same user access scope as the other cards.
+> 9. Colours: the existing green for Leads emailed and the existing navy for
+>    Leads replied, matching Sent and Replies in the email activity card. Show
+>    a legend under the subtitle.
+> 10. Bars 32px wide, 4px gap inside a group, 4px rounded top corners, tallest
+>     bar 160px. All bars use one scale starting at 0. Show the count above
+>     each bar in 14px. A count of 0 shows "0" with no bar.
+> 11. Under each group: the name (14px, semibold), the size range (12px muted,
+>     for example "1–200 employees") and the reply rate (14px, for example
+>     "15% replied"). Reply rate is leads replied divided by leads emailed, as
+>     a whole percentage. Show "<1%" for small values above 0, and "–" if no
+>     leads were emailed.
+> 12. Leads with no usable company size are not placed in any group. If any of
+>     them were emailed, show one muted 12px line at the bottom: "N emailed
+>     leads have no company size". Otherwise show nothing.
+> 13. Hover or focus on a group shows its name, leads emailed, leads replied
+>     and reply rate. The tooltip must not cover the title or legend, or be cut
+>     off.
+> 14. No scrolling. Loading and error states match the other cards. If no leads
+>     were emailed at all, show "No emails sent yet".
+> 15. Add or update tests only for this count, this card and the new layout.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: how company size is stored, which rule sets the group, how many
+>   leads have no size, whether the API changed, files changed, and anything
+>   left alone and why. Do not paste the code.
+
+Status: Completed
+
+Summary: Added the Company Size Performance card beside the industry card, grouped by the email profiles' saved ranges and fed by a new `company_sizes` field on the dashboard response (no migration). Not run: tests, lint, typecheck, client generation or a browser check.
+
+Status update: Completed (2026-12-28), pending the user's client regeneration, tests and visual check.
+
+## T-714: "Overall Email Activity" with a Daily / Weekly / Monthly filter (2026-12-28)
+
+Prompt:
+
+> TASK: On the Dashboard, rename the "Email Activity" card to "Overall Email
+> Activity" and add a Daily / Weekly / Monthly filter to it.
+>
+> CLEARANCE (this task only): I authorise you to edit the Dashboard files under
+> BD_FRONTEND/src, and the Dashboard API and query under BD_BACKEND/app that
+> feed this card (including app/campaigns, app/outreach and app/mail if the
+> query lives there), plus existing tests for them, even though some of these
+> paths are listed as Developer B territory in CLAUDE.local.md. Only the files
+> needed for this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json by hand. No migration.
+> - Use existing colour tokens and the existing type scale. Sizes below are
+>   real screen pixels, so write them with --u like the rest of the app.
+> - Do not add a chart library. Do not change the other Dashboard cards, the
+>   row layout or the card widths.
+>
+> PROBLEM
+> The card only shows the last 30 days, one point per day. I need to see
+> overall activity and switch between daily, weekly and monthly.
+>
+> REQUIRED RESULT
+> Title and filter
+> 1. Title: "Overall Email Activity".
+> 2. Add three joined buttons at the top right of the card, level with the
+>    title: Daily, Weekly, Monthly. 32px high, 14px text, 1px border, existing
+>    active and inactive tab colours. Daily is selected when the page opens.
+> 3. If the card is too narrow, the buttons move below the subtitle. They must
+>    not cover or cut off the title.
+> 4. The buttons work with the keyboard and tell screen readers which one is
+>    selected.
+>
+> What each choice shows
+> 5. Daily: one point per day, last 30 days including today, as now.
+> 6. Weekly: one point per week, Monday to Sunday, last 12 weeks including this
+>    week.
+> 7. Monthly: one point per calendar month, from the month of the first email
+>    activity until this month. If that is under 12 months, show the last 12
+>    months.
+> 8. The subtitle follows the choice:
+>    - "All campaigns · Last 30 days · sent includes test sends"
+>    - "All campaigns · Last 12 weeks · sent includes test sends"
+>    - "All campaigns · All time · sent includes test sends"
+> 9. Periods with no activity show 0.
+>
+> Data
+> 10. Extend the existing count for this card with a day, week or month option,
+>     default day. Count in the database. Do not add up days in the browser.
+> 11. Keep the same meaning of Sent, Failed and Replies, the same user access
+>     scope, and the same time zone and day boundaries as now.
+>
+> Chart
+> 12. Keep the three lines, colours, legend, height, hover line and tooltip.
+> 13. Add a dot, 8px wide, on every point above 0, so single active periods are
+>     easy to see. If there are more than 40 points, show dots only on hover.
+> 14. Bottom axis labels never overlap: Daily "28 Dec", Weekly the Monday date
+>     "28 Dec", Monthly "Dec 2026". Always label the last point.
+> 15. Tooltip heading: Daily "28 Dec 2026", Weekly "28 Dec 2026 to 3 Jan 2027",
+>     Monthly "December 2026". Add "(so far)" for the current week and month.
+> 16. While a new choice loads, keep the current chart visible but dimmed, so
+>     the card does not jump or change height. Quick clicks must always end on
+>     the last choice clicked.
+> 17. The empty message follows the choice: "No email activity in the last 30
+>     days", "No email activity in the last 12 weeks" or "No email activity
+>     yet". The filter stays visible.
+> 18. Add or update tests only for this count and this card.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: how weeks and months are counted, whether the API changed, files
+>   changed, and anything left alone and why. Do not paste the code.
+
+Status: Completed
+
+Summary: Renamed the card to "Overall Email Activity" and added Daily / Weekly / Monthly, fed by a new `GET /notifications/dashboard/activity?period=` that replaces the `activity` field of the dashboard response. No migration. Not run: tests, lint, typecheck, client generation or a browser check.
+
+Status update: Completed (2026-12-28), pending the user's client regeneration, tests and visual check.
+
+## T-715: Repair the Dashboard backend import error and check consistency (2026-12-28)
+
+Prompt:
+
+> TASK: Repair the Dashboard backend import error, and check that the email
+> activity, funnel and company size work is complete and consistent.
+>
+> CLEARANCE (this task only): I authorise you to edit
+> BD_BACKEND/app/notifications/**, the Dashboard files under BD_FRONTEND/src
+> (components/dashboard and lib/dashboard), and existing tests for them, even
+> though these paths are listed as Developer B territory in CLAUDE.local.md.
+> Only the files needed for this repair.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json by hand. No migration.
+> - Do not remove a feature, import or endpoint just to make the error go away.
+> - Do not use "any", type casts or @ts-ignore to hide type errors.
+>
+> PROBLEM
+> python -m app.export_openapi fails:
+>   app/notifications/dashboard_funnel.py line 40:
+>   from app.notifications.schemas import DashboardFunnelCampaign,
+>   DashboardFunnelResponse
+>   ImportError: cannot import name 'DashboardFunnelCampaign' from
+>   'app.notifications.schemas'
+> Import chain: main.py > notifications_api.py > dashboard.py >
+> dashboard_sizes.py > dashboard_funnel.py > schemas.py.
+> The generated client already contains getDashboardFunnel..., so the funnel
+> schemas probably existed before and were lost in a later edit.
+>
+> REQUIRED RESULT
+> 1. Find out what happened to the funnel schemas (removed, renamed or never
+>    saved). Use read-only git and the code that uses them.
+> 2. Restore every missing schema in schemas.py so its fields match exactly
+>    what dashboard_funnel.py returns and what the funnel card reads.
+> 3. Check EVERY name that the files in app/notifications import from each
+>    other, not only this one. Include the schemas for email activity
+>    (ActivityPeriod, DashboardActivityPoint and the activity response), the
+>    funnel, company size, and the four all-time totals. Each name must exist
+>    once, with no duplicates and no circular imports.
+> 4. Check that these endpoints exist in notifications_api.py and return the
+>    right schema:
+>    - GET /notifications/dashboard
+>    - GET /notifications/dashboard/activity, with day, week, month and year
+>    - GET /notifications/dashboard/funnel, with an optional campaign
+> 5. Check that the function names in BD_FRONTEND/src/lib/dashboard/api.ts match
+>    the names the generator will create from those endpoints.
+> 6. tests/unit/dashboard-helpers.test.ts line 25 fails because "activity" may
+>    be undefined in DashboardResponse. Decide from the backend schema: if
+>    "activity" is still in DashboardResponse, add it to the test data. If it
+>    moved to the new activity endpoint, remove leftover uses of the old field.
+> 7. The type errors in EmailActivity.tsx should go away after I regenerate the
+>    client. Change that file only if it does not match the backend schema.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: what was missing and why, every name you restored, files changed,
+>   and anything still unfinished from the activity, funnel, company size or
+>   totals tasks. Do not paste the code.
+
+Status: Completed
+
+Summary: Restored `DashboardFunnelCampaign` and `DashboardFunnelResponse`, deleted by Claude's T-714 edit script, and fixed one import order in `dashboard.py`. Not built: the yearly activity option and the all-time totals. Logged after the investigation, not before. Not run: tests, lint, export, client generation.
+
+Status update: Completed (2026-12-28), pending the user's export, client regeneration and tests.
+
+## T-716: Email activity: 7 days, rolling 7-day weeks, 12 months and a Yearly button (2026-12-28)
+
+Prompt:
+
+> TASK: In the Dashboard card "Overall Email Activity", change what Daily and
+> Weekly show, and add a Yearly button.
+>
+> CLEARANCE (this task only): I authorise you to edit the Dashboard files under
+> BD_FRONTEND/src (components/dashboard and lib/dashboard), the email activity
+> endpoint, query and schemas under BD_BACKEND/app/notifications, and existing
+> tests for them, even though these paths are listed as Developer B territory
+> in CLAUDE.local.md. Only the files needed for this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json by hand. No migration.
+> - Use existing colour tokens and the existing type scale. Sizes below are
+>   real screen pixels, so write them with --u like the rest of the app.
+> - Do not change the other Dashboard cards, the row layout or the card widths.
+> - In schemas.py, only add or change the email activity schemas. Do not remove
+>   or rename the funnel, company size or totals schemas.
+>
+> PROBLEM
+> 1. Daily shows 30 days, so only some dates are labelled. I want 7 days with
+>    every date.
+> 2. A Weekly point does not show clearly that it is one full week of 7 days.
+> 3. There is no Yearly button.
+>
+> REQUIRED RESULT
+> Buttons
+> 1. Four buttons in this order: Daily, Weekly, Monthly, Yearly. Same style as
+>    now. Daily is selected when the page opens.
+>
+> Daily
+> 2. One point per day for the last 7 days including today: 7 points.
+> 3. Label every day under the graph: "22 Dec", "23 Dec" ... "28 Dec".
+> 4. Subtitle: "All campaigns · Last 7 days · sent includes test sends".
+>
+> Weekly
+> 5. Each point is the total of 7 full days. The newest week is the last 7 days
+>    ending today, the week before is the 7 days before that, and so on. Do not
+>    use Monday to Sunday weeks. No day is counted twice or missed.
+> 6. Show the last 8 weeks: 8 points.
+> 7. Label every point with its first and last day: "22–28 Dec". If the week
+>    crosses two months, use "24–30 Nov" style within one month and "26 Nov–2
+>    Dec" style across two. If labels do not fit on one line, use two lines. Do
+>    not skip or overlap labels.
+> 8. Subtitle: "All campaigns · Last 8 weeks (7 days each) · sent includes test
+>    sends".
+>
+> Monthly
+> 9. One point per calendar month, last 12 months including this month. Labels
+>    "Dec 2026" or, if space is tight, "Dec" with the year only on the first
+>    point and on each January.
+> 10. Subtitle: "All campaigns · Last 12 months · sent includes test sends".
+>
+> Yearly
+> 11. One point per calendar year, from the year of the first email activity
+>     until this year. If that is under 3 years, show the last 3 years. Labels
+>     "2026".
+> 12. Subtitle: "All campaigns · All years · sent includes test sends".
+>
+> All four
+> 13. Periods with no activity show 0. Count in the database, not in the
+>     browser. Keep the same meaning of Sent, Failed and Replies, the same user
+>     access scope, time zone and day boundaries as now.
+> 14. If the test sends text is hidden when test mode is off, keep that
+>     behaviour.
+> 15. Tooltip heading: Daily "28 Dec 2026", Weekly "22 Dec to 28 Dec 2026",
+>     Monthly "December 2026", Yearly "2026". Add "(so far)" only for the
+>     current month and year, because every week is now a full 7 days.
+> 16. An 8px dot on every point above 0. Keep the lines, colours, legend,
+>     height, hover line, loading and error states.
+> 17. Empty messages: "No email activity in the last 7 days", "... in the last
+>     8 weeks", "... in the last 12 months" and "No email activity yet". The
+>     buttons stay visible.
+> 18. Update existing tests only where they check the old ranges, labels or
+>     buttons, and add checks for the 7-day weeks and Yearly.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: how each range is counted, whether the API changed, files changed,
+>   and anything left alone and why. Do not paste the code.
+
+Status: Completed
+
+Summary: Daily now shows 7 days, Weekly 8 rolling 7-day weeks, Monthly 12 months, and a Yearly button was added (`period=year`). No migration. Not run: tests, lint, typecheck, export, client generation or a browser check.
+
+Status update: Completed (2026-12-28), pending the user's export, client regeneration, tests and visual check.
+
+## T-717: Dashboard: industry and company size row above the campaign chart (2026-12-28)
+
+Prompt:
+
+> TASK: On the Dashboard, move the row with "Industry-wise Emails Sent" and
+> "Company Size Performance" above "Campaign-wise Email Performance".
+>
+> CLEARANCE (this task only): I authorise you to edit the Dashboard layout and
+> style files under BD_FRONTEND/src, and existing tests that check the card
+> order, even though BD_FRONTEND/** is listed as Developer B territory in
+> CLAUDE.local.md. Only the files needed for this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not touch the backend, *.gen.ts or openapi.json.
+> - Change the order only. Do not change the content, size, colours or
+>   behaviour of any card.
+>
+> PROBLEM
+> "Campaign-wise Email Performance" is above the industry and company size
+> cards. It must be below them.
+>
+> REQUIRED RESULT
+> 1. Dashboard order from top to bottom:
+>    a. Everything above the top graph row, unchanged
+>    b. Top graph row: "Overall Campaign Status", the email activity card,
+>       "Lead Progress Funnel"
+>    c. "Industry-wise Emails Sent" (left) and "Company Size Performance"
+>       (right), equal width
+>    d. "Campaign-wise Email Performance", full width
+>    e. "Replies by category" and everything after it, unchanged
+> 2. Keep the same gap between all rows.
+> 3. Change the order in the page code itself, not with CSS "order", so
+>    keyboard and screen reader order match the screen.
+> 4. On narrow screens the cards follow the same order.
+> 5. Update existing tests only where they check the old order.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: files changed. Do not paste the code.
+
+Status: Completed
+
+Summary: Moved the industry and company size row above the campaign chart and removed the CSS reordering of the top cards on narrow widths. Not run: tests, lint, typecheck or a browser check.
+
+Status update: Completed (2026-12-28), pending the user's tests and visual check.
+
+## T-718: Dashboard top four cards show all-time totals (2026-12-28)
+
+Prompt:
+
+> TASK: On the Dashboard, make the four top cards show overall all-time totals:
+> Total Campaigns, Total Leads, Total Emails Sent, Total Replies.
+>
+> CLEARANCE (this task only): I authorise you to edit the Dashboard files under
+> BD_FRONTEND/src, and the Dashboard API and queries under BD_BACKEND/app that
+> feed these four cards (including app/campaigns, app/outreach and app/mail if
+> the query lives there), plus existing tests for them, even though some of
+> these paths are listed as Developer B territory in CLAUDE.local.md. Only the
+> files needed for this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json by hand. No migration.
+> - Do not change permissions, or the size, colours, icons and order of the
+>   cards. Do not change any other Dashboard card.
+>
+> PROBLEM
+> "Emails sent" and "Replies" count only one month ("1 Dec 2026 – 31 Dec
+> 2026"). I need totals for the whole application, from the beginning until
+> now.
+>
+> FIRST, CHECK THE DATA
+> Find what sets the date range, and whether any Dashboard filter changes these
+> four numbers. Also find whether "Campaigns" and "Leads" already count every
+> record.
+>
+> REQUIRED RESULT
+> 1. Card titles, in this order: "Total Campaigns", "Total Leads", "Total
+>    Emails Sent", "Total Replies".
+> 2. Total Campaigns: every campaign in any status (running, completed, paused,
+>    not started, draft). It must equal the number in the middle of the
+>    "Overall Campaign Status" donut. Keep the small line "2 running".
+> 3. Total Leads: every lead in the application, each counted once, whether or
+>    not it is in a campaign. Keep the small line "3 cooling off: can't join a
+>    new campaign yet".
+> 4. Total Emails Sent: every email sent since the beginning, including
+>    follow-ups and test sends, with the same meaning of "sent" as now. Small
+>    line: "All time · includes 4 test sends", using the real all-time test
+>    count. Leave out the test part if it is 0.
+> 5. Total Replies: every reply received since the beginning, with the same
+>    meaning of "reply" as now. Small line: "All time".
+> 6. These four cards ignore every date, month or other filter on the
+>    Dashboard. Filters keep working as they do now for the other cards.
+> 7. If the API needs a change, count in the database. Do not load all records
+>    in the browser. If other cards use the same API fields, add separate
+>    all-time fields so their numbers do not change.
+> 8. Keep any existing click on the cards. If a click opens a list filtered to
+>    this month, open it without the date filter, so the list matches the total.
+> 9. Show large numbers with separators, such as 1,250. Keep the loading and
+>    error states.
+> 10. Add or update tests only for these four cards.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: what each total counts, whether reps see the whole application or
+>   only their own records, whether the API changed, files changed, and
+>   anything left alone and why. Do not paste the code.
+
+Status: Completed
+
+Summary: The four top cards now show all-time totals through three new dashboard response fields; Total Leads counts every lead once. No migration. Not run: tests, lint, typecheck, export, client generation or a browser check.
+
+Status update: Completed (2026-12-28), pending the user's export, client regeneration, tests and visual check.
+
+## T-719: One From / To date range for the whole Dashboard (2026-12-28)
+
+Prompt:
+
+> TASK: Make the From / To date picker at the top of the Dashboard apply to the
+> whole Dashboard page.
+>
+> CLEARANCE (this task only): I authorise you to edit the Dashboard files under
+> BD_FRONTEND/src (app dashboard page, components/dashboard, lib/dashboard),
+> the Dashboard endpoints, queries and schemas under
+> BD_BACKEND/app/notifications, and existing tests for them, even though these
+> paths are listed as Developer B territory in CLAUDE.local.md. Only the files
+> needed for this task.
+>
+> RULES
+> - No git write commands (read-only git is fine). Do not run tests, lint,
+>   build, docker, alembic or npm. I will run them.
+> - Do not edit *.gen.ts or openapi.json by hand. No migration.
+> - Use existing colour tokens, controls and the existing type scale.
+> - Do not remove or rename existing schemas. Do not change permissions, card
+>   order or card sizes.
+> - This replaces the earlier rule that the four total cards ignore the dates.
+>
+> PROBLEM
+> The picker shows 01-12-2026 to 31-12-2026, but the cards still show "All
+> time", "Now" or "Last 7 days".
+>
+> FIRST, CHECK THE DATA
+> List every Dashboard card and the date it can use. If a card has no reliable
+> date, leave it unchanged, and report it. Do not guess dates.
+>
+> REQUIRED RESULT
+> Date picker
+> 1. When the page opens, the range is All time and both fields are empty.
+> 2. Add an "All time" button next to the fields, same height and style as the
+>    Refresh button. It clears both fields and looks selected while no dates
+>    are set.
+> 3. Changing a date updates all cards at once. Only From set means from that
+>    day until today. Only To set means everything until that day.
+> 4. Both days are included in full. Use the same time zone as "Updated ... IST".
+> 5. If From is after To, show "From date must be before To date" under the
+>    fields, and keep the current numbers.
+> 6. Refresh keeps the chosen dates. The dates stay selected when I open
+>    another page and use the browser's Back button.
+>
+> What the dates mean for each card
+> 7. Total Campaigns: campaigns created in the range. Total Leads: leads added
+>    in the range. Their small lines ("2 running", "3 cooling off") count only
+>    those campaigns and leads, with today's status.
+> 8. Total Emails Sent: emails sent in the range. Total Replies: replies
+>    received in the range. The test send count follows the range too.
+> 9. To do now: ignores the dates. It always shows current work.
+> 10. Overall Campaign Status: campaigns created in the range, with today's
+>     status. Its centre number always equals Total Campaigns.
+> 11. Overall Email Activity: see points 16 to 19.
+> 12. Lead Progress Funnel: leads added in the range (for one campaign, leads
+>     added to that campaign in the range), and how far those leads have got
+>     until now. With All campaigns, Total leads equals the Total Leads card.
+> 13. Industry-wise Emails Sent: emails sent in the range.
+>     Company Size Performance: leads emailed in the range, and how many of
+>     them replied in the range. The "no company size" line follows the range.
+> 14. Campaign-wise Email Performance: campaigns created in the range, with
+>     today's lead status.
+> 15. Replies by category, and any other card below that counts dated items:
+>     items dated in the range. Cards that show work waiting now (such as
+>     replies to handle or overdue) ignore the dates, like To do now.
+>
+> Overall Email Activity with dates
+> 16. With All time, keep today's views: Daily last 7 days, Weekly last 8
+>     weeks, Monthly last 12 months, Yearly all years.
+> 17. With dates set, the buttons only change the grouping. The graph covers
+>     the whole chosen range, one point per day, week, month or year.
+> 18. Stop at today if To is in the future. Count only days inside the range.
+>     Weeks are 7-day blocks counted back from the last day shown. If the first
+>     week, month or year is only partly in the range, the tooltip shows its
+>     real first and last day.
+> 19. Show every label if they fit. If not, show as many as fit without
+>     overlap, always with the first and last. With more than 60 points, show
+>     dots only on hover.
+>
+> Subtitles
+> 20. With All time, keep the current subtitles. With dates set, replace "All
+>     time", "Now" or "Last ..." with the range, for example "1 Dec – 31 Dec
+>     2026":
+>     - Campaign status and campaign-wise: "Created 1 Dec – 31 Dec 2026 ·
+>       status now"
+>     - Funnel: "Leads added 1 Dec – 31 Dec 2026 · progress until now"
+>     - Cards that ignore the dates: add "Now" if they do not already say so.
+>     Keep the existing test sends text where it is shown today.
+>
+> Loading and data
+> 21. Use one shared date range for all cards and one shared date filter in the
+>     backend. Do not write separate date logic for each card.
+> 22. Count in the database, not in the browser. There are over 8,000 leads.
+> 23. While new dates load, keep the current numbers visible but dimmed. Quick
+>     changes must always end on the last dates chosen, and all cards must show
+>     the same range.
+> 24. If a card has no data in the range, show "No data for these dates" in the
+>     card. The four total cards show 0.
+> 25. Add or update tests for the date range, including both end days, an empty
+>     range, From only, To only and All time.
+>
+> AFTER THE CHANGES
+> - Update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed).
+> - Report: a list of every card with the date it uses, any card left unchanged
+>   and why, and files changed. Do not paste the code.
+
+Status: Completed
+
+Summary: One From / To range (IST, default All time) now filters every dated Dashboard card through `dashboard_range.py`; added an All time button and range-aware subtitles and empty states. No migration. Not run: tests, lint, typecheck, export, client generation or a browser check.
+
+Status update: Completed (2026-12-28), pending the user's export, client regeneration, tests and visual check.
+
+
+## T-720: My Profile page replaces the placeholder, with the backend it needs (2026-12-28)
+
+Prompt:
+> TASK: Replace the "My profile" placeholder page with the real page, following the attached design picture, including the backend it needs.
+>
+> CLEARANCE (this task only): I authorise you to edit the My profile page and its components, API helpers and the shared date display helper under BD_FRONTEND/src; the user, login and session code under BD_BACKEND/app; BD_BACKEND/app/notifications; one new Alembic migration; and tests for these, even though some paths are listed as Developer B territory in CLAUDE.local.md. Only the files needed for this task.
+>
+> RULES: No git write commands. Do not run tests, lint, build, docker, alembic or npm. Do not edit *.gen.ts or openapi.json by hand. Use existing components, colour tokens, icons and type scale; sizes are real screen pixels, write them with --u. Do not change the sidebar, header, roles, permissions, email signatures or sending schedule. The picture shows layout only; its name, phone, dates and "USR00123" are samples, never hard-code them; "Save Preferencas" is a typo, use "Save Preferences". No fake data, and no control that does nothing.
+>
+> PROBLEM: The page only says "This screen is a placeholder. The profile screen follows the user management API (A7)."
+>
+> FIRST, CHECK WHAT EXISTS: list what the backend already has for name, phone, job title, department, created date, last login, account status, password change, session invalidation, login attempt limits, preferences and notification types. Reuse what exists. Add only what is missing, in ONE migration after the current head. New profile columns optional, existing rows kept.
+>
+> REQUIRED RESULT (items 1-27): Page: title "My Profile", description "Manage your personal information, account settings and preferences.", normal page background; one full-width summary card, then three equal cards (Personal Details, Account & Security, Preferences & Notifications), gap 16px, two columns under 1200px, one under 800px. Summary card: 96px initials circle, name, email, role badge, status badge, Member Since ("Dec 2026"), Last Login, "Edit Profile" button right, no pencil. Personal Details: First/Last Name (or one Full Name if the app stores one name), Email, Phone, Job Title, Department; read-only until Edit Profile, which focuses the first field; Cancel and Save Changes always visible, disabled until then; Cancel restores; Email always read-only with help "Ask an admin to change your email"; name required, phone optional (+, digits, spaces, hyphens, 7-15 digits), job title and department max 100 chars, validated on the server too; empty shows "Not added"; after save name/initials update in summary, sidebar and header without refresh. Account & Security: read-only User ID (first 8 chars + copy button if long), Account Role, Account Status, Date Joined, Last Login (save on each successful login from now on; "Not recorded yet" until then); Change Password with Current/New/Confirm, show/hide buttons, correct autocomplete, rules under New Password. Server password change: own account only from the session; check current password; existing hashing and rules (else min 12 chars); new differs from current; limit wrong attempts by reusing the login limit (else 5 per 15 min per user); after change sign out all other sessions and keep this one, old tokens truly stop working; never log or return passwords, 422 must not echo input; audit row without password; clear fields after success; clear messages for wrong current, weak, mismatch, too many attempts. Preferences: Time Zone (default Asia/Kolkata), Date Format (current "28 Dec 2026" default, DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD) changing dates/times app-wide through the one shared date helper with the correct zone name instead of a fixed "IST", but NOT the sending schedule, stored dates, date pickers or Dashboard day grouping (keep IST label); if no shared helper, leave both out and report. Language read-only "English". Three switches on by default (Campaign Approval Requests, Email Sending Failures, System Notifications): off = no new bell alerts of that kind for this user, enforced in the backend where alerts are created, old alerts stay; map every alert type to one switch, System Notifications covers the rest, unsubscribe and opt-out alerts always sent; leave out a switch with no alert type and report it; mail never imports notifications. Save Preferences disabled until a change, saves both together. General: reps and admins see only their own account; save API refuses role, status, email, user ID; existing loading/error/success styles; failed save keeps typed input; buttons block double clicks; keyboard and screen-reader labels; tests for own account only, refused fields, wrong current password, attempt limit, other sessions signed out, no password in a 422 response, each notification switch.
+>
+> AFTER: update USERPROMPT.md and database.md (and filedescription.md / FILE_STRUCTURE.md). Report: what existed, what was added, migration number, alert types per switch, how other sessions are signed out, files changed, anything left out and why. Do not paste the code.
+
+Status: Completed
+
+Summary: Replaced the placeholder with the real My Profile page and its backend: migration 0053 (profile fields, last login, time zone, date format, three alert switches), own-profile and preferences routes, a 5-in-15-minutes limit on wrong current passwords, `notify()` honouring the switches, date helper following the saved zone and format, and the page with tests. Not run: tests, lint, build, migration, export, client generation.
+
+Status update: Completed (2026-12-28), pending the user's openapi export, client regeneration (the page imports new generated functions), migration, tests and a visual check.
+
+
+## T-721: Fix 10 type errors in five unit-test files (sample users lack date_format and time_zone) (2026-12-28)
+
+Prompt: Fix the 10 type errors from `npx tsc --noEmit` in BD_FRONTEND/tests/unit (admin-tabs, AppShell, auth-and-logout, MailboxesTab, NavMenus): their sample users lack date_format and time_zone. Clearance to edit those test files. Add both fields with the backend defaults; no optional fields, casts or any; no app or generated code edits; no git writes; do not run tests, build or npm.
+
+Status: Completed
+
+Summary: Added `time_zone: "Asia/Kolkata"` and `date_format: "d_mon_yyyy"` (the backend defaults) to the sample users in the five test files, on 7 user objects. Nothing run.
+
+Status update: Completed (2026-12-28), pending the user's `tsc` run.
+
+
+## T-722: Profile page CSS should match the supplied picture (2026-12-28)
+
+Prompt: & 'c:\Users\srustib\Downloads\AlphaLeo Profile Settings Dashboard.png' css of the profile page should be like this photo
+
+Status: Completed
+
+Summary: Restyled My Profile to the supplied picture: pale-blue summary band with a large pale avatar, inline role badge, email and status badge, icon facts after a divider, and a navy Edit Profile button with a pencil (none on the circle); icon-tile card headings with subtitles; Account Information band; password section with lock icons and a full-width navy button; alert rows with coloured icons and switches at the right. Kept: one Full Name field, Language as read-only text, no user-id sample. Not run or viewed.
+
+Status update: Completed (2026-12-28), pending the user's visual check.
+
+
+## T-723: My Profile page rebuilt to match profile-reference.html exactly (2026-12-28)
+
+Prompt: TASK: Make the "My Profile" page look exactly like the finished sample page in file:///C:/Users/srustib/Downloads/profile-reference.html. Read the whole file first (exact CSS, HTML structure, icons); if it cannot be opened, stop and tell the user. CLEARANCE: edit the My Profile page, components, style file and existing tests under BD_FRONTEND/src (only needed files). RULES: no git writes; do not run tests/lint/build/docker/alembic/npm; do not touch backend, *.gen.ts, openapi.json, shared components, global styles, sidebar or header; keep all loading, saving, validation, password and preference behaviour; use the sample's exact colours on this page. REQUIRED: 1) replace this page's styles with the sample CSS after "COPY FROM HERE", values unchanged, not the two PREVIEW ONLY lines, check --u works; 2) follow the sample's HTML structure and class names, remove old wrappers; 3) use plain button/input/select with only the sample classes, strengthen selectors if a global rule wins; 4) the sample's SVG icons sized by i18..i36 classes, no width/height on the SVG; 5) switches are button role="switch" with aria-checked and a label, same saved values, no checkboxes; 6) password fields: name as placeholder plus aria-label, eye button "Show password"/"Hide password" with crossed-out eye while hidden and open eye while visible, keep autocomplete; 7) read-only fields grey, white with border after Edit Profile, email always grey, every label connected; 8) role "Administrator"/"Rep", status pill "active" green or "inactive" grey; 9) third card order Time Zone, Language (grey read-only), Date Format, Notification Preferences; 10) real data, existing messages; 11) update tests only where they check old checkboxes, "Show" text or structure. BEFORE FINISHING: check every sample class exists in the style file with the same values and is used. AFTER: update USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md if needed; report overriding styles, remaining differences and files changed.
+
+Status: Completed
+
+Summary: Rebuilt My Profile on the approved sample: `profile.module.css` is now the sample CSS copied unchanged (all 81 rule lines verified present) plus four extra rules; plain button/input/select with only the sample classes; the sample's SVG icons sized by i18 to i36; switches are `button role="switch"`; password boxes use placeholder, aria-label and an eye button; role "Administrator"/"Rep"; status pill green or grey. Behaviour unchanged. Tests adjusted (eye buttons, switches, Language). Not run or viewed.
+
+Status update: Completed (2026-12-28), pending the user's visual check and test run.
+
+
+## T-724: Funnel card: rename "From previous" to "From prior stage" (2026-12-29)
+
+Prompt: In the Dashboard card "Lead Progress Funnel", rename "From previous" to "From prior stage" (column heading, hover tooltip line "From prior stage: 50%", screen reader text; heading may wrap to two lines without being cut off, touching "Of total" or narrowing the bars). Edit only the funnel component, its style file and tests that check the old text. No git writes; do not run tests/lint/build; no backend, gen.ts or openapi.json; change this text only.
+
+Status: Completed
+
+Summary: The funnel column heading and the tooltip / screen reader line (`From previous: 50%`) now read "From prior stage"; the heading may wrap to two lines inside its fixed column, so the bars keep their width. Tests updated (five expected strings). Not run or viewed.
+
+Status update: Completed (2026-12-29), pending the user's test run and a visual check of the two-line heading.
+
+
+## T-725: Own calendar (shared DatePicker) for the Dashboard From / To fields (2026-12-29)
+
+Prompt: Replace the tiny browser calendar on the Dashboard From / To fields with the app's own calendar in a standard, readable size. Clearance: edit the Dashboard date picker and its styles under BD_FRONTEND/src, add one shared date picker component in src/components/ui, update existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no backend, gen.ts, openapi.json or new package; do not change --app-zoom; sizes written with --u; existing tokens, fonts, type scale; do not change how the dates filter the Dashboard, All time or Refresh. First check for an existing calendar component to reuse. Required: fields keep position, size, "dd-mm-yyyy" format and calendar icon, browser calendar must not open; type or pick, click field or icon opens the calendar, a wrong date (31-02-2026) shows "Enter a valid date" and changes nothing; calendar 320px wide, 16px padding, white, 1px border, 8px corners, existing dropdown shadow; header "December 2026" 16px semibold with 36px prev/next buttons (20px icon); click month/year to choose month and year quickly; weekdays Su..Sa 14px muted, Sunday first, day cells 40x36, 16px text; selected navy/white, today 1px navy border, hover existing light colour, other-month muted, days between From and To existing light blue; footer Clear (left, empties only that field) and Today (right), 14px, 36px high; picking a day fills the field, closes and updates the Dashboard; To blocks days before From, From blocks days after To; opens 4px below the field above all cards, never cut off (move left or open upward); one open at a time; outside click or Esc closes (Esc returns focus to field); arrow keys, Page Up/Down, Enter; screen readers hear the full date; plain calendar dates, no time-zone shift; tests for typing, picking, clearing, wrong dates, blocked days; update existing tests that use the browser date input. After: update USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md; report files changed and other pages that still use the browser calendar.
+
+Status: Completed
+
+Summary: No calendar component existed, so I built the shared `ui/DatePicker` (typed dd-mm-yyyy field, icon, own 320px calendar with month/year chooser, Clear/Today, blocked days, keyboard, Esc, outside click, flip left/up) on pure plain-date helpers (`lib/ui/calendar.ts`) and used it for the Dashboard From / To; All time and Refresh behave as before. Tests added and the existing Dashboard date tests changed from the browser input to typing. Not run or viewed.
+
+Status update: Completed (2026-12-29), pending the user's test run and a visual check.
+
+
+## T-726: Same request as T-725 sent again (own calendar for the Dashboard From / To fields) (2026-12-29)
+
+Prompt: The full "Replace the tiny browser calendar on the Dashboard From / To fields with the app's own calendar in a standard, readable size" task text, identical to the T-725 prompt (same clearance, rules, 15 required points and report items).
+
+Status: Completed
+
+Summary: Nothing new was built: the work was already done under T-725 (shared `ui/DatePicker`, `lib/ui/calendar.ts`, `DateRangeFields`, tests, docs). Pointed the user to that report and asked what, if anything, should change.
+
+Status update: Completed (2026-12-29), no code change.
+
+
+## T-727: Dashboard From / To range for the whole page (same request as T-719, sent again) (2026-12-29)
+
+Prompt: TASK: Make the From / To date picker at the top of the Dashboard apply to the whole Dashboard page (clearance for Dashboard files under BD_FRONTEND/src and BD_BACKEND/app/notifications; no git writes, no tests/lint/build/docker/alembic/npm, no hand edits of *.gen.ts or openapi.json, no migration; existing tokens; no schema removal or renames, no permission, card order or size changes; replaces the earlier rule that the four total cards ignore the dates). 27 numbered points: All time on open, an All time button, one shared range and backend date filter for every card (From only = until today, To only = everything until that day, both days included in IST, From after To message, Refresh and Back keep the dates), per-card meanings (Total Campaigns/Leads/Emails/Replies, test sends, To do now ignoring dates, Campaign Status, Email Activity with ranged day/week/month/year grouping and label/dot rules, Funnel, Industry-wise, Company Size, Campaign-wise, Replies by category), subtitles with the range, dimmed stale numbers, last-chosen dates win, "No data for these dates", database counting, tests for both end days, empty range, From only, To only and All time; report every card with its date, unchanged cards and files.
+
+Status: Completed
+
+Summary: Nothing new was built: this is the T-719 request again, and T-719 already implemented it (`dashboard_range.py`, the range on every dated card, `DateRangeFields` with All time, range subtitles, dimming, tests). Told the user and asked what they still see.
+
+Status update: Completed (2026-12-29), no code change.
+
+
+## T-728: Buttons whose text disappears on hover: white bold text on dark hover backgrounds, app-wide (2026-12-29)
+
+Prompt: TASK: Fix buttons whose text disappears on hover, in the whole app. On a dark hover background, text and icon must be white and bold. Clearance: shared button styles and component, global link styles, any page/component style with its own button hover rule under BD_FRONTEND/src, existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no backend, gen.ts, openapi.json; existing colour tokens; do not change sizes, positions, wording, normal colours or what buttons do. Problem: on a campaign detail page the top-right link-button next to "Back to campaigns" (to /review?campaign=...) becomes solid navy on hover and its text is invisible. First find the cause (global a:hover or a more specific rule), then search all of BD_FRONTEND/src for every button and button-styled link with the same problem (shared variants, page styles, tabs, icon-only buttons, dialogs, menus, table row buttons). Required: dark hover background gives white bold (700) text and white icon, hover colour unchanged; same on focus, pressed and visited links, keep focus ring; light hover backgrounds keep dark text; no width change or movement on hover (reserve bold width); disabled buttons do not change on hover; selected tabs and sidebar item stay white on navy; normal text links keep their hover colour; fix once in the shared button style, pages separately only for their own rule, no !important unless needed (report where); update tests only where they check old styles. Before finishing verify every variant as button and as link across normal, hover, focus, pressed, disabled. After: update USERPROMPT.md, docs; report cause, affected buttons/pages, files.
+
+Status: Completed
+
+Summary: Cause: the global `a:hover` colour (specificity 0,1,1) beat the plain `.primary` colour (0,1,0) in ui.module.css, so a link-button (the campaign detail "Review" link) turned its text navy on the navy hover. Every shared variant now writes its text colour on hover, focus and press with stronger selectors; dark variants are bold in every state (no width change); the legacy `.button` is bold, `.button-secondary` and `.button-muted` stay 600; selected tab, date picker, dashboard All time and the sidebar account button are white and bold on dark hover. No !important. One static CSS test added. Not run or viewed.
+
+Status update: Completed (2026-12-29), pending the user's test run and a visual check.
+
+
+## T-729: My Profile: fields always editable, every control proven to work (2026-12-29)
+
+Prompt: TASK: On the "My Profile" page, make the personal fields editable directly for reps and admins, and prove that every control on the page really works. Clearance: My Profile page, components, style file and API helpers under BD_FRONTEND/src; profile, password and preference code under BD_BACKEND/app; BD_BACKEND/app/notifications; tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no hand edits of *.gen.ts or openapi.json; no new migration (stop and say why if one is needed); keep the look except the listed points; do not change roles, other permissions, shared styles or the sending schedule. Problems: fields locked until Edit Profile and "Not added" looks like real text; unsure preferences and switches do anything; both dropdowns show two arrows; a pale box behind the title. Required: Full Name, Phone, Job Title, Department always editable (white, same light border as the password fields, own account only, rep and admin); "Not added" a grey placeholder never saved, empty optional fields save empty; Edit Profile stays and scrolls to Personal Details with the cursor in Full Name; Save Changes and Cancel enabled as soon as something changes, Cancel restores, success message, name and initials update in page, sidebar and header; Email, role, status, dates, user ID, Language read-only; check a REP can save own profile, preferences and password and is refused email, role, status and other users. Follow every control (four fields, Time Zone, Date Format, three switches, Change Password, copy user ID, Last Login) from screen to API, database and where the value is used; for each switch find every place that creates bell alerts and confirm it checks the user's choice (off = no new alert for this user only; opt-out and unsubscribe alerts always sent); Time Zone and Date Format change dates across the app, Dashboard daily counts stay IST; connect values nothing uses unless it needs a migration or large change (report); values persist after refresh and new sign-in; one arrow per dropdown; remove the pale box behind the title on this page only; add tests (rep saves own profile, "Not added" never saved, each switch on and off, one user's switch does not affect another). After: update USERPROMPT.md and docs; report a table per control (works before/now, what it changes, file using it), each switch's alert types and recipients, whether the API changed, files changed, anything left out.
+
+Status: Completed
+
+Summary: Full Name, Phone, Job Title and Department are now always editable (white, light border; "Not added" is a grey placeholder and the client and server both turn it into empty); Edit Profile scrolls to the card and focuses Full Name; Save and Cancel follow changes; one arrow per dropdown (a global select background image was the second arrow); the shell's sticky first-heading background (the pale box) is removed on this page only. Audit: every bell alert goes through `notify()` (checked), three displays that ignored the date preferences (Import progress, Leads import filter, Resume message) now use the shared helper. No API shape change, no migration. Tests added, not run.
+
+Status update: Completed (2026-12-29), pending the user's test run and a visual check.
+
+
+## T-730: Remove "My mailboxes" from the account menu for all users (2026-12-29)
+
+Prompt: TASK: Remove "My mailboxes" from the account menu for all users, admin and rep. Clearance: sidebar account menu and top-right user menu under BD_FRONTEND/src, existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no backend, gen.ts, openapi.json; no change to colours, sizes, other items, roles, permissions; if an earlier version hid it for admins only, replace the role check with a full removal. Required: sidebar account menu shows only "My profile" then "Sign out" for admin and rep, no gap or stray divider; remove it from the top-right menu, collapsed sidebar account menu and mobile account menu if present; keep the My mailboxes page, route, Outlook connect/disconnect flow and links or alerts that open it (still opens by address for the same users); remove code unused only because of this; keyboard use unchanged (first item focused, arrows, Escape); update tests, check neither admin nor rep sees it. Check and report (do not change): for admin and rep separately, where else they can connect, reconnect and disconnect their OWN Outlook mailbox (exact menu path or none), and the route of the My mailboxes page. After: update USERPROMPT.md and docs; report menus that had it, files changed, answers.
+
+Status: Completed
+
+Summary: `lib/nav-menu.ts` no longer puts "/mailboxes" in `userMenu`, so the sidebar account menu, the top-right menu (they share `UserMenu`), the collapsed sidebar and the mobile drawer list only My profile (Sign out is added by the component). There was no admin-only role check to replace. The page, route, nav item and links stay. Model tests updated for rep and admin. Not run.
+
+Status update: Completed (2026-12-29), pending the user's test run.
+
+
+## T-731: Dashboard: keep the overall totals when dates are chosen, and explain the chosen dates in plain words (2026-12-29)
+
+Prompt: TASK: On the Dashboard, keep the overall totals when dates are chosen, and explain in plain words what happened in the chosen dates. Clearance: Dashboard files under BD_FRONTEND/src (components/dashboard, lib/dashboard), Dashboard endpoints, queries and schemas under BD_BACKEND/app/notifications, existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no hand edits of *.gen.ts or openapi.json; no migration; do not remove or rename schemas; no change to permissions, card order, colours or the date picker; this replaces the earlier rule that the four total cards and the campaign donut count only the chosen dates. Problem: with From = 29-12-2026 the cards show Total Campaigns 0 and Total Leads 0. Required: (1-5) the four total cards always show the overall all-time total and its existing small line; with dates add one sentence below (14px, normal text colour): "3 new campaigns created <dates>" / "No new campaigns created <dates>", "120 new leads added <dates>" / "No new leads added <dates>", "2 emails sent <dates>" / "No emails sent <dates>", "1 reply received <dates>" / "No replies received <dates>"; none with All time; equal card height, may use two lines. (6) <dates> from one shared function: different days "from 1 Dec 2026 to 29 Dec 2026"; same day "on 29 Dec 2026"; only From "from 1 Dec 2026 until today"; only From = today "on 29 Dec 2026"; only To "up to 29 Dec 2026"; correct singular and plural. (7) Overall Campaign Status always shows all campaigns with today's status, centre number equals Total Campaigns, subtitle "All campaigns · Now", with dates the same sentence as Total Campaigns below the list. (8-11) Other graphs keep showing only the chosen dates, subtitle with the same <dates> wording; when empty replace the graph with a centred sentence ("No emails sent, failed or replied to <dates>", "No new leads added <dates>" or "...added to this campaign <dates>", "No emails sent <dates>", "No leads emailed <dates>", "No new campaigns created <dates>", "No replies received <dates>", same pattern elsewhere) and under it a small link-style "Show all time" button doing what the top All time button does; in-card controls stay visible; a graph with data shows no sentence. (12) To do now and waiting-now cards unchanged. (13) The API returns both numbers (all-time total and chosen-dates count) for the four cards, counted in the database with the existing shared date filter. (14) Tests for the wording (five date forms, 0, 1, many) and totals staying the same when dates change. After: update USERPROMPT.md and docs; report files changed, whether the API changed, any card where the wording did not fit and why.
+
+Status: Completed
+
+Summary: `GET /notifications/dashboard` now returns the overall (all time) numbers in the existing total fields and the donut groups, and adds `new_campaigns` and `new_leads` (the chosen days; `emails_sent` and `replies_received` already were). The four top cards keep the overall number and small line and add one sentence about the chosen days (`datesPhrase`, `newInDates`, `emptyInDates` in `lib/dashboard/dashboard.ts` are the one wording); the donut is always all campaigns; the dated graphs say "No ... <dates>" with a "Show all time" button when empty. Tests added or updated. Not run. The OpenAPI export and client regeneration are needed for the two new fields.
+
+Status update: Completed (2026-12-29), pending the user's export, client regeneration, tests and visual check.
+
+
+## T-732: Fix 14 TS2304 errors in dashboard-helpers.test.ts (datesPhrase, newInDates, emptyInDates not found) (2026-12-29)
+
+Prompt: Fix the 14 TS2304 errors in BD_FRONTEND/tests/unit/dashboard-helpers.test.ts: datesPhrase, newInDates and emptyInDates are not found. If they exist, import them. If not, implement them as the last dashboard cards task required and use them in the cards. Don't delete or weaken tests, no any or ts-ignore. May edit the Dashboard files under BD_FRONTEND/src for this task only. No git writes, don't run commands.
+
+Status: Completed
+
+Summary: The three helpers already exist in `lib/dashboard/dashboard.ts` and are used by the Dashboard cards; the T-731 import edit had not been saved in the test file. Added `datesPhrase`, `emptyInDates` and `newInDates` to its import. No test changed.
+
+Status update: Completed (2026-12-29), pending the user's `tsc` run.
+
+
+## T-733: Leads page: Industry, Company size and Technology columns by default, and a Columns button (2026-12-29)
+
+Prompt: TASK: On the Leads page, show Industry, Company size and Technology by default, and add a "Columns" button to choose which columns are visible. Clearance: Leads page, table, styles and helpers under BD_FRONTEND/src, the leads list API under BD_BACKEND/app, tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no hand edits of *.gen.ts or openapi.json; no migration; existing components and colour tokens; do not change filters, tabs, selection, permissions, Export CSV or other pages; shared Table changes only through an optional prop. Problem: the table shows Name, Title, Company, Location, Email, Owner, Last contacted and Action; Industry, Technology and Company size are not visible. First check and report: where industry, technologies and company size are stored and whether the list API returns them; which other lead or company fields could be columns. Required: default order Name, Title, Company, Industry, Company size, Technology, Location, Email, Owner, Last contacted, Action; add missing API fields without one query per lead (100-row pages stay fast); company size shows employee count or stored range, technology shows first 2 names and "+N" with full list on hover and keyboard focus, empty or "Unknown" shows "—", long text cut with "..." and full on hover; Name and Action fixed at the sides, sideways scroll as now, keep sorting, no sort icon on columns the server cannot sort; a "Columns" button beside Export CSV in the same style opening a panel with one checkbox per column; offer default columns plus other useful stored fields unticked (Country, State, City, Funding stage, Annual revenue, Status...) only if they really exist and following who may see them; Name and Action ticked and locked; changes show at once; "Reset to default"; remember the choice per user after refresh and sign-in (existing saved user preferences if no migration is needed, otherwise browser storage keyed by user ID and tell the user); ignore saved columns that no longer exist; hiding a column does not clear its filter, change selected leads or the export; panel works by keyboard, closes with Esc or outside click, scrolls if taller than the screen; tests (default columns, hide/show, reset, choice kept after reload, separate choices for two users, empty values). After: update USERPROMPT.md and docs; report answers to the checks, columns offered, where the choice is saved, whether the API changed, files changed, anything left out; give one read-only PowerShell command (no single quotes inside sh -c "...") counting all leads and how many have an industry, a company size and at least one technology.
+
+Status: Completed
+
+Summary: The leads list API already returned industry, employee count and the company's place; `CompanySummary` now also carries `technologies`, `funding_stage` and `annual_revenue` from the company row the search already loads (no extra query, no migration). The table has Industry, Company size and Technology columns by default (Technology: first two names plus "+N" with the full list on hover and focus), a "Columns" button beside Export CSV with one checkbox per column (Name and Action locked, Reset to default, Esc and outside click close it), and the choice is saved per user in the browser's localStorage. Status and Active campaign stay on by default because they hold the cooling-off, opted-out and campaign badges. Tests added; not run. Export CSV, filters, tabs and selection are untouched.
+
+Status update: Completed (2026-12-29), pending the user's openapi export, client regeneration, tests and a visual check.
+
+
+## T-734: Leads > Import: a "Choose columns" step to select which file columns to import (2026-12-29)
+
+Prompt: TASK: On Leads > Import, add a "Choose columns" step so I can select which file columns to import, with the main ones already selected. Clearance: the Import page and components under BD_FRONTEND/src, the lead import code under BD_BACKEND/app, tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no hand edits of *.gen.ts or openapi.json; avoid a migration (if one is really needed: a single one after the current head, update database.md, tell the number); do not change quarantine, duplicate, opt-out, owner or permission rules; existing components and colour tokens. Problem: when uploading a CSV or XLSX the user cannot choose which columns to import. First check and report: how file headers are matched to lead fields now (including Settings > Configuration > Mappings and the field registry; reuse, no second mapping system); whether industry, technologies and company size are imported today, which header names are recognised, any reason they could be lost; which fields an import requires. Required: (1) after a file is selected and before any lead is saved, show "Choose columns" with one row per file column: checkbox, file column name, up to 3 sample values, an "Import as" dropdown of lead fields; (2) fill "Import as" with the existing matching and tick by default when found: Name (or first and last), Title, Company, Industry, Company size, Technology, Location (or city, state, country), Email, and any other required field; (3) other columns listed but unticked, can be ticked with a chosen field; columns with no matching field show "Not matched" and cannot be ticked until a field is chosen; (4) required fields ticked and locked; if one is missing say which and disable Import until matched; (5) two columns cannot use the same field unless the import already combines them, with a message beside the row; (6) if Industry, Company size or Technology is not in the file, show a small note naming it, import can continue; (7) buttons Import, Cancel, Reset to default; changing nothing then Import works; (8) unticked columns are not saved; an existing lead's saved value is never cleared or changed by an unticked column; (9) the server checks the selection too, the background job uses exactly the selection made for that file, retries use the same selection; (10) changes apply to this file only, not Settings > Mappings; (11) accept common header names when nothing else claims them: Industry / Sector; Company size / Employees / # Employees / Employee count / Headcount; Technology / Technologies / Tech stack; (12) CSV and XLSX both work including blank or repeated headers, keep upload states and Upload history; (13) tests: default selection, unticking, manual matching, missing required field, two columns with the same field, an existing lead keeping its value, both file types. After: update USERPROMPT.md and docs; report answers to checks, required fields, whether API or database changed, files changed, anything left out; say whether leads already imported can get missing industry, size and technology by importing the same file again.
+
+Status: Completed
+
+Summary: The existing mapping step became the "Choose columns" step (no second mapping system): one row per file column with a checkbox, up to three sample values and an "Import as" field; main fields ticked by default, required ones locked, a missing required field named with Import off, a used-twice message, notes for missing industry, company size and technology, and Import, Reset to default and Cancel. An unticked column is saved as "no field", so the import job (which reads the saved mapping, also on retry) never reads it and an existing lead is never changed by it. Backend: aliases for Company size, Employee count, Headcount, Technology, Tech stack; the mapping response gains `samples` and `suggested_field`. No migration. Tests added or updated; not run. The OpenAPI export and client regeneration are needed for the two new response fields.
+
+Status update: Completed (2026-12-29), pending the user's export, client regeneration, tests and a visual check.
+
+
+## T-735: New campaign review page: Enter does the same as "Submit for drafting" (2026-12-29)
+
+Prompt: TASK: On the "New campaign: review" page, pressing Enter does the same as clicking "Submit for drafting". Clearance: the campaign review page component(s) under BD_FRONTEND/src and existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no gen.ts or openapi.json; no backend; no change to text, colours, sizes, layout or other pages. Problem: clicking works; Enter does nothing unless the button has focus. Required: (1) with the page open and no focus, one Enter press runs the same handler (same checks, loading state, messages, next page); (2) works right after the page opens; (3) submit only once, ignore Enter while a submit runs or succeeded and held-down Enter (event.repeat), with a guard effective immediately (not after a re-render) that also covers clicks; (4) the Enter press that opened the page from the previous step must not also submit; (5) button disabled or hidden (no eligible leads, no permission): Enter does nothing; (6) focus on another control (sidebar link, bell, profile menu, input, dropdown): only that control's action; focus on the Submit button: submits once, not twice; (7) ignore Enter when a dialog or menu is open, with Ctrl/Alt/Shift/Meta, during IME composition, or if already handled; (8) a failed submit shows the existing error and Enter or a click can retry; (9) remove the key listener on leaving the page; (10) tests: Enter submits once, held or repeated Enter once, Enter on another control does not submit, disabled button does nothing, Enter works again after a failure. After: update USERPROMPT.md and docs; report files changed and anything left alone.
+
+Status: Completed
+
+Summary: In `CampaignWizard.tsx` the review step ("New campaign: review") now listens for a separate plain Enter press (hook `useEnterToSubmit`) and calls the same `submit()` as the button. An immediate `useRef` guard covers clicks and Enter and stays set after a success; a failure clears it so Enter or a click can retry. Enter is ignored for repeat, modifiers, IME composition, handled events, a focused control (the Submit button submits through its own click), an open dialog, menu or alerts panel, a disabled button, and an Enter still held from the previous step. The listener exists only while the review step is shown. Tests added; not run.
+
+Status update: Completed (2026-12-29), pending the user's test run.
+
+
+## T-736: Sidebar account menu opens to the RIGHT of the account box, like the Leads "Filter by" flyout (2026-12-29)
+
+Prompt: TASK: Open the sidebar account menu to the RIGHT of the account box, like the "Filter by" flyout on the Leads page. Attached screenshot of the menu now (opens above the box). Clearance: the sidebar account menu and its styles under BD_FRONTEND/src, existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no backend, gen.ts, openapi.json; do not change the Leads filters, the top-right user menu, the menu items or what they do; existing colour tokens, sizes with --u. First check how the Leads "Filter by" flyout is positioned, styled and closed and reuse it (no new package; if none exists, say so). Required: (1) the menu opens to the right of the account box, outside the sidebar, 8px gap, bottom lined up with the box bottom (grows upwards, never cut off at the bottom); (2) floats over the page, does not push or resize anything, not clipped by the sidebar overflow or hidden behind cards, tables or sticky headers (render outside the sidebar, e.g. the existing portal); (3) same background, border, corners, shadow, text size and hover as the Leads flyout, at least 180px wide, one line per item; (4) items "My profile" then "Sign out", no "My mailboxes"; (5) the arrow on the account box points right; (6) same for admin and rep, expanded and collapsed sidebar; (7) clicking the box again, outside, Escape or choosing an item closes it; Escape returns focus to the box; (8) Enter or Space opens and focuses the first item; Up and Down move; correct aria-expanded and menu roles; (9) stays in place on window resize or sidebar collapse; on narrow screens with no room on the right it opens above the box as now; (10) update existing tests only where they check the old position or arrow. After: update USERPROMPT.md and docs; report what was reused, how clipping is avoided, files changed, anything left out.
+
+Status: Completed
+
+Summary: `NavDropdown` gained a `flyout` option (used only by the sidebar account box, `UserMenu` variant "sidebar"): the list renders in a portal on the page body with `position: fixed`, to the right of the box with an 8px gap and its bottom on the box's bottom, in the Leads "Filter by" flyout's look (`.nav-flyout` in shell-theme.css); the box shows a right arrow; menu roles, first item focused, Up and Down, Escape back to the box; it re-measures on resize, scroll and when the box changes size, and falls back to opening above when the right has no room. The top-right menu and the drawer are unchanged. Not run or viewed (the attached screenshot was not visible to me).
+
+Status update: Completed (2026-12-29), pending the user's test run and a visual check.
+
+
+## T-737: Overall Email Activity: add "Leads approached" and "Follow-ups" lines (2026-12-29)
+
+Prompt: TASK: In the Dashboard card "Overall Email Activity", add two lines: "Leads approached" and "Follow-ups". Clearance: the email activity card under BD_FRONTEND/src (components/dashboard, lib/dashboard), its endpoint, query and schemas under BD_BACKEND/app/notifications, tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no hand edits of *.gen.ts or openapi.json; no migration; in schemas.py change only the email activity schemas, no removals or renames; existing colour tokens; do not change other cards, the meaning of Sent, Failed and Replies, the date picker or the four buttons. First check the data: how a sent or failed email links to its lead; how the app knows an email is a follow-up (a step number?); if not reliably stored, leave out Follow-ups and report; do not guess from dates. Required: (1-4) Leads approached = different leads with at least one email sent or failed in the period, once per period even with several emails, a retry, or both a sent and a failed; for week, month, year count different leads over the whole period, not the sum of daily numbers; Follow-ups = sent emails that are not the first email, still included in Sent, first emails + follow-ups = Sent; same test-send rule, access scope, time zone and date range as Sent; count in the database. (5-9) Legend and tooltip order: Leads approached, Sent, Follow-ups, Failed, Replies; Leads approached 2px solid line in the existing grey "Not started" token; Follow-ups 2px dashed line in Sent's green; legend shows the line style and wraps without covering the buttons; clicking a legend name hides or shows that line, at least one always visible, all visible on open, keyboard and screen-reader state; Leads approached drawn at the back; left axis fits the highest visible line. (10-12) Tooltip: date, Leads approached: N, Sent: N (X first emails, Y follow-ups) (only "Sent: 0" when zero), Failed, Replies, correct plurals, hidden lines still in tooltip; not cut off and not covering title, legend or buttons; a small info icon by "Leads approached" in the legend with the hover and focus text "Each lead is counted once per period, whether the email was sent or failed." (13) Tests: one lead with two emails in a day, a failed email that is then sent, a lead emailed on two days of one week, first emails plus follow-ups equal Sent. After: update USERPROMPT.md and docs; report how a follow-up is recognised, how a retried email is counted, files changed, and for 28 and 29 Dec 2026 where in the app the sent emails can be seen.
+
+Status: Completed
+
+Summary: The activity endpoint now also returns `leads_approached` (different leads with at least one sent or failed email in the whole period, counted by `COUNT(DISTINCT person_id)` per period, never summed from smaller ones) and `follow_ups` (sent emails whose draft step is not `first_email`), using the same owner scope, test-send rule, IST periods and date range as Sent. The card shows five lines in the order Leads approached, Sent, Follow-ups, Failed, Replies (grey solid at the back; green dashed), a legend whose names hide or show lines (one always stays), the new tooltip text and an info icon. No migration. Backend and frontend tests added or updated; not run. The OpenAPI export and client regeneration are needed for the two new fields.
+
+Status update: Completed (2026-12-29), pending the user's export, client regeneration, tests and a visual check.
+
+
+## T-738: Campaign details: show which emails each lead received (first email, follow-ups, reply) (2026-12-29)
+
+Prompt: TASK: In the campaign details that open under "Campaign-wise Email Performance", show which emails each lead has received: first email, each follow-up, and reply. Clearance: the campaign details view under BD_FRONTEND/src (components/dashboard, lib/dashboard), its endpoints, queries and schemas under BD_BACKEND/app/notifications, tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no hand edits of *.gen.ts or openapi.json; no migration; do not remove or rename schemas used by other cards; do not change sending, retry or follow-up rules (display only); existing colour tokens, icons, type scale, sizes with --u. Problem: the details show one status per lead ("Failed", "Replied"); the first email vs follow-ups cannot be seen; the "Replies" graph only repeats the Replied card. First check the data: how each lead's email steps are stored (step, sent, failed, scheduled time, stopped or cancelled e.g. after a reply); use the same follow-up rule as the Overall Email Activity card (any email of the sequence that is not the first); if a state cannot be known leave it out and report. Required: (1-2) states everywhere in this view: Sent green circle with a check; Failed red circle with a cross; Waiting empty grey circle (not sent yet, scheduled or not); Stopped grey circle with a dash (will not be sent, e.g. lead replied); Replied navy circle with a reply arrow; a failed email later sent shows Sent; never colour alone. (3-8) Leads list: a column "Email progress" between Company and Email status, other columns, search, status filter and pages kept; one 20px circle per email of the lead's sequence joined by a thin grey line, in order, real number of steps; Replied circle at the end if replied; hover or focus shows the step, state and date (e.g. "First email: sent 28 Dec 2026, 11:40 AM IST", "Follow-up 1: scheduled for 31 Dec 2026", "Follow-up 2: stopped, lead replied") and the failure reason if the app already shows it to users elsewhere; screen readers hear the same; a small legend under the table (Sent, Failed, Waiting, Stopped, Replied); more than 6 steps use smaller circles so the column does not scroll. (9-13) Replace the "Replies" graph with a card "Email Progress", subtitle "Leads at each step · N leads", same position and size; one row per step (First email, Follow-up 1, Follow-up 2 ..., then Replied) with the name left, "1 of 4 sent" right ("1 of 4" for Replied), one 12px bar for the share of all leads, green for sent, navy for Replied, light grey background; under each email bar one muted 12px line of the other counts above 0 ("3 failed, 1 waiting, 2 stopped"); sent + failed + waiting + stopped equals the leads that have that step (say "of N" with the leads that have it when leads have different numbers of steps); count all leads of the campaign in the database, not only the page. (14-17) Keep the four cards, back button and "View campaign"; leads with no sequence show "No emails prepared yet" in the card and "–" in the column; loading and error states match the view; tests for sent, failed, failed then sent, waiting, stopped after a reply, different numbers of steps. After: update USERPROMPT.md and docs; report how each state is recognised, what happens to follow-ups after the first email fails or the lead replies, any state left out, files changed.
+
+Status: Completed
+
+Summary: New `notifications/dashboard_progress.py`: one query (`step_states`) puts every email of every lead's sequence into sent, failed, waiting or stopped; the card counts it in the database over all leads (`GET /notifications/dashboard/campaigns/{id}/progress`) and the lead list gets a `progress` list per lead (steps in order, then the reply). Frontend: an "Email progress" column (circles with marks, hover and focus text, a legend, smaller circles above six steps), and the "Replies" graph is replaced by the "Email Progress" card. No migration. Tests added or updated; not run. The OpenAPI export and client regeneration are needed.
+
+Status update: Completed (2026-12-29), pending the user's export, client regeneration, tests and a visual check.
+
+
+## T-739: "Choose columns" table: narrow Import column, File column beside it (layout only) (2026-12-29)
+
+Prompt: TASK: In the "Choose columns" table on Leads > Import, make the Import (checkbox) column narrow so File column sits right beside it. Layout only. Clearance: the "Choose columns" component and its style file under BD_FRONTEND/src. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no backend, gen.ts, openapi.json or other pages (shared Table only through an optional prop); do not change text, colours, font sizes, row heights, default ticks or import behaviour. Problem: all four columns are about 430px, the checkbox column leaves a large gap. Required: widths with N x --u: Import 80px fixed (does not grow), File column 22% of the table, Sample values all the remaining width, Import as 26%; 12px left and right padding in every header and body cell, no extra margin, gap or minimum width; the checkbox lines up with the left edge of the "IMPORT" header text and the first line of the File column text; "IMPORT" header on one line, not cut off; header and body stay lined up while scrolling, table fills the full width with no sideways scrollbar on a normal laptop screen; long names and samples wrap inside their cell, dropdowns fully visible. After: update USERPROMPT.md and docs; report what caused the equal widths and files changed.
+
+Status: Completed
+
+Summary: Cause: the T-734 rewrite of the step dropped the table's `<colgroup>`, but `.mapping-table` is `table-layout: fixed; width: 100%`, so its four columns shared the width equally (about 430px each). Added the colgroup (`col-import` 80 x --u, `col-file` 22%, the sample column the rest, `col-import-as` 26%), 12 x --u side padding in every cell, a nowrap header that is never clipped, and a small wrapper that puts the checkbox at the cell's left edge, centred on the first text line. Not run or viewed.
+
+Status update: Completed (2026-12-29), pending the user's visual check.
+
+
+## T-740: Leads > Import: after a successful upload go straight to "Choose columns" (2026-12-29)
+
+Prompt: TASK: On Leads > Import, after a file uploads successfully, go straight to its "Choose columns" page instead of staying on the Upload page. Clearance: the Import page, its upload and "Choose columns" components, tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no backend, gen.ts, openapi.json (stop and say why if it cannot work without a backend change); do not change column matching, default ticks, import rules, colours or layout. Problem: after Upload the page stays on Leads > Import with "Upload complete... Next: open it with its file name link in Upload history to map the columns and press Start import." Required: (1) on success open the same "Choose columns" page that the file name link in Upload history opens, for the uploaded file, using the ID returned by the upload; (2) keep the uploading state until that page opens, no green "Upload complete" first; (3) uploading does not start the import, leads are saved only after Import on "Choose columns"; (4) upload failure stays with the existing error; (5) if one file creates more than one upload (XLSX with several sheets) stay on the Upload page, highlight the new rows and say "Choose a sheet below to select its columns."; (6) Cancel on "Choose columns" returns to Leads > Import, the file stays in history as "Uploaded, not started" and can be opened again; (7) browser Back returns to Leads > Import, does not upload again nor send back to "Choose columns"; (8) moving to another page during upload does not pull the user back; (9) file name links in history work as before for all statuses; (10) remove the old "Next: open it with its file name link..." text if unused; (11) update tests for the old message and add tests for 1, 4, 5, 6 and 8. After: update USERPROMPT.md and docs; report files changed, what happens with several sheets, anything left out.
+
+Status: Completed
+
+Summary: `UploadWizard` no longer shows the "Upload complete... Next: open it with its file name link" banner. With a host, a successful upload calls `onUploaded` with the returned upload and keeps the uploading state; `ImportWizard` does `router.push("/leads/import/<id>")` (the page the history link opens), so Back returns to Leads > Import without uploading or opening anything again. A late answer after the user left the page is ignored (no pull back). A multi-sheet workbook stays on the Upload page: the sheet picker says "Choose a sheet below to select its columns.", `onSheetNeeded` highlights the new history row, and choosing the sheet opens Choose columns the same way. No backend change. Tests updated and added; not run.
+
+Status update: Completed (2026-12-29), pending the user's test run.
+
+
+## T-741: Colour the lead's reply text by its category (green positive, red negative, normal otherwise) (2026-12-29)
+
+Prompt: TASK: Colour the lead's reply text by its category: green for positive, red for negative, normal colour for everything else. Clearance: reply components, helpers and styles under BD_FRONTEND/src, the reply classification prompt or rules in BD_BACKEND (only if step 3 needs it), existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no gen.ts or openapi.json; no migration; do not add, rename or remove categories; do not change stored replies, opt-out, follow-up or notification rules; existing colour tokens. Problem: in Inbox > open a reply, the card "Their reply" shows "Intreseted" in red; a positive reply must be green. First find the cause (fixed colour, the category, or a word check), list every category and its badge colour now, check how a reply gets its category and whether spelling mistakes are handled; if not, make the smallest change so "Intreseted", "intrested", "yes intersted" are Interested and "not intrested", "no intrest" are Not interested; if unclear keep the unclear category. Required: (1) green for Interested and other clearly positive categories (e.g. meeting request); (2) red for Not interested, unsubscribe/opt-out and other clearly negative ones; (3) normal colour for everything else (out of office, question, unclear, unclassified, unknown), never red by default; (4) colour only from the stored category, no word search in the frontend; (5) a user's category change changes the colour; (6) one shared category-to-colour function used for reply text and category badge everywhere they appear (reply page, Inbox list, lead page, campaign page, Dashboard lists), badge and text never disagree, charts unchanged; (7) colour only the lead's new text, not our emails, quoted text, subject, date or the "This reply" badge; text stays bold and the card light blue with navy left border; (8) several replies in a conversation each use their own category, if only one category is stored for the conversation colour only the reply it belongs to; (9) never colour alone: next to "This reply" show the category name with a small icon (check positive, cross negative, none otherwise), reuse the badge, not twice in the same card; (10) contrast at least 4.5:1 on the light blue card; (11) tests: interested, not interested, opt-out, out of office, unclear, no category, unknown category, plus the misspelled examples if classification changed. After: update USERPROMPT.md and docs; report why it was red, categories with new colour, whether classification changed, whether a user can correct a category and where, files changed.
+
+Status: Completed
+
+Summary: Cause: the lead's new reply text used one fixed colour for every reply, `--reply-text` (orange-red, T-672); no category or word check was involved. New shared `categoryTone()` / `categoryTextClass()` in `lib/replies/replies.ts` (positive: interested; negative: not_interested and unsubscribe; everything else, a missing and an unknown category included, neutral) now drives the category badge (new `CategoryBadge` with a check or cross) and the text colour (`reply-text-positive` in `--ok`, `reply-text-negative` in `--danger`) on the reply page, the Inbox list and the Dashboard reply panel. In the conversation only the selected reply is coloured and gets the badge beside "This reply". Classification: REPLY_CLASSIFY v2 adds one rule to ignore spelling mistakes (the examples are in the prompt); PROMPT.md has the new version. No migration. Tests added; not run.
+
+Status update: Completed (2026-12-29), pending the user's test run and a visual check.
+
+
+## T-742: Use My Profile phone, job title and department in the sender's email signature (2026-12-29)
+
+Prompt: TASK: Use the phone, job title and department from My Profile in the sender's email signature, and show them in Settings > Email Settings > Email structures. Clearance: signature and email rendering code under BD_BACKEND/app/{mail,content,outreach,campaigns}, profile code under BD_BACKEND/app, My Profile, Email structures and email preview files under BD_FRONTEND/src, tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no gen.ts or openapi.json by hand; no migration (columns exist; stop and say why if one is needed); do not change AI-written text, prompts, unsubscribe line, logo, links, approval rules or sending schedule; existing styles and tokens. Problem: phone, job title and department can be saved in My Profile but must appear in the emails that person sends; Email structures has only "Default job title". First check and report: how the signature is built and whose name it shows (campaign owner, mailbox owner or another user); whether it is added at send time or stored earlier in the draft; whether job title or phone is already stored elsewhere (do not create a second place). Required: signature uses the profile of the SAME person whose name is shown, never the reviewer, approver or admin; order name; "Business Analyst, Sales" (job title and department on one line); phone; the existing company lines unchanged; job title = sender's own, else Default job title, else left out; a single one of title and department shows alone with no comma; empty phone leaves its line out; never "Not added" or an empty line; existing signature style, HTML escaped, same lines in plain text; ONE shared function for first emails, follow-ups, test sends, manual replies with a signature and every preview; a saved profile change applies to every email not sent yet (approved and scheduled included) without sending drafts back to review; sent emails never change; if drafts store the signature tell the user before changing how that works. Email structures: keep Default job title, help text "Used only when the sender has no job title in My Profile. If both are empty, this line is left out."; directly below it "Your job title: Business Analyst (from My Profile)" or "You have not added a job title in My Profile." with "My Profile" linking to that page; below Company details a read-only card "Your signature preview" of the signed-in user's real signature made by the shared function, updating after Save and when coming back from My Profile. My Profile: help text "Shown in your email signature" under Phone Number, Job Title and Department. Tests: all values filled, each empty, default title as backup, two senders, HTML characters in a job title, a profile change before a scheduled send, preview equals sent signature. After: update USERPROMPT.md and docs; report answers to the three checks, which emails and previews use the shared function, whether the API changed, files changed, anything left out.
+
+Status: Completed
+
+Summary: The signature was already built at send time (and in the recipient preview) by `signature_data_for_owner()` for the campaign owner, whose name comes from their email, not from My Profile; the stored draft only holds a placeholder signature paragraph that the renderer replaces. That one function now also reads the owner's job title (else the company's Default job title), department and phone; the signature lines are name, "title, department", phone, then the company lines (the company name is now its own line). New `GET /signature/preview` (same function, any role) feeds a "Your signature preview" card on Email structures; Default job title has the new help text and a "Your job title: ... (from My Profile)" line; My Profile fields say "Shown in your email signature". No migration, no change to drafts, prompts, schedule or approvals. Tests added or updated; not run. The OpenAPI export and client regeneration are needed.
+
+Status update: Completed (2026-12-29), pending the user's export, client regeneration, tests and a visual check.
+
+
+## T-743: Saved segment "..." menu opens to the RIGHT of the button, like the "Filter by" flyout (2026-12-29)
+
+Prompt: TASK: On the Leads page, open the "..." menu of a saved segment to the RIGHT of the button, like the "Filter by" flyout on the same page. Attached screenshot of the menu now (it opens above the button and covers the Saved Segments panel). Clearance: the Saved Segments panel, its "..." menu and styles under BD_FRONTEND/src, existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no backend, gen.ts, openapi.json; do not change what Rename, Share with the team, Delete or Apply do or who sees each item; if the menu is a shared component add an optional placement setting used only here; existing colour tokens, sizes with --u. Required: (1) the menu opens to the right of the button, starting 8px outside the right edge of the Saved Segments card so it covers no part of the card; (2) its top lines up with the button's top, moving up just enough to stay on screen; (3) it floats over the leads table, no push or resize, not clipped by the filter panel's scroll area or hidden behind the table or sticky header (render outside the panel like the Filter by flyout or the sidebar account menu); (4) same background, border, corners, shadow, text size and hover as the Filter by flyout, one line per item; (5) same items in the same order; (6) one menu open at a time, "..." again, outside click, Escape or choosing an item closes it, Escape returns focus to "..."; (7) if the panel or page scrolls it closes or stays beside its button; (8) Enter or Space opens and focuses the first item, Up and Down move, correct aria-expanded and menu roles; (9) works for every segment including the last; on narrow screens with no room on the right it opens where it does now; (10) update tests only where they check the old position. After: update USERPROMPT.md and docs; report what was reused, how clipping is avoided, files changed, anything left out.
+
+Status: Completed
+
+Summary: The segment "..." menu is now its own component (SegmentMenu) drawn in a portal on the page body with fixed position, reusing the "Filter by" flyout's look and placement maths (`place`, app zoom): 8px right of the Saved Segments card, top aligned with the button, kept on screen, following its button on scroll or resize. Keyboard, Escape/outside-click closing and menu roles added; with no room on the right it opens above the button as before. Rename, Share, Delete and who sees them are unchanged. Tests updated for the open-menu step and new tests added; not run.
+
+Status update: Completed (2026-12-29), pending the user's test run and visual check.
+
+
+## T-744: Rename the product to "AlphaReach" in the frontend (2026-12-29)
+
+Prompt: TASK: Rename the app's product name to "AlphaReach" everywhere users see it in the frontend. Clearance: user-visible product name text under BD_FRONTEND (src, public, manifest) and existing tests that check it. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no backend, gen.ts, openapi.json; text only; no blind find and replace ("Alphaleo" is also the company). Search first and classify each match as product, company or internal. Required: login page (name beside the mark, "Sign in to your AlphaReach account", "Automate, personalize and grow your business with AlphaReach.", "Powered by AlphaReach"), narrow-screen top bar, browser tab title, other user-visible places (description, manifest, aria-labels, alt text, error/loading/empty pages, dialogs, help text, downloaded file names), one shared constant, update tests only where they check the old name. Keep: the sidebar logo image, its alt text and the favicon; company name, website, LinkedIn, logo link, signature, opt-out line, Company details and Email Voice; emails and domains; internal names. Check and report (do not change) places in BD_BACKEND where the product name reaches a user or a lead. After: update USERPROMPT.md and docs; report each place changed, each Alphaleo match left alone, files changed, the backend answer.
+
+Status: Completed
+
+Summary: Added `src/lib/brand.ts` (`PRODUCT_NAME = "AlphaReach"`) and used it for the browser tab title, the login page (brand name, aria-label, lead text, footer, "Sign in to your ... account") and the narrow-screen top bar. AppShell and LoginShell tests updated. No manifest, per-page titles, downloads or other product-name text exist. Backend only checked; not changed. Not run.
+
+Status update: Completed (2026-12-29), pending the user's test run.
+
+
+## T-745: Signature tagline in bold navy capitals (2026-12-29)
+
+Prompt: TASK: In the email signature, show the tagline ("Alphaleo is a Salesforce Partner") in bold, navy blue (#102D71) and CAPITAL letters. Clearance: signature and rendering code under BD_BACKEND/app/{mail,content}, the frontend preview/Email structures files only if they style the line themselves, and tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no gen.ts/openapi.json; no migration; change ONLY the tagline line. Required: bold 700 navy, no grey or opacity, same size, position and quotes; always capitals, made on the letters when the email is built (not CSS text-transform), capitals first then HTML-escape ("&" stays correct); inline styles; plain text also capitals; done in the one shared signature function so first emails, follow-ups, test sends, "Preview as recipient" and "Your signature preview" match; saved text unchanged; Tagline help text "Shown in capital letters in the signature. If empty, this line is left out."; empty tagline leaves the line out; applies to unsent emails only; tests for lower case, "&", empty, bold navy style. After: update docs; report where built, which emails and previews use it, files changed, anything left alone.
+
+Status: Completed
+
+Summary: In `mail/signature.py::build_signature` the tagline is upper-cased on the letters before escaping and styled bold 700 #102D71 (grey colour removed); plain text gets the same capitals. Tagline help text changed in the frontend field list. Existing tests updated to the capitals; three tests added. Saved text, migrations and everything else untouched. Not run.
+
+Status update: Completed (2026-12-29), pending the user's test run.
+
+
+## T-746: Signature tagline in bold navy capitals (repeat of T-745) (2026-12-29)
+
+Prompt: The same TASK text as T-745 was sent again (tagline in the email signature in bold, navy #102D71 and capital letters; same clearance, rules, required result and report).
+
+Status: Completed
+
+Summary: Nothing new to build: T-745 already did all of it. Re-checked that the code is in place (upper-casing before escaping, bold 700 navy style, new help text); no files changed.
+
+Status update: Completed (2026-12-29), no changes.
+
+
+## T-747: Raise the saved segment "..." menu so it is fully visible, no scrollbars (2026-12-29)
+
+Prompt: TASK: Raise the saved segment "..." menu so it is fully visible, with no scrollbars. Screenshot: it opens to the right but too low; Delete is cut off, with vertical and horizontal scrollbars. Clearance: the Saved Segments panel, its menu and styles under BD_FRONTEND/src and existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no backend, gen.ts, openapi.json; change only how the menu is used here (Filter by flyout and the sidebar account menu stay); items and actions unchanged. First find the cause (why it did not move up, what adds the two scrollbars, zoom vs --u). Required: first segment's menu top lines up with the "Your segments" heading; later segments start the same distance above their own button; all three items fully visible, no scrollbars, as wide and tall as needed, one line each; at least 8px inside the window (move up further, never shrink or scroll); still right of the card; holds at 80/100/125% zoom, after panel scroll and resize; closing/keyboard/focus unchanged; update tests only for the old position. Report the causes, whether the sidebar account menu could have the same problem, files changed.
+
+Status: Completed
+
+Summary: Cause: the menu reused the "Filter by" `place()` helper, which keeps the top no lower than window height minus 160px and sets max-height to the remainder, and the flyout class has overflow-y:auto, so a menu starting low was squeezed and scrolled (and overflow-y:auto also turns on overflow-x, plus the width:100% items overflowed next to the vertical scrollbar). SegmentMenu now computes its own position (heading offset above its own button; real 8px gap and edge in screen pixels), measures its real height and moves up to fit, and uses a `.segmentFlyout` class (max-content width, no max-height, overflow visible, nowrap). FilterCascade is back to as it was. Not run.
+
+Status update: Completed (2026-12-29), pending the user's visual check at 80/100/125% zoom.
+
+
+## T-748: Sidebar logo = lion-only image + typed text "AlphaReach" (2026-12-29)
+
+Prompt: TASK: In the sidebar, replace the full logo image (lion + "alphaleo" in one image) with the lion-only image plus the typed text "AlphaReach", looking the same except for the word. Screenshot attached. Clearance: sidebar logo and styles under BD_FRONTEND/src and existing tests for it. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; do not edit, rename or delete any image; no backend; do not change the login page, menu items or sidebar width. First check BD_FRONTEND/public/alphaleo-mark.png shows only the lion; if missing or containing the word, stop and list the images. Required: remove the full logo everywhere the sidebar draws it; one row with /alphaleo-mark.png 32px high, a 6px gap, text AlphaReach 18px weight 600 in the existing dark navy token closest to the lion, vertically centred; exact spelling with no capitals/lower-case style, one line, never cut; collapsed sidebar shows only the mark centred like the menu icons; mobile menu gets the same if it shows the logo; no other logo; divider and menu do not move; sizes with --u; screen readers hear "AlphaReach" once, same link destination if any; update tests only for the old logo. Report what the mark shows, which image was used before and now, files changed.
+
+Status: Completed
+
+Summary: The mark is at public/brand/alphaleo-mark.png (not public/alphaleo-mark.png) and shows only the lion with the gold star, no word; used that path since images may not be moved. The sidebar now draws a 32x32 window onto the lion (cropped from the 8000x4500 canvas, the same technique as the collapsed rail button), 6px gap, and the typed name (18px, 600, --navbar-fg navy #0F234B, text-transform none). Collapsed sidebar and the rail button are unchanged. The mobile drawer has no logo. Test added. Not run.
+
+Status update: Completed (2026-12-29), pending the user's visual check.

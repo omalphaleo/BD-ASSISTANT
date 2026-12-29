@@ -220,3 +220,13 @@ def test_output_model_rejects_app_labels() -> None:
     """ClassifierOutput itself refuses unclear and unclassified."""
     with pytest.raises(ValueError):
         ClassifierOutput(category=ReplyLabel.UNCLEAR, confidence=0.5)
+
+
+def test_the_prompt_tells_the_model_to_ignore_spelling_mistakes() -> None:
+    """Version 2 (T-741): typos such as "Intreseted" are judged by meaning, in both directions."""
+    from app.ai.classify import PROMPT_VERSION
+
+    assert PROMPT_VERSION == 2
+    for example in ("Intreseted", "intrested", "yes intersted", "not intrested", "no intrest"):
+        assert example in SYSTEM_PROMPT
+    assert "ignore spelling mistakes" in SYSTEM_PROMPT

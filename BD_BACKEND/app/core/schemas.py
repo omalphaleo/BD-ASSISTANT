@@ -5,9 +5,11 @@ object (which holds the password hash); the /auth and /users routes use the requ
 user schemas, and the OpenAPI schema uses ErrorResponse to document the 401 and 403 bodies.
 """
 
+import re
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
     BaseModel,
@@ -18,7 +20,11 @@ from pydantic import (
     model_validator,
 )
 
-from app.core.models import UserRole
+from app.core.models import (
+    PHONE_MAX_LENGTH,
+    PROFILE_TEXT_MAX_LENGTH,
+    UserRole,
+)
 from app.core.services import EMAIL_MAX_LENGTH
 
 # Matches the practical upper bound on what the Argon2 hasher should be asked to process.
@@ -74,14 +80,26 @@ class UserResponse(BaseModel):
     must_change_password: bool
 
 
+# How dates are written (users.date_format): "28 Dec 2026", DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD.
+DateFormatName = Literal["d_mon_yyyy", "dd_mm_yyyy", "mm_dd_yyyy", "yyyy_mm_dd"]
+# 7 to 15 digits; "+", spaces and hyphens are allowed around them (T-720).
+PHONE_ALLOWED_PATTERN = re.compile(r"^\+?[0-9][0-9 \-]*$")
+PHONE_MIN_DIGITS = 7
+PHONE_MAX_DIGITS = 15
+
+
 class SessionUserResponse(UserResponse):
     """The signed-in user plus the CSRF token of the current session (login and /auth/me).
 
     The frontend keeps the token in memory and sends it as X-CSRF-Token on every POST, PUT,
-    PATCH and DELETE except login (A8).
+    PATCH and DELETE except login (A8). It also carries what the shell needs on every page: the
+    display name (sidebar and header) and the date display preferences (T-720).
     """
 
     csrf_token: str
+    name: str | None = None
+    time_zone: str
+    date_format: DateFormatName
 
 
 class UserDetailResponse(UserResponse):
@@ -97,6 +115,25 @@ class UserDetailResponse(UserResponse):
     temp_password_expires_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class ProfileResponse(UserDetailResponse):
+    """The signed-in user's own My Profile data (GET and PATCH /users/me).
+
+    Adds the optional personal fields, the stored last login (None until the next sign-in after
+    migration 0053), the display preferences and the three bell-alert switches. Never includes
+    the password hash.
+    """
+
+    phone: str | None
+    job_title: str | None
+    department: str | None
+    last_login_at: datetime | None
+    time_zone: str
+    date_format: DateFormatName
+    notify_approval_requests: bool
+    notify_send_failures: bool
+    notify_system: bool
 
 
 class UserListItemResponse(UserDetailResponse):
@@ -148,6 +185,101 @@ class ChangePasswordRequest(BaseModel):
     new_password: Annotated[
         str, Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
     ]
+
+
+# The grey placeholder of the empty optional fields on My Profile. It is a hint, never a value: if
+# it ever reaches the server (a pasted or autofilled placeholder), it is stored as empty.
+NOT_ADDED_PLACEHOLDER = "not added"
+
+
+def _blank_to_none(value: str | None) -> str | None:
+    """Trim a text field; an empty one, or the "Not added" placeholder, becomes None."""
+    if value is None:
+        return None
+    trimmed = value.strip()
+    if not trimmed or trimmed.lower() == NOT_ADDED_PLACEHOLDER:
+        return None
+    return trimmed
+
+
+class UpdateProfileRequest(BaseModel):
+    """Body of PATCH /users/me: the fields a person may change about themselves (T-720).
+
+    extra="forbid" is what refuses role, status, email and id: any such key is a 422 (which
+    never echoes the value). Name is required; phone, job title and department are optional and
+    an empty value clears them.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: UserNameField
+    phone: Annotated[str | None, Field(max_length=PHONE_MAX_LENGTH)] = None
+    job_title: Annotated[str | None, Field(max_length=PROFILE_TEXT_MAX_LENGTH)] = None
+    department: Annotated[str | None, Field(max_length=PROFILE_TEXT_MAX_LENGTH)] = None
+
+    @field_validator("name")
+    @classmethod
+    def _name_is_not_the_placeholder(cls, value: str) -> str:
+        """Refuse the placeholder text as a name.
+
+        Raises:
+            ValueError: If the name is "Not added".
+        """
+        if value.strip().lower() == NOT_ADDED_PLACEHOLDER:
+            raise ValueError("name is required")
+        return value
+
+    @field_validator("phone", "job_title", "department")
+    @classmethod
+    def _trim(cls, value: str | None) -> str | None:
+        """Trim the text and turn an empty value into None."""
+        return _blank_to_none(value)
+
+    @field_validator("phone")
+    @classmethod
+    def _phone_shape(cls, value: str | None) -> str | None:
+        """Allow only +, digits, spaces and hyphens, with 7 to 15 digits.
+
+        Raises:
+            ValueError: If the phone has other characters or the wrong number of digits.
+        """
+        if value is None:
+            return None
+        digits = sum(character.isdigit() for character in value)
+        if not PHONE_ALLOWED_PATTERN.match(value) or not (
+            PHONE_MIN_DIGITS <= digits <= PHONE_MAX_DIGITS
+        ):
+            raise ValueError("phone must have 7 to 15 digits and only +, digits, spaces, hyphens")
+        return value
+
+
+class UpdatePreferencesRequest(BaseModel):
+    """Body of PATCH /users/me/preferences: display preferences and the three bell switches.
+
+    Sent together, so the screen saves them in one call. The time zone must be a real IANA name.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    time_zone: Annotated[str, Field(min_length=1, max_length=64)]
+    date_format: DateFormatName
+    notify_approval_requests: bool
+    notify_send_failures: bool
+    notify_system: bool
+
+    @field_validator("time_zone")
+    @classmethod
+    def _known_time_zone(cls, value: str) -> str:
+        """Require a name the server's time zone database knows.
+
+        Raises:
+            ValueError: If the name is not a known IANA zone.
+        """
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+            raise ValueError("unknown time zone") from None
+        return value
 
 
 class UpdateUserRequest(BaseModel):

@@ -18,7 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
-from app.core import services, user_services
+from app.core import profile_services, services, user_services
 from app.core.cookies import clear_session_cookie, set_session_cookie
 from app.core.csrf import csrf_token_for_session_token
 from app.core.dependencies import get_current_session
@@ -28,7 +28,10 @@ from app.core.permissions import Permission, public_route, require_permission
 from app.core.schemas import (
     ChangePasswordRequest,
     LoginRequest,
+    ProfileResponse,
     SessionUserResponse,
+    UpdatePreferencesRequest,
+    UpdateProfileRequest,
     UpdateUserRequest,
     UserDetailResponse,
     UserResponse,
@@ -52,6 +55,7 @@ TEMP_PASSWORD_EXPIRED_DETAIL = (
 # "signed out").
 WRONG_CURRENT_PASSWORD_DETAIL = "Current password is incorrect"
 PASSWORD_UNCHANGED_DETAIL = "The new password must be different from the current password"
+TOO_MANY_PASSWORD_ATTEMPTS_DETAIL = "Too many wrong attempts. Try again in a few minutes."
 
 # Fixed client-facing messages for expected user-management failures (status, detail).
 USER_ERROR_RESPONSES: dict[type[user_services.UserManagementError], tuple[int, str]] = {
@@ -115,6 +119,37 @@ def detail_response(user: User) -> UserDetailResponse:
     )
 
 
+def profile_response(user: User) -> ProfileResponse:
+    """Build the API shape of the caller's own profile (never the password hash)."""
+    return ProfileResponse(**detail_response(user).model_dump(), **_profile_extras(user))
+
+
+def _profile_extras(user: User) -> dict[str, object]:
+    """The My Profile fields that UserDetailResponse does not carry."""
+    return {
+        "phone": user.phone,
+        "job_title": user.job_title,
+        "department": user.department,
+        "last_login_at": user.last_login_at,
+        "time_zone": user.time_zone,
+        "date_format": user.date_format,
+        "notify_approval_requests": user.notify_approval_requests,
+        "notify_send_failures": user.notify_send_failures,
+        "notify_system": user.notify_system,
+    }
+
+
+def session_user_response(user: User, session_token: str) -> SessionUserResponse:
+    """The user for login and /auth/me: identity, display name, date preferences and CSRF token."""
+    return SessionUserResponse(
+        **UserResponse.model_validate(user).model_dump(),
+        csrf_token=csrf_token_for_session_token(session_token),
+        name=user.name,
+        time_zone=user.time_zone,
+        date_format=user.date_format,
+    )
+
+
 @router.get("/health", tags=["core"], dependencies=[Depends(public_route)])
 def health(session: Session = Depends(get_session)) -> JSONResponse:
     """Liveness plus a database check. 503 when the database is unreachable."""
@@ -164,10 +199,7 @@ def login(
         # Only raised after the password verified (A7, D7), so this message leaks nothing.
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, TEMP_PASSWORD_EXPIRED_DETAIL) from None
     set_session_cookie(response, token, settings)
-    return SessionUserResponse(
-        **UserResponse.model_validate(user).model_dump(),
-        csrf_token=csrf_token_for_session_token(token),
-    )
+    return session_user_response(user, token)
 
 
 @auth_router.post(
@@ -202,10 +234,7 @@ def me(
     a page reload to get the token back); 401 if nobody is signed in."""
     # The guard above only passes with a valid session cookie, so the cookie is present here.
     session_token = request.cookies[settings.session_cookie_name]
-    return SessionUserResponse(
-        **UserResponse.model_validate(current_user).model_dump(),
-        csrf_token=csrf_token_for_session_token(session_token),
-    )
+    return session_user_response(current_user, session_token)
 
 
 def _client_ip(request: Request) -> str | None:
@@ -226,11 +255,15 @@ def change_password(
     ],
     auth: Annotated[AuthenticatedSession, Depends(get_current_session)],
     db: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> Response:
     """Replace the signed-in user's password; their current session stays signed in.
 
+    The user always comes from the session, never from the request body.
+
     Raises:
-        HTTPException: 400 if the current password is wrong or the new one is the same.
+        HTTPException: 400 if the current password is wrong or the new one is the same; 429
+            after too many wrong current passwords (the login account limit and window).
     """
     try:
         services.change_password(
@@ -240,7 +273,12 @@ def change_password(
             new_password=body.new_password,
             keep_session_id=auth.session.id,
             ip_address=_client_ip(request),
+            throttle_limits=LoginThrottleLimits.from_settings(settings),
         )
+    except services.TooManyPasswordAttemptsError:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, TOO_MANY_PASSWORD_ATTEMPTS_DETAIL
+        ) from None
     except services.WrongCurrentPasswordError:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, WRONG_CURRENT_PASSWORD_DETAIL) from None
     except services.PasswordUnchangedError:
@@ -248,12 +286,43 @@ def change_password(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@users_router.get("/me", response_model=UserDetailResponse)
+@users_router.get("/me", response_model=ProfileResponse)
 def my_profile(
     current_user: Annotated[User, Depends(require_permission(Permission.VIEW_OWN_PROFILE))],
-) -> UserDetailResponse:
+) -> ProfileResponse:
     """Return the signed-in user's own profile (every role may view itself)."""
-    return detail_response(current_user)
+    return profile_response(current_user)
+
+
+# The two PATCH /users/me routes are declared before PATCH /users/{user_id} so "me" is never
+# read as a user id. The user comes from the session only; the bodies cannot name another user,
+# a role, a status or an email (extra fields are a 422).
+@users_router.patch("/me", response_model=ProfileResponse)
+def update_my_profile(
+    body: UpdateProfileRequest,
+    request: Request,
+    current_user: Annotated[User, Depends(require_permission(Permission.VIEW_OWN_PROFILE))],
+    db: Annotated[Session, Depends(get_session)],
+) -> ProfileResponse:
+    """Change the signed-in user's own name, phone, job title and department."""
+    user = profile_services.update_own_profile(
+        db, current_user, body, ip_address=_client_ip(request)
+    )
+    return profile_response(user)
+
+
+@users_router.patch("/me/preferences", response_model=ProfileResponse)
+def update_my_preferences(
+    body: UpdatePreferencesRequest,
+    request: Request,
+    current_user: Annotated[User, Depends(require_permission(Permission.VIEW_OWN_PROFILE))],
+    db: Annotated[Session, Depends(get_session)],
+) -> ProfileResponse:
+    """Change the signed-in user's time zone, date format and bell-alert switches together."""
+    user = profile_services.update_own_preferences(
+        db, current_user, body, ip_address=_client_ip(request)
+    )
+    return profile_response(user)
 
 
 # The admin user list, POST /users (create and invite) and POST /users/{id}/resend-invite need

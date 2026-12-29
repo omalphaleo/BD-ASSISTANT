@@ -144,6 +144,15 @@ The compliance tables stand apart on purpose: `opt_outs` is matched to people by
 | `must_change_password` | Boolean, required, default `false` (migration 0039, A7) | `true` while the user holds an admin-issued temporary password. The server then blocks every route except logout, `/auth/me` and change-password (planned, A7 Step 2). Seeded and existing users are `false`. |
 | `temp_password_expires_at` | DateTime (timezone), optional (0039) | When the temporary password stops working (planned: 48 hours after the invite). Only allowed while `must_change_password` is `true` (CHECK `ck_users_temp_expiry_needs_pending_change`); cleared when the user sets their own password. |
 | `invited_by_id` | UUID, optional, foreign key to `users.id` (SET NULL) (0039) | The admin who created or last re-invited this user. Indexed. The temporary password itself is never stored; only its Argon2id hash sits in `password_hash`. |
+| `phone` | String(32), optional (0053, T-720) | The person's phone number from My Profile. Only `+`, digits, spaces and hyphens with 7 to 15 digits (checked by the API). Empty shows as "Not added". |
+| `job_title` | String(100), optional (0053) | Job title from My Profile. Empty shows as "Not added". |
+| `department` | String(100), optional (0053) | Department from My Profile. Empty shows as "Not added". |
+| `last_login_at` | DateTime (timezone), optional (0053) | Set on every successful sign-in from migration 0053 on; empty until the person next signs in (the screen says "Not recorded yet"). Never guessed from old audit rows. |
+| `time_zone` | String(64), required, default `Asia/Kolkata` (0053) | The zone the person wants dates and times shown in. Display only: stored dates stay UTC and the sending schedule never reads it. |
+| `date_format` | String(16), required, default `d_mon_yyyy` (0053) | How dates are written: `d_mon_yyyy` ("28 Dec 2026"), `dd_mm_yyyy`, `mm_dd_yyyy` or `yyyy_mm_dd` (CHECK `ck_users_date_format_valid`). Display only. |
+| `notify_approval_requests` | Boolean, required, default `true` (0053) | Switch "Campaign Approval Requests": off means no NEW bell alerts of the types approval requested, custom settings requested/decided, paused-campaign changes submitted/decided. Old alerts stay. |
+| `notify_send_failures` | Boolean, required, default `true` (0053) | Switch "Email Sending Failures": off stops new alerts of the types failed send, mailbox needs reconnecting and campaign paused automatically. |
+| `notify_system` | Boolean, required, default `true` (0053) | Switch "System Notifications": off stops new alerts of every other type (new reply, draft needs attention, follow-up reminder, mailbox pending approval or decided). The unmatched-unsubscribe alert is always sent. |
 | `created_at` | DateTime (timezone), required | When the user was created (from `core.clock.now()`). |
 | `updated_at` | DateTime (timezone), required | Last time the row changed; refreshes automatically. |
 

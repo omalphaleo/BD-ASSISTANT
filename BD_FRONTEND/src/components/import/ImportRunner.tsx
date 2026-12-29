@@ -94,6 +94,13 @@ export default function ImportRunner({ importId }: Props) {
     </Link>
   );
 
+  // The "Choose columns" step names it Cancel (T-734); it leads to the same upload page.
+  const cancelLink = (
+    <Link className="button button-secondary" href={UPLOAD_PAGE}>
+      Cancel
+    </Link>
+  );
+
   return (
     <section>
       {stage === "worksheet" && (
@@ -107,7 +114,7 @@ export default function ImportRunner({ importId }: Props) {
         <MappingStep
           importId={importId}
           onDone={() => setStage("preview")}
-          leave={leaveLink}
+          cancel={cancelLink}
           initialProfileId={imported?.source_profile_id ?? null}
           initialCountry={imported?.default_country ?? null}
         />

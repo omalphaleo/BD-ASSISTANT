@@ -102,9 +102,11 @@ def test_an_admin_change_reaches_the_next_email(db_session: Session) -> None:
     deliver_message(db_session, messages[0])
 
     copy = _copy(db_session)
-    assert "Business Development Manager - Alphaleo" in copy.body_text
-    assert '"Salesforce, done right"' in copy.body_text
-    assert "&quot;Salesforce, done right&quot;" in copy.body_html
+    # T-742: the default title is the sender's backup title on its own line, the company follows.
+    lines = copy.body_text.splitlines()
+    assert lines.index("Business Development Manager") + 1 == lines.index("Alphaleo")
+    assert '"SALESFORCE, DONE RIGHT"' in copy.body_text
+    assert "&quot;SALESFORCE, DONE RIGHT&quot;" in copy.body_html
     assert "<img" not in copy.body_html  # the admin cleared the logo
 
 

@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MouseEvent } from "react";
 
+import CategoryBadge from "@/components/replies/CategoryBadge";
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
 import EmptyState from "@/components/ui/EmptyState";
@@ -22,7 +23,6 @@ import Skeleton from "@/components/ui/Skeleton";
 import { BANDED_TABLE_CLASS } from "@/components/ui/bandedTable";
 import {
   CATEGORY_OPTIONS,
-  categoryBadgeClass,
   categoryLabel,
   formatWhen,
   queryString,
@@ -189,9 +189,7 @@ export default function ReplyList({ filters }: Readonly<{ filters: ReplyFilters 
                       </td>
                       <td>{item.campaign_name}</td>
                       <td>
-                        <span className={categoryBadgeClass(item.category)}>
-                          {categoryLabel(item.category)}
-                        </span>
+                        <CategoryBadge category={item.category} />
                       </td>
                       <td className="ui-nowrap ui-cell-muted">{formatWhen(item.received_at)}</td>
                       <td>
