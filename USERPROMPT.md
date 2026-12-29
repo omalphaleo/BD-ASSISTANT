@@ -11932,3 +11932,214 @@ Follow-ups (2026-12-24, logged late), verbatim:
 
 Summary: Added lead cleaning, draft checks with up to 3 attempts, the drafting profile, local prompt v2 and the export and scoring scripts; no drafting job or model draft was run. 208 affected tests pass; the full suite was not completed after the last fixes (stopped for low memory).
 Status update: Completed (2026-12-24)
+
+## T-698: Safe first-admin creation for production (2026-12-29)
+
+Prompt (verbatim):
+
+```
+Add a safe way to create the first admin user in production. Only do this task and do not change unrelated code.
+
+CONTEXT
+- bd_backend is the backend. The database runs in Docker.
+- The app will be deployed on Speedock from a Docker Compose file, with no interactive terminal, so this must run without any typed input.
+
+FIRST, INSPECT
+Find the user model, required user fields, password-hashing function, how admin is represented, the database connection and the migration tool. Use what the code shows and do not guess.
+
+IMPLEMENT
+1. Add a create-admin script in bd_backend, in the backend's own language.
+   - Read ADMIN_EMAIL and ADMIN_PASSWORD from environment variables.
+   - Reuse the app's existing user model, database connection and password-hashing function.
+   - Treat the email the same way as sign-up does.
+   - If an admin already exists, change nothing and exit successfully.
+   - If the email belongs to a non-admin user, change nothing and exit with a clear error.
+   - If a variable is missing, exit with a clear error.
+   - Never print or log the password.
+
+2. Add a one-time create-admin service to the existing Docker Compose file.
+   - Use the same build and database settings as the backend.
+   - Wait for the database to be ready, run migrations if the project has them, then run the script.
+   - Set restart: "no".
+   - If there is no Compose file, show me the service definition instead of creating a full setup.
+
+3. Add ADMIN_EMAIL and ADMIN_PASSWORD to .env.example with placeholders only. Make sure .env is in .gitignore.
+
+RULES
+- No public endpoint or page for creating admins.
+- No hard-coded or default password.
+- Do not delete or reset any existing data.
+- Do not commit, push or deploy.
+
+VERIFY
+Use a separate Compose project name and a test database, then confirm:
+- The first run creates the admin, and that admin can log in.
+- The second run changes nothing.
+- A missing variable gives a clear error.
+If something cannot be tested, say so.
+
+FINISH WITH
+The files changed, the exact command to run it locally, the variables to enter in Speedock, and how to remove the service and ADMIN_PASSWORD after the first login.
+```
+
+Status: Blocked
+
+Summary: Added `python -m app.create_admin`, a one-time `create-admin` Compose service, an advisory lock for concurrent migrations, tests and docs. Verified: lint, missing-variable and unreachable-database errors, Compose config.
+Not verified: create, login, second run and DB tests, because Docker's image store returns input/output errors (disk 99% full). The Compose file is still a local-development setup.
+
+Status update: Blocked (end-to-end verification), 2026-12-29
+
+## T-699: Run all test cases (2026-12-29)
+
+Prompt (verbatim):
+
+```
+do all test case
+```
+
+Status: Blocked
+
+Summary: Frontend: tsc passed, Vitest 1301 passed + 1 expected fail, ESLint 2 errors in files not touched by T-698. Backend: ruff passed, pytest 1519 passed, 2 skipped, 1 xfail, 3416 errors, all from having no PostgreSQL (Docker broken). Playwright not run. Found uv.lock out of date.
+
+Status update: Blocked (database and browser tests), 2026-12-29
+
+## T-700: Rerun tests after freeing disk space (2026-12-29)
+
+Prompt (verbatim):
+
+```
+do again i make an spavce
+```
+
+Status: Completed
+
+## T-701: Read the Speedock deploy page (2026-12-29)
+
+Prompt (verbatim):
+
+~~~
+i am deploying my website with speedock can you read it's content https://speedock.com/#deploy
+~~~
+
+Status: Completed
+
+Summary: Read the Speedock landing page (deploy flow, Compose, managed Postgres with pgvector, network limits, billing) and reported it. No code changed.
+
+Status update: Completed (2026-12-29)
+
+## T-702: Frontend not showing after Speedock deploy (2026-12-29)
+
+Prompt (verbatim):
+
+~~~
+actually i choose topology as backend and it not show me my frontend after deploying what is the root cause
+~~~
+
+Status: Needs input
+
+Summary: Likely cause is the frontend compose service being behind the "frontend" profile and/or the public hostname pointing at the backend; API URL is also built as localhost. No code changed.
+
+Status update: Needs input (2026-12-29)
+
+## T-703: Is the frontend compose profile mandatory (2026-12-29)
+
+Prompt (verbatim):
+
+~~~
+is it mandatory to use  profile[frontend] can i remove it for production???
+~~~
+
+Status: Needs input
+
+Summary: The profile is optional and safe to remove; offered to remove it and update the docs. No code changed.
+
+Status update: Needs input (2026-12-29)
+
+## T-704: Remove the frontend compose profile (2026-12-29)
+
+Prompt (verbatim):
+
+~~~
+okay remove it from here i redeploy it and check is it working or not
+~~~
+
+Status: Completed
+
+Summary: Removed the frontend compose profile and updated README, FILE_STRUCTURE.md and filedescription.md. User to commit, push and redeploy.
+
+Status update: Completed (2026-12-29)
+
+## T-705: Run all backend and frontend tests (2026-12-29)
+Prompt: run all backend and frontend test cases
+Status: Completed
+
+Summary: Ran backend pytest (4931 passed, 2 failed, 4 skipped, 1 xfail) and Vitest (1301 passed, 1 expected fail; in a Node 22 container because local Node 22.13.1 is below >=22.18). Failures: one stale admin-finalize test, one intermittent privacy test (random UUID contains "415"). Playwright e2e not run; no code changed.
+Status update: Completed (2026-12-29)
+
+## T-706: Fix the two failing backend tests (2026-12-29)
+Prompt: fix these two failures
+Status: Completed
+
+Summary: Fixed two tests (no app code): admin-finalize now checks the pending rep edit from the rep view, and the privacy test uses a fixed item id so a random UUID cannot contain "415". ruff clean; backend pytest 4933 passed, 4 skipped, 1 xfail.
+Status update: Completed (2026-12-29)
+
+## T-707: Admin account not created after deploy (2026-12-29)
+Prompt: after deploy it doesnot run why ?
+Follow-up: after deploy it doesnot execute admin account why ?
+Status: Needs input
+
+Summary: create-admin works locally on a fresh throwaway database (creates once, then "nothing changed"), so the likely cause is on the deploy host; asked for its log. No code changed.
+Status update: Needs input (2026-12-29)
+
+## T-708: Check API base URL and frontend origin before adding the deploy (2026-12-29)
+Prompt (pasted): Two things to check when you add it: NEXT_PUBLIC_API_BASE_URL: Next.js puts this into the browser code at build time, so it has to be the backend public https address, not the http://localhost:8000 from your compose file. FRONTEND_ORIGIN: on bd-assistant, this needs to be the frontend new public address, or the browser requests will be blocked (CORS).
+Status: Needs input
+
+Summary: Confirmed both points in the code. Also found that the session cookie is host-only, so a frontend on a different hostname from the API cannot keep users signed in. No code changed.
+Status update: Needs input (2026-12-29)
+
+## T-709: Read Speedock deploy page, pick a hosting option and fix the API URL (2026-12-29)
+Prompt: once read https://speedock/#deploy i hosting it here so check which option is great and fix that url thing
+Status: Needs input
+
+Summary: The Speedock page could not be read (host `speedock` does not resolve here). Made the frontend API URL configurable in docker-compose.yml and documented it; compose config validates. Hosting option not yet chosen.
+Status update: Needs input (2026-12-29)
+
+Summary (for T-700): In Docker: ruff passed, pytest 4932 passed, 4 skipped, 1 xfail, 1 failed (also failed without T-698 changes; the later edited tests pass, 50/50 in the 3 files run). create-admin first run, login, second run, non-admin email and missing variable all behaved. tsc and Vitest passed, ESLint 2 errors. Playwright: tests out of date with the UI; M5-M7 not completed.
+
+Status update (T-700): Completed, with the failures above, 2026-12-29
+
+## T-710: Read the Speedock deploy page (2026-12-29)
+Prompt: https://speedock/#deploy
+Status: Needs input
+
+Summary: Could not read the Speedock page: the host does not resolve from the terminal and no browser tools are in use. Asked for the page text or a screenshot.
+Status update: Needs input (2026-12-29)
+
+## T-711: Choose the Speedock hosting option from the pasted product page (2026-12-29)
+Prompt: [pasted text of the Speedock landing page: compose file becomes one environment with managed Postgres, jobs and one hostname in front; read-only root; outbound network closed until hostnames are named; pricing]
+Status: Needs input
+
+Summary: Recommended one hostname on Speedock with the frontend forwarding /api to the backend (the page does not confirm gateway path routing). Listed pre-deploy settings. No code changed.
+Status update: Needs input (2026-12-29)
+
+## T-712: Speedock creates a frontend app although backend topology was chosen (2026-12-29)
+Prompt: and it ask for choose topology i choose backend so still it make frontend app
+Status: Completed
+
+Summary: Likely because docker-compose.yml lists a frontend service with no profile, and Speedock builds an environment from the compose file (inferred; topology screen not seen). Advised keeping the frontend.
+Status update: Completed (2026-12-29)
+
+## T-705: Run all backend and frontend tests (2026-12-29)
+
+Prompt (verbatim):
+
+~~~
+run al backend and frontend test cases
+~~~
+
+Status: Completed
+
+Summary: pytest 4933 passed (4 skipped, 1 xfail); Vitest 1301 passed (1 expected fail) in a Node 22 container; tsc passed; ESLint has 2 errors; ruff result in chat. Host Node 22.13.1 is older than required. No code changed.
+
+Status update: Completed (2026-12-29)

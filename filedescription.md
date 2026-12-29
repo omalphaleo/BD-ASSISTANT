@@ -2820,3 +2820,9 @@ T-592 follow-up 2: the left block of the login page (`login.module.css`, `LoginS
 | `BD_BACKEND/migrations/env.py` (edited) | An advisory lock makes concurrent `alembic upgrade` runs (api and create-admin) take turns. | `run_migrations_online` (takes the lock while migrating). |
 | `BD_BACKEND/tests/test_create_admin.py` (new) | Tests of the rules above. | `no_admins` fixture; one test each for create and login, second run, non-admin email, invalid input, missing variable. |
 | `docker-compose.yml`, `.env.example` (edited) | One-time `create-admin` service and its two empty variables. | none |
+
+## T-709: Deployed API address
+
+| File | What it does | Why |
+|---|---|---|
+| `docker-compose.yml`, `.env.example`, `README.md` (edited) | The frontend build argument `NEXT_PUBLIC_API_BASE_URL` is read from the environment, defaulting to `http://localhost:8000`. | A deployment needs the public backend address. |

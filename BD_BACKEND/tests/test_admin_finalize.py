@@ -124,7 +124,9 @@ def test_finalize_refuses_changes_a_rep_made(db_session: Session, app: FastAPI) 
     assert review["admin_flow"] is False and review["can_admin_finalize"] is False
     refused = _finalize(admin, campaign)
     assert (refused.status_code, refused.json()["code"]) == (409, "rep_changes_need_review")
-    assert {c["status"] for c in _review(admin, campaign)["changes"]} == {"pending"}
+    # An admin cannot see a rep's unsubmitted edit, so check it is still pending as the rep.
+    assert review["changes"] == []
+    assert {c["status"] for c in _review(rep, campaign)["changes"]} == {"pending"}
 
 
 def test_finalize_needs_something_to_finalize_and_a_paused_campaign(
