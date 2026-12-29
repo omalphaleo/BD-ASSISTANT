@@ -36,6 +36,9 @@ LINKEDIN = "https://www.linkedin.com/in/jane-doe"
 DIRTY = f"reach me at {EMAIL} or {PHONE} or {LINKEDIN}"
 FORBIDDEN_FRAGMENTS = (EMAIL, "555-0199", "415", "linkedin.com", "jane-doe")
 
+# Fixed, not random: the item id is part of the payload, and a random one can contain "415".
+ITEM_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
+
 ALLOWED_TOP_LEVEL_KEYS = {
     "lead",
     "company",
@@ -70,7 +73,7 @@ def _guidance(**overrides: Any) -> ResolvedGuidance:
 def _item(**overrides: Any) -> KnowledgeItem:
     """A transient knowledge item (never saved), as retrieval would return it."""
     values: dict[str, Any] = {
-        "id": uuid.uuid4(),
+        "id": ITEM_ID,
         "type": KnowledgeItemType.SOLUTION,
         "title": "Salesforce optimization",
         "body": "We review and tune existing Salesforce orgs.",

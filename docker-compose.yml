@@ -132,7 +132,9 @@ services:
     build:
       context: ./BD_FRONTEND
       args:
-        NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+        # The API address the browser calls, baked in at build time (rebuild after changing it).
+        # A deployment sets it to the public https address; unset keeps local development.
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
     environment:
       # Server-side calls (session check) reach the API by its compose service name; the browser
       # keeps using NEXT_PUBLIC_API_BASE_URL above.

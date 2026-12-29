@@ -38,6 +38,7 @@ Later: a Gemini API key (free tier for development on test data; paid before any
 4. Check: `curl http://localhost:8000/health` returns `{"status":"ok","database":"ok"}` (503 if the database is down). API docs: `http://localhost:8000/docs`.
 5. PostgreSQL is published on `127.0.0.1:5432` only. Logs: `docker compose logs -f api worker`. Stop: `docker compose down` (add `-v` to delete the database volume).
 6. The `frontend` service has no compose profile, so a plain `docker compose up --build` starts it with everything else (or run `docker compose up -d --build frontend`); then open `http://localhost:3000`. Stop it before `npm run dev`, which uses the same port. The compose-built frontend is verified: `/login` returns 200 and `/leads` redirects to `/login` when signed out.
+7. Deployed addresses: set `NEXT_PUBLIC_API_BASE_URL` to the backend's public `https` address (compose passes it to the frontend build, so rebuild the frontend after changing it) and set `FRONTEND_ORIGIN` on the backend to the frontend's exact address (no path or trailing slash). Unset, both keep the `localhost` defaults. The session cookie is host-only, so the frontend and backend must share one hostname to keep users signed in.
 
 ### First admin account
 
