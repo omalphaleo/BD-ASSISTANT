@@ -23,7 +23,7 @@ How to read: each file has a short **Purpose** (what it does and why it exists),
 | `USERPROMPT.md` | Append-only log of development prompts and task summaries; not used by the app. |
 | `Makefile` | Thin `make check` entry point (B5): one target, `check`, that runs `bash scripts/check.sh`. Holds no logic, so the same checks run where make is unavailable or blocked. |
 | `scripts/check.sh` | The "is it green" script (B5), run from the repo root by any path. Steps in order, stopping at the first failure (`set -euo pipefail`): `docker compose up -d --wait db`; `docker compose build api` (the image copies code at build time, so this avoids checking a stale snapshot); `ruff check .` and `pytest` in the api image; then `npm run typecheck`, `npm run lint` and `npm test` in `BD_FRONTEND` (fails with a hint when `node_modules` is missing). `step()` prints a heading per step. Playwright is excluded (needs the full stack and A8). |
-| `docker-compose.yml` | Local-dev stack: `db` (PostgreSQL 17 + pgvector), `api` (runs `alembic upgrade head`, then uvicorn), `worker` (Procrastinate), optional `frontend` profile (verified in B5: the compose-built frontend serves `/login` and redirects `/leads` to `/login`; B3 adds `API_INTERNAL_URL=http://api:8000` so the Next.js server can reach the API by service name). Credentials come from `.env`. |
+| `docker-compose.yml` | Local-dev stack: `db` (PostgreSQL 17 + pgvector), `api` (runs `alembic upgrade head`, then uvicorn), `worker` (Procrastinate), `frontend` (verified in B5: the compose-built frontend serves `/login` and redirects `/leads` to `/login`; B3 adds `API_INTERNAL_URL=http://api:8000` so the Next.js server can reach the API by service name). Credentials come from `.env`. |
 | `.env.example` | Template for the root `.env` read by compose (`POSTGRES_*`, optional session settings). |
 | `.gitignore` | Keeps secrets (`.env`), the per-developer `.claude/settings.local.json`, Python caches, Node/Next.js build output (`node_modules/`, `.next/`, `next-env.d.ts`, `*.tsbuildinfo`) and local artefacts out of git. |
 
@@ -1488,7 +1488,7 @@ Common helpers repeated in several files: `_alembic_config(url)` (Alembic config
 | `public/.gitkeep` | Keeps the otherwise empty `public/` folder in git; the Dockerfile copies `public/` and fails if it is missing. |
 | `.env.local.example` | Template for the git-ignored `.env.local`: `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8000`, public) and, from B3, an optional commented `API_INTERNAL_URL` (server-side only, for Docker; falls back to the public URL). B4 adds commented `E2E_*` placeholders (base URL and the fake rep and admin test accounts) for Playwright. No real secrets. |
 | `AGENTS.md` | Auto-written by `next dev` (Next.js agent notes). Not part of the B1 scope; keep or delete is pending the owner's decision. |
-| `Dockerfile` | Three-stage Next.js build (deps, build, standalone run). Verified for B1: the image builds and serves the page. Used by the optional `frontend` compose profile. |
+| `Dockerfile` | Three-stage Next.js build (deps, build, standalone run). Verified for B1: the image builds and serves the page. Used by the `frontend` compose service. |
 | `.dockerignore` | Excludes `node_modules`, build output and env files from the frontend image. |
 | `temp.md` | Empty placeholder. |
 
@@ -2810,3 +2810,13 @@ T-592 follow-up 2: the left block of the login page (`login.module.css`, `LoginS
 | `BD_BACKEND/app/ai/fixed_text.py`, `validators.py` (edited) | Greeting and lead-identity check use the same cleaned name. | none new |
 | `BD_BACKEND/app/campaigns/drafting.py` (edited) | No second redraft after engine retries; flagged drafts need attention. | `_with_review_flags`. |
 | `BD_BACKEND/tests/test_ai_draft_quality.py` (new), `test_ai_engine_sequence.py`, `test_ai_llm_profiles.py` (edited) | Cleaning, rules, retry, scoring and the local engine path. | none |
+
+### First admin creation (T-698)
+
+| File | Purpose | Classes and functions (why) |
+|---|---|---|
+| `BD_BACKEND/app/create_admin.py` (new) | One-time command `python -m app.create_admin`: creates the first admin from ADMIN_EMAIL and ADMIN_PASSWORD, so a deployment with no terminal can get its first account. | `main` (reads the variables, maps every failure to a short message and exit 1), `_fail` (prints an error). |
+| `BD_BACKEND/app/core/user_services.py` (edited) | Holds the rule for bootstrapping the first admin. | `create_first_admin` (creates only when no admin exists, never promotes a user, audits `user.admin_seeded`), `InvalidAdminCredentialsError` (bad email or password length). |
+| `BD_BACKEND/migrations/env.py` (edited) | An advisory lock makes concurrent `alembic upgrade` runs (api and create-admin) take turns. | `run_migrations_online` (takes the lock while migrating). |
+| `BD_BACKEND/tests/test_create_admin.py` (new) | Tests of the rules above. | `no_admins` fixture; one test each for create and login, second run, non-admin email, invalid input, missing variable. |
+| `docker-compose.yml`, `.env.example` (edited) | One-time `create-admin` service and its two empty variables. | none |

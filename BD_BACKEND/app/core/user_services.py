@@ -16,6 +16,8 @@ Design choices:
   admin can never be deactivated or demoted (the system would lock everyone out of admin).
 - Deactivating a user revokes all their sessions in the same transaction.
 - Passwords are hashed with the existing Argon2id helper and never stored or logged in clear.
+- create_first_admin() is the one function with no acting user: it bootstraps an empty system
+  from the app.create_admin command and must never be reachable from an HTTP route.
 """
 
 import uuid
@@ -31,10 +33,17 @@ from app.core.clock import now
 from app.core.models import RepViewAccess, User, UserRole
 from app.core.passwords import TEMP_PASSWORD_LIFETIME_HOURS, hash_password
 from app.core.permissions import Permission, PermissionDeniedError, has_permission
-from app.core.schemas import OnboardingStatus
+from app.core.schemas import (
+    EMAIL_MAX_LENGTH,
+    PASSWORD_MAX_LENGTH,
+    PASSWORD_MIN_LENGTH,
+    OnboardingStatus,
+)
 from app.core.services import normalize_email, revoke_all_user_sessions
 
 OBJECT_TYPE_USER = "user"
+# PostgreSQL advisory lock key: serialises concurrent first-admin runs (arbitrary, unique value).
+FIRST_ADMIN_LOCK_KEY = 4_210_002
 
 
 class UserManagementError(Exception):
@@ -69,6 +78,10 @@ class InactiveTargetError(UserManagementError):
     """Raised when re-inviting a deactivated user; they must be reactivated first (A7, D11)."""
 
 
+class InvalidAdminCredentialsError(UserManagementError):
+    """Raised when the first admin's email or password breaks the app's input rules."""
+
+
 def require_manage_users(actor: User) -> None:
     """Object-level re-check that the acting user may manage users.
 
@@ -77,6 +90,55 @@ def require_manage_users(actor: User) -> None:
     """
     if not has_permission(actor, Permission.MANAGE_USERS):
         raise PermissionDeniedError
+
+
+def create_first_admin(db: Session, *, email: str, password: str) -> bool:
+    """Create the first admin account, only when no admin exists at all. Commits.
+
+    An existing admin, active or not, means the system was already bootstrapped, so nothing is
+    changed. The password is the operator's own, so no forced first-login change is set.
+
+    Args:
+        db: Database session; committed when a user is created.
+        email: The admin's email; normalized like every other user email.
+        password: The plain password; hashed with Argon2id, never stored or logged in clear.
+
+    Returns:
+        True if the admin was created, False if an admin already existed.
+
+    Raises:
+        InvalidAdminCredentialsError: If the email has no "@" or is too long, or the password
+            is shorter or longer than a user-chosen password may be.
+        EmailAlreadyExistsError: If the email belongs to a user who is not an admin; that
+            account is never promoted or changed.
+    """
+    # Held until the transaction ends, so two runs cannot both see "no admin yet".
+    db.execute(select(func.pg_advisory_xact_lock(FIRST_ADMIN_LOCK_KEY)))
+    if db.scalars(select(User.id).where(User.role == UserRole.ADMIN).limit(1)).first():
+        return False
+
+    normalized = normalize_email(email)
+    if "@" not in normalized or len(normalized) > EMAIL_MAX_LENGTH:
+        raise InvalidAdminCredentialsError("The email is not a valid email address.")
+    if not PASSWORD_MIN_LENGTH <= len(password) <= PASSWORD_MAX_LENGTH:
+        raise InvalidAdminCredentialsError(
+            f"The password must be {PASSWORD_MIN_LENGTH} to {PASSWORD_MAX_LENGTH} characters."
+        )
+    if db.scalars(select(User.id).where(func.lower(User.email) == normalized)).first():
+        raise EmailAlreadyExistsError
+
+    user = User(email=normalized, password_hash=hash_password(password), role=UserRole.ADMIN)
+    db.add(user)
+    db.flush()
+    audit.record(
+        db,
+        action=AuditAction.ADMIN_SEEDED,
+        object_type=OBJECT_TYPE_USER,
+        object_id=str(user.id),
+        summary={"email": normalized, "role": UserRole.ADMIN.value},
+    )
+    db.commit()
+    return True
 
 
 def _get_user_for_update(db: Session, user_id: uuid.UUID) -> User:
