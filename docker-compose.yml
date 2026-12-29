@@ -1,6 +1,6 @@
 # Local development only. Values come from the root .env (copy .env.example); no secrets here.
 # Start:  docker compose up -d db api worker
-# Frontend is optional and off by default: docker compose --profile frontend up
+# The frontend starts with a plain `docker compose up`; name db, api and worker to skip it.
 
 services:
   db:
@@ -67,6 +67,25 @@ services:
       db:
         condition: service_healthy # Wait for the database to be healthy before starting the API
 
+  # One-time job: creates the first admin from ADMIN_EMAIL and ADMIN_PASSWORD, then exits. It
+  # changes nothing if an admin exists. Delete this service and both variables after first sign-in.
+  create-admin:
+    build:
+      context: ./BD_BACKEND
+      args:
+        INSTALL_DEV: "true" # same as api: both services share one image
+    image: alphaleo-bd-backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      APP_ENV: development
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-} # empty by default so other compose commands still work
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    command: sh -c "alembic upgrade head && python -m app.create_admin"
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
   worker:
     image: alphaleo-bd-backend
     environment:
@@ -109,8 +128,7 @@ services:
         condition: service_started # api builds the image and runs migrations first
 
   frontend:
-    # Dockerfile verified (B1); compose profile verified (B5)
-    profiles: [ "frontend" ]
+    # Dockerfile verified (B1); compose service verified (B5)
     build:
       context: ./BD_FRONTEND
       args:

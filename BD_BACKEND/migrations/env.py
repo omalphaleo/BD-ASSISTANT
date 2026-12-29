@@ -3,12 +3,13 @@
 Needed so migrations run against the same DATABASE_URL as the app (docker-compose runs
 `alembic upgrade head` on API start) and so autogenerate sees every model in Base.metadata.
 The URL comes from app.config unless one is set on the Alembic Config (tests do this).
+An advisory lock makes concurrent runs (the api and create-admin containers) take turns.
 """
 
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import create_engine, pool
+from sqlalchemy import create_engine, pool, text
 
 # Imported only for its side effect: registering every model on Base.metadata.
 import app.models  # noqa: F401
@@ -21,6 +22,9 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
+
+# PostgreSQL advisory lock key held while migrating (arbitrary, unique value).
+MIGRATION_LOCK_KEY = 4_210_001
 
 
 def _url() -> str:
@@ -39,10 +43,15 @@ def run_migrations_online() -> None:
     """Apply migrations over a live connection inside a transaction."""
     # NullPool: this is a short-lived CLI run, so no connection is kept open afterwards.
     engine = create_engine(_url(), poolclass=pool.NullPool)
-    with engine.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
-        with context.begin_transaction():
-            context.run_migrations()
+    # Two containers may migrate at once on a first deploy; without the lock one of them fails
+    # creating objects the other just made. The second waits, then finds nothing left to apply.
+    # The lock lives on its own connection and is released when that connection closes.
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as lock_connection:
+        lock_connection.execute(text("SELECT pg_advisory_lock(:key)"), {"key": MIGRATION_LOCK_KEY})
+        with engine.connect() as connection:
+            context.configure(connection=connection, target_metadata=target_metadata)
+            with context.begin_transaction():
+                context.run_migrations()
 
 
 if context.is_offline_mode():
