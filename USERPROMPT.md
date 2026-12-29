@@ -12143,3 +12143,112 @@ Status: Completed
 Summary: pytest 4933 passed (4 skipped, 1 xfail); Vitest 1301 passed (1 expected fail) in a Node 22 container; tsc passed; ESLint has 2 errors; ruff result in chat. Host Node 22.13.1 is older than required. No code changed.
 
 Status update: Completed (2026-12-29)
+
+## T-706: Read the Speedock frontend build log (2026-12-29)
+
+Prompt (pasted Speedock build log, trimmed to the key lines, not verbatim):
+
+~~~
+sizing this build memory at 2048Mi; queued for a build slot
+#3 load metadata for docker.io/library/node:22-slim DONE
+#9 [deps 4/4] RUN npm ci
+#9 npm warn ERESOLVE overriding peer dependency (eslint-plugin-import@2.32.0 vs eslint@10.15.0)
+[log ends here]
+~~~
+
+Status: Needs input
+
+Summary: The log shows the frontend image building; the npm messages are warnings, not a failure, and the log stops during npm ci. Asked for the rest.
+
+Status update: Needs input (2026-12-29)
+
+## T-713: Speedock frontend build log (2026-12-29)
+Prompt: [pasted Speedock build log for the frontend Dockerfile: 2048Mi build, node:22-slim, npm ci with ERESOLVE peer dependency warnings for eslint; log ends there]
+Status: Needs input
+
+Summary: The pasted log has no error; the eslint ERESOLVE lines are warnings and the log stops during npm ci. Asked for the rest of the log.
+Status update: Needs input (2026-12-29)
+
+## T-714: Speedock frontend build fails at npm run build (2026-12-29)
+Prompt: [screenshot of Speedock: "The image did not build"; npm run build exit code 1] check the issue
+Status: Completed
+
+Summary: Reproduced: the frontend build fails when NEXT_PUBLIC_API_BASE_URL is missing and succeeds when it is passed as a build argument. The npm ERESOLVE line is only a warning. No code changed.
+Status update: Completed (2026-12-29)
+
+## T-715: Full Speedock frontend build log (2026-12-29)
+Prompt: [pasted full Speedock build log: npm ci succeeds; npm run build fails with "NEXT_PUBLIC_API_BASE_URL is not set" on /login and /change-password]
+Status: Needs input
+
+Summary: Same cause as T-714, now confirmed by the log: the build argument is not set on Speedock. No code changed.
+Status update: Needs input (2026-12-29)
+
+## T-716: Deployed Speedock address (2026-12-29)
+Prompt: https://bd-assistant-main-bd-app-o1ccb2a3295.apps.speedock.com
+Status: Needs input
+
+Summary: The address returns an nginx 404 on /health and /login, so no app is being served there yet. Gave the build-argument value to set and asked which app the address belongs to.
+Status update: Needs input (2026-12-29)
+
+## T-717: Speedock frontend build still fails (2026-12-29)
+Prompt: [pasted the same Speedock build log: NEXT_PUBLIC_API_BASE_URL is not set] still show error
+Status: Completed
+
+Summary: Added /api forwarding in the frontend (approved), defaulted the image to NEXT_PUBLIC_API_BASE_URL=/api and updated docs. Vitest 1305 passed, typecheck passed, two lint errors in untouched files; image builds with no build argument and sign-in works through /api locally. Not committed or deployed.
+Status update: Completed (2026-12-29)
+
+## T-718: Speedock variable values for the given address (2026-12-29)
+Prompt: give me value only i will change and variable to "https://bd-assistant-main-bd-app-o1ccb2a3295.apps.speedock.com"
+Status: Completed
+
+Summary: Gave the variable values, treating the address as the backend (assumption). It still returns 404 and the forwarding change is uncommitted. No code changed.
+Status update: Completed (2026-12-29)
+
+## T-719: Speedock create-admin job fails on session_cookie_secure (2026-12-29)
+Prompt: [pasted Speedock output: create-admin job BackoffLimitExceeded; pydantic ValidationError, session_cookie_secure is not a valid boolean]
+Status: Completed
+
+Summary: SESSION_COOKIE_SECURE on Speedock holds a value that is not true/false (empty, placeholder or other text). Told the user to set it to true or remove it. No code changed.
+Status update: Completed (2026-12-29)
+
+## T-720: Speedock worker cannot load app.worker.app (2026-12-29)
+Prompt: [pasted Speedock output: worker restarting with exit 2, procrastinate "invalid load_app value: app.worker.app", followed by a backend image build log]
+Status: Needs input
+
+Summary: Reproduced: a missing DATABASE_URL or an empty SESSION_COOKIE_SECURE gives the same "invalid load_app value" message, so the worker on Speedock has a bad or missing setting (which one is not yet known). No code changed.
+Status update: Needs input (2026-12-29)
+
+## T-721: Field names and values for the Speedock settings (2026-12-29)
+Prompt: give field name and value
+Status: Completed
+
+Summary: Listed the variable names and values for the backend apps, worker, frontend and admin job, with placeholders for secrets and unknown addresses. No code changed.
+Status update: Completed (2026-12-29)
+
+## T-722: Read the Speedock user guide (2026-12-29)
+Prompt: bro read this /Users/omsaraswat/Downloads/speedock-user-guide\ 1.html
+Status: Completed
+
+Summary: Read the Speedock field guide (captured 16 Sep 2026) and matched it to this app: compose screens, service reachability, managed Postgres, outbound hosts, disks, 404 until first live. Corrected the earlier internal API address advice (guide shows siblings on port 80). No code changed.
+Status update: Completed (2026-12-29)
+
+## T-723: Deploy the web application on Speedock (2026-12-29)
+Prompt: /Users/omsaraswat/Downloads/speedock-user-guide\ 1.html  read this and help me to deploy my web application
+Status: Needs input
+
+Summary: Re-read the guide and the repo, and gave Speedock deployment steps (one backend app running API and worker with one upload disk, plus the frontend). Found the frontend /api proxy changes are still uncommitted; its 4 tests, tsc and ESLint pass. No code changed.
+Status update: Needs input (2026-12-29): approval to commit and push those changes.
+
+## T-724: Deploy the web application using the Speedock guide (2026-12-29)
+Prompt: /Users/omsaraswat/Downloads/speedock-user-guide\ 1.html   read it and help me to deploy my web application
+Status: Needs input
+
+Summary: Gave Speedock deployment steps from the guide and the repo. Found that the API image runs no migrations or worker, and both need the same upload folder.
+Status update: Needs input (2026-12-29): approval to add a backend start script, then commit and push.
+
+## T-725: Add the backend start script (2026-12-29)
+Prompt: add the backend start script
+Status: Completed
+
+Summary: Added BD_BACKEND/start.sh as the image's default command, with 3 tests and docs; checked the built image against a throwaway database. Nothing committed or pushed.
+Status update: Completed (2026-12-29)

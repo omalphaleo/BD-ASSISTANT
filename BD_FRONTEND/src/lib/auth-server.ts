@@ -22,16 +22,17 @@ export type SessionState =
  * Returns the backend address for server-to-server calls.
  *
  * Inside Docker the browser-facing `localhost:8000` is not the API, so `API_INTERNAL_URL`
- * can point at the compose service. When it is unset or empty we fall back to the public URL.
+ * can point at the compose service. When it is unset or empty we fall back to the public URL,
+ * unless that is the relative `/api` of a deployment, which a server cannot call.
  *
  * Raises:
- *   Error: when neither variable is set.
+ *   Error: when there is no absolute address to call.
  */
 function readServerApiBaseUrl(): string {
   const baseUrl = process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
-  if (!baseUrl) {
+  if (!baseUrl || baseUrl.startsWith("/")) {
     throw new Error(
-      "Set API_INTERNAL_URL or NEXT_PUBLIC_API_BASE_URL (see BD_FRONTEND/.env.local.example).",
+      "Set API_INTERNAL_URL to the backend's address (see BD_FRONTEND/.env.local.example).",
     );
   }
   return baseUrl;
