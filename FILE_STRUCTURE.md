@@ -289,3 +289,5 @@ Names inside `BD_BACKEND/app/` and `BD_FRONTEND/src/` are proposals from the pla
 - `BD_BACKEND/app/mail/signature_api.py`, `BD_BACKEND/tests/test_signature_profile.py`, `BD_FRONTEND/src/components/content/SignaturePreviewCard.tsx` (exist, T-742): the "Your signature preview" route, its card, and the tests of the profile-based signature.
 - `BD_FRONTEND/src/components/search/SegmentMenu.tsx` (exists, T-743): the saved segment "..." menu, a portalled right-hand flyout.
 - `BD_FRONTEND/src/lib/brand.ts` (exists, T-744): the shared product-name constant.
+- `BD_FRONTEND/src/lib/dashboard/return-scroll.ts`, `BD_FRONTEND/tests/unit/DashboardReplyLinks.test.tsx` (exist, T-751): scroll memory for coming back from a reply, and the tests of the reply links.
+- `BD_FRONTEND/src/lib/login/loginAnimation.ts`, `BD_FRONTEND/src/components/login/LoginAnimation.tsx` (exist, T-752): the login page's envelope-to-plane animation and its host.

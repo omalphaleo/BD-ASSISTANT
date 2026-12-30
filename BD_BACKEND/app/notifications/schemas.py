@@ -281,6 +281,9 @@ class DashboardLeadItem(BaseModel):
     last_activity: datetime | None
     # T-738: the lead's emails in order, then the reply; empty when no email is prepared yet.
     progress: list[DashboardProgressStep] = []
+    # T-751: the id of the newest real reply of this lead in this campaign (the Inbox opens it at
+    # /replies/{reply_id}); set only while the lead's status is "replied", otherwise null.
+    reply_id: uuid.UUID | None = None
 
 
 class DashboardLeadListResponse(BaseModel):

@@ -9,6 +9,8 @@
  * every lead of the campaign in the database, not only the page of the table; sent, failed,
  * waiting and stopped add up to the leads that have the step ("of M"). Display only.
  */
+import Link from "next/link";
+
 import ErrorState from "@/components/ui/ErrorState";
 import Skeleton from "@/components/ui/Skeleton";
 import { getDashboardProgressNotificationsDashboardCampaignsCampaignIdProgressGet } from "@/lib/dashboard/api";
@@ -21,7 +23,16 @@ function share(count: number, total: number): string {
 }
 
 /** Renders the card for `campaignId`; `version` changes when Refresh is pressed. */
-export default function EmailProgress({ campaignId, version }: Readonly<{ campaignId: string; version: number }>) {
+export default function EmailProgress({
+  campaignId,
+  version,
+  repliedHref,
+}: Readonly<{
+  campaignId: string;
+  version: number;
+  /** Where the Replied row leads (the leads list filtered to Replied); not a link when no one replied (T-751). */
+  repliedHref?: string;
+}>) {
   const { data, error, loading, reload } = useDashboardLoaded(`progress:${campaignId}:${version}`, () =>
     getDashboardProgressNotificationsDashboardCampaignsCampaignIdProgressGet({ path: { campaign_id: campaignId } }),
   );
@@ -58,19 +69,33 @@ export default function EmailProgress({ campaignId, version }: Readonly<{ campai
               );
             })}
             <li>
-              <div className="dash-step-line">
-                <span>Replied</span>
-                <span>
-                  {data.replied.toLocaleString("en-US")} of {data.total_leads.toLocaleString("en-US")}
-                </span>
-              </div>
-              <div
-                className="dash-bar"
-                role="img"
-                aria-label={`Replied: ${data.replied} of ${data.total_leads}`}
-              >
-                <span data-kind="replied" style={{ width: share(data.replied, data.total_leads) }} />
-              </div>
+              {/* T-751: with replies the whole row is a link that filters the leads list to Replied. */}
+              {(() => {
+                const row = (
+                  <>
+                    <div className="dash-step-line">
+                      <span>Replied</span>
+                      <span>
+                        {data.replied.toLocaleString("en-US")} of {data.total_leads.toLocaleString("en-US")}
+                      </span>
+                    </div>
+                    <div
+                      className="dash-bar"
+                      role="img"
+                      aria-label={`Replied: ${data.replied} of ${data.total_leads}`}
+                    >
+                      <span data-kind="replied" style={{ width: share(data.replied, data.total_leads) }} />
+                    </div>
+                  </>
+                );
+                return repliedHref && data.replied > 0 ? (
+                  <Link href={repliedHref} className="dash-step-link" aria-label={`Replied: ${data.replied} of ${data.total_leads}. Show these leads`}>
+                    {row}
+                  </Link>
+                ) : (
+                  row
+                );
+              })()}
             </li>
           </ul>
         </>

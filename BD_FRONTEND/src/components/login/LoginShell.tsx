@@ -15,9 +15,9 @@ import {
   BoltIcon,
   BrandMark,
   MailIcon,
-  PaperPlaneIllustration,
   ShieldCheckIcon,
 } from "./LoginIcons";
+import LoginAnimation from "./LoginAnimation";
 import styles from "./login.module.css";
 
 const FEATURES = [
@@ -74,9 +74,8 @@ export default function LoginShell({ children }: Readonly<{ children: ReactNode 
               </li>
             ))}
           </ul>
-          <div className={styles.plane}>
-            <PaperPlaneIllustration />
-          </div>
+          {/* T-752: the host of the animation (replaces the static plane); same space as before. */}
+          <LoginAnimation />
         </section>
         <div className={styles.cardColumn}>{children}</div>
       </div>

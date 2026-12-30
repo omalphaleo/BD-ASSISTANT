@@ -3901,6 +3901,18 @@
             ],
             "title": "Reason"
           },
+          "reply_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Id"
+          },
           "status": {
             "$ref": "#/components/schemas/DashboardLeadStatus"
           },

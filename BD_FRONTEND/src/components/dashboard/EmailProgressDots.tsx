@@ -7,11 +7,14 @@
  * as a mark inside it (check, cross, dash, reply arrow, or empty for waiting), never colour alone,
  * and its text ("First email: sent 28 Dec 2026, 11:40 AM IST") on hover and keyboard focus and to
  * screen readers. With more than six circles they are smaller so the column does not scroll.
- * Draws only what the server sends.
+ * Draws only what the server sends. T-751: with `reply` the Replied circle is a link that opens
+ * that reply in the Inbox (hand cursor, 32px click area, "Read reply from <name>").
  */
+import Link from "next/link";
+
 import Tooltip from "@/components/ui/Tooltip";
 import type { DashboardProgressStep } from "@/lib/dashboard/api";
-import { progressText } from "@/lib/dashboard/dashboard";
+import { progressText, readReplyLabel, repliedCircleText } from "@/lib/dashboard/dashboard";
 
 /** More circles than this are drawn smaller. */
 const DENSE_FROM = 7;
@@ -39,14 +42,45 @@ export function StateCircle({ state, small = false }: Readonly<{ state: string; 
   );
 }
 
+/** Where the Replied circle leads: the Inbox address of the reply, the lead's name, and a hook run on a plain click. */
+export type ReplyLink = Readonly<{ href: string; name: string; onOpen: () => void }>;
+
 /** Renders the row of circles, or a dash when no email is prepared. */
-export default function EmailProgressDots({ steps }: Readonly<{ steps: readonly DashboardProgressStep[] }>) {
+export default function EmailProgressDots({
+  steps,
+  reply,
+}: Readonly<{ steps: readonly DashboardProgressStep[]; reply?: ReplyLink }>) {
   if (steps.length === 0) return <span>–</span>;
   return (
     <ul className="dash-progress" aria-label="Email progress" data-dense={steps.length >= DENSE_FROM || undefined}>
       {steps.map((step) => {
         const text = progressText(step);
         const mark = STATE_MARKS[step.state];
+        if (reply && step.state === "replied") {
+          const label = readReplyLabel(reply.name);
+          return (
+            <li key={step.step}>
+              <Tooltip text={repliedCircleText(step.at)}>
+                <Link
+                  href={reply.href}
+                  className="dash-circle-link"
+                  aria-label={label}
+                  onClick={(event) => {
+                    if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)) reply.onOpen();
+                  }}
+                >
+                  <span className="dash-circle" data-state="replied" aria-hidden="true">
+                    {mark && (
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                        <path d={mark} />
+                      </svg>
+                    )}
+                  </span>
+                </Link>
+              </Tooltip>
+            </li>
+          );
+        }
         return (
           <li key={step.step}>
             <Tooltip text={text}>

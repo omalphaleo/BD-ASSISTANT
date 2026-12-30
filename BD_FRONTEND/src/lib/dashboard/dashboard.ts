@@ -14,6 +14,7 @@ import type {
   ReplyCategory,
 } from "@/lib/dashboard/api";
 import { formatDateIST, formatDateTimeIST, todayIstIso } from "@/lib/datetime";
+import { NAV_ITEMS } from "@/lib/nav-items";
 
 /** Readable names of the reply categories (D-030, D-094). */
 export const REPLY_LABELS: Record<ReplyCategory, string> = {
@@ -495,6 +496,11 @@ export type DashboardLocation = Readonly<{
   reply?: ReplyCategory;
   replyCampaign?: string;
   replyLead?: string;
+  // T-751: the open campaign's Leads List (status filter, search text, page) lives in the address
+  // too, so coming Back from a reply restores it. Written only while a campaign is open.
+  leadStatus?: DashboardLeadStatus;
+  leadSearch?: string;
+  leadPage?: number;
 }>;
 
 /** Writes a location as a path, leaving out what is at its default. */
@@ -506,6 +512,11 @@ export function dashboardHref(location: DashboardLocation): string {
   if (page && page > 1) query.set("page", String(page));
   if (campaign) query.set("campaign", campaign);
   if (campaign && lead) query.set("lead", lead);
+  if (campaign && location.leadStatus) query.set("leadStatus", location.leadStatus);
+  if (campaign && location.leadSearch) query.set("leadSearch", location.leadSearch);
+  if (campaign && location.leadPage && location.leadPage > 1) {
+    query.set("leadPage", String(location.leadPage));
+  }
   if (reply) query.set("reply", reply);
   if (reply && replyCampaign && replyLead) {
     query.set("replyCampaign", replyCampaign);
@@ -513,6 +524,41 @@ export function dashboardHref(location: DashboardLocation): string {
   }
   const text = query.toString();
   return text ? `/dashboard?${text}` : "/dashboard";
+}
+
+/** The id of the Leads List card; a link ending in `#` + this scrolls the list into view (T-751). */
+export const LEADS_LIST_ID = "campaign-leads-list";
+
+/**
+ * The link of the "Replied" card and the "Replied" row of Email Progress: the same campaign with
+ * the Leads List filtered to Replied, back on page 1 and scrolled to the list (T-751). The status
+ * filter includes test replies, because the server counts them in the Replied number.
+ */
+export function repliedListHref(location: DashboardLocation): string {
+  return `${dashboardHref({ ...location, lead: undefined, leadStatus: "replied", leadPage: 1 })}#${LEADS_LIST_ID}`;
+}
+
+/**
+ * The Inbox's own address for one reply, remembering the dashboard view to come back to (T-751).
+ * The Inbox page shows its "Back" button to `backHref` when it is a dashboard address.
+ */
+export function replyHref(replyId: string, backHref: string): string {
+  return `/replies/${replyId}?from=${encodeURIComponent(backHref)}`;
+}
+
+/** The reply circle's text: "Replied 28 Dec 2026, 11:43 AM IST. Click to read" (T-751). */
+export function repliedCircleText(at: string | null | undefined): string {
+  return at ? `Replied ${formatDateTimeIST(at)}. Click to read` : "Replied. Click to read";
+}
+
+/** The accessible name of a reply link, with the lead's real name (T-751). */
+export function readReplyLabel(name: string): string {
+  return `Read reply from ${name}`;
+}
+
+/** Whether a user of this role may open replies in the Inbox (mirrors the menu; the server decides). */
+export function canOpenReplies(role: string): boolean {
+  return NAV_ITEMS.some((item) => item.path === "/replies" && (item.roles as readonly string[]).includes(role));
 }
 
 /** The one-line subtitle of the page for the scope the server applied. */

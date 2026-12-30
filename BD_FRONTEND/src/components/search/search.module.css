@@ -1457,6 +1457,24 @@ tr.rowSelected {
   white-space: nowrap;
 }
 
+/* T-749: the Salesforce Clear button sits directly under its button, like Clear all. */
+.salesforceClear {
+  margin-top: calc(8 * var(--u));
+}
+
+/* T-749: "Prospects uses Salesforce: Yes" wraps to two lines inside the button (arrow stays on the
+   right) instead of being cut off; the panel does not widen. */
+.salesforceBox .cascadeTrigger {
+  height: auto;
+  padding-block: calc(4 * var(--u));
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.salesforceBox .cascadeTrigger > span:last-child {
+  flex: none;
+}
+
 .applyButton .buttonIcon {
   display: none; /* the 240px column has no room for the icon beside the text */
 }

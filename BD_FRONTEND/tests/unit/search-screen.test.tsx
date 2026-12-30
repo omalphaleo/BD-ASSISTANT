@@ -671,7 +671,7 @@ describe("SearchScreen", () => {
       expect(within(panel).queryByLabelText(label)).not.toBeInTheDocument();
     }
     // The other controls are still there.
-    expect(within(panel).getByRole("button", { name: "Uses Salesforce" })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Prospects uses Salesforce" })).toBeInTheDocument();
   });
 
   it("an applied flag filter still shows as a removable chip, so none applies invisibly", async () => {
@@ -726,7 +726,7 @@ describe("SearchScreen", () => {
     for (const name of [/^Job title/, /^Company name/, /^Annual revenue/]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
-    expect(screen.getByRole("button", { name: "Uses Salesforce" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Prospects uses Salesforce" })).toBeInTheDocument();
     for (const label of ["Eligible only", "Show opted-out"]) {
       expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
     }
@@ -929,7 +929,7 @@ describe("SearchScreen", () => {
     return screen.getByRole("form", { name: "Search filters" });
   }
 
-  it("orders the box as Filter by, Apply and Clear all, then Uses Salesforce", async () => {
+  it("orders the box as Filter by, Apply and Clear all, then Prospects uses Salesforce", async () => {
     const form = await renderScreen();
     const inOrder = [
       within(form).getByRole("region", { name: "Filter options" }),
@@ -942,9 +942,9 @@ describe("SearchScreen", () => {
     }
   });
 
-  /** The "Uses Salesforce" button, whatever choice it shows. */
+  /** The "Prospects uses Salesforce" button, whatever choice it shows. */
   const salesforceButton = () =>
-    within(screen.getByRole("form", { name: "Search filters" })).getByRole("button", { name: /^Uses Salesforce/ });
+    within(screen.getByRole("form", { name: "Search filters" })).getByRole("button", { name: /^Prospects uses Salesforce/ });
 
   async function chooseSalesforce(choice: "Yes" | "No") {
     await userEvent.click(salesforceButton());
@@ -956,14 +956,14 @@ describe("SearchScreen", () => {
     ["No", false],
   ] as const)("searches at once when %s is chosen, closes the menu and shows the choice", async (choice, value) => {
     await renderScreen();
-    expect(salesforceButton()).toHaveTextContent(/^Uses Salesforce$/);
+    expect(salesforceButton()).toHaveTextContent(/^Prospects uses Salesforce$/);
     expect(salesforceButton()).not.toHaveAttribute("data-highlighted");
 
     await chooseSalesforce(choice);
 
     await waitFor(() => expect(lastSearch()).toMatchObject({ filters: { uses_salesforce: value }, offset: 0 }));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(salesforceButton()).toHaveTextContent(`Uses Salesforce: ${choice}`);
+    expect(salesforceButton()).toHaveTextContent(`Prospects uses Salesforce: ${choice}`);
     expect(salesforceButton()).toHaveAttribute("data-highlighted");
     expect(salesforceButton()).toHaveFocus();
     expect(window.location.search).toBe(`?uses_salesforce=${value}`);
@@ -971,7 +971,7 @@ describe("SearchScreen", () => {
     // Choosing the current row again removes the filter.
     await chooseSalesforce(choice);
     await waitFor(() => expect(lastSearch().filters).toEqual({}));
-    expect(salesforceButton()).toHaveTextContent(/^Uses Salesforce$/);
+    expect(salesforceButton()).toHaveTextContent(/^Prospects uses Salesforce$/);
     expect(window.location.search).toBe("");
   });
 
@@ -1008,7 +1008,7 @@ describe("SearchScreen", () => {
     await openFilters();
     await userEvent.click(salesforceButton());
     expect(screen.getAllByRole("menu")).toHaveLength(1);
-    expect(screen.getByRole("menu")).toHaveAccessibleName("Uses Salesforce");
+    expect(screen.getByRole("menu")).toHaveAccessibleName("Prospects uses Salesforce");
 
     await userEvent.click(screen.getByRole("button", { name: "Filter by" }));
     expect(screen.getAllByRole("menu")).toHaveLength(1);
@@ -1038,16 +1038,51 @@ describe("SearchScreen", () => {
     );
   });
 
-  it("Clear all removes the Uses Salesforce choice and searches without it", async () => {
+  it("Clear all keeps the Salesforce choice and clears the applied and unapplied Filter by choices", async () => {
     await renderScreen();
+    await openFilters(/^Industry/);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Pharma" }));
+    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     await chooseSalesforce("No");
-    await waitFor(() => expect(lastSearch().filters).toEqual({ uses_salesforce: false }));
+    await waitFor(() => expect(lastSearch().filters).toMatchObject({ industries: ["Pharma"], uses_salesforce: false }));
+    await openFilters(/^Industry/);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Banking" })); // not applied
 
     await userEvent.click(within(screen.getByRole("form", { name: "Search filters" })).getByRole("button", { name: "Clear all" }));
 
-    await waitFor(() => expect(lastSearch().filters).toEqual({ lead_status: null }));
-    expect(salesforceButton()).toHaveTextContent(/^Uses Salesforce$/);
+    await waitFor(() => expect(lastSearch()).toMatchObject({ filters: { lead_status: null, uses_salesforce: false }, offset: 0 }));
+    expect(lastSearch().filters.industries).toBeUndefined();
+    expect(salesforceButton()).toHaveTextContent("Prospects uses Salesforce: No");
+    expect(window.location.search).toBe("?uses_salesforce=false");
+    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    await waitFor(() => expect(lastSearch().filters.industries).toBeUndefined()); // Banking is gone too
+  });
+
+  const salesforceClear = () =>
+    within(within(screen.getByRole("form", { name: "Search filters" })).getByRole("region", { name: "Prospect filters" })).getByRole("button", { name: "Clear" });
+
+  it("Clear (Salesforce) is disabled with no choice, then removes only the Yes/No choice", async () => {
+    await renderScreen();
+    expect(salesforceClear()).toBeDisabled();
+    await openFilters(/^Industry/);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Pharma" }));
+    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    await openFilters(/^Industry/);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Banking" })); // not applied
+    await chooseSalesforce("Yes");
+    await waitFor(() => expect(lastSearch().filters).toMatchObject({ industries: ["Pharma"], uses_salesforce: true }));
+    expect(salesforceClear()).toBeEnabled();
+
+    await userEvent.click(salesforceClear());
+
+    await waitFor(() => expect(lastSearch()).toMatchObject({ filters: { industries: ["Pharma"] }, offset: 0 }));
+    expect(lastSearch().filters.uses_salesforce).toBeUndefined();
+    expect(salesforceButton()).toHaveTextContent(/^Prospects uses Salesforce$/);
+    expect(salesforceClear()).toBeDisabled();
     expect(window.location.search).toBe("");
+    // The unapplied Banking choice was not lost: Apply filters now applies it.
+    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+    await waitFor(() => expect(lastSearch().filters).toMatchObject({ industries: ["Pharma", "Banking"] }));
   });
 
   describe("slim toolbar row (T-212)", () => {

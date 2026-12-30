@@ -922,3 +922,38 @@ def test_a_lead_with_no_sequence_has_no_circles_and_the_card_has_no_steps(
 
     assert item.progress == []
     assert (progress.total_leads, progress.with_emails, progress.steps) == (1, 0, [])
+
+
+def _reply_at(
+    db: Session, campaign: Campaign, person: object, category: ReplyCategory, when: datetime
+):  # noqa: ANN202
+    """A stored reply received at `when`; returns the inbound message (its id is the reply id)."""
+    thread = make_mail_thread(db, campaign=campaign, person=person)
+    inbound = make_inbound_message(db, thread=thread, received_at=when)
+    make_reply_classification(db, inbound=inbound, category=category)
+    return inbound
+
+
+def test_the_lead_list_carries_the_id_of_the_newest_real_reply_of_this_campaign(
+    db_session: Session,
+) -> None:
+    """Two replies: the newest real one; another campaign's reply and a newer out-of-office never."""
+    campaign = make_campaign(db_session, status=CampaignStatus.RUNNING)
+    other = make_campaign(db_session, status=CampaignStatus.RUNNING)
+    person, _ = _lead(db_session, campaign, Status.SENT, last_name="Twice")
+    older = _reply_at(db_session, campaign, person, ReplyCategory.NOT_NOW, EARLIER)
+    newest = _reply_at(db_session, campaign, person, ReplyCategory.INTERESTED, EARLIER + timedelta(hours=2))
+    _reply_at(db_session, campaign, person, ReplyCategory.OUT_OF_OFFICE, EARLIER + timedelta(hours=3))
+    _reply_at(db_session, other, person, ReplyCategory.INTERESTED, EARLIER + timedelta(hours=4))
+    single, _ = _lead(db_session, campaign, Status.SENT, last_name="Once")
+    only = _reply_at(db_session, campaign, single, ReplyCategory.INTERESTED, EARLIER)
+    silent, _ = _lead(db_session, campaign, Status.SENT, last_name="Silent")
+    rep = _owner(db_session, campaign)
+
+    items = {item.person_id: item for item in _page(db_session, rep, campaign).items}
+
+    assert items[person.id].reply_id == newest.id != older.id
+    reply_step = items[person.id].progress[-1]
+    assert reply_step.step == "reply" and reply_step.at == newest.received_at
+    assert items[single.id].reply_id == only.id
+    assert items[silent.id].reply_id is None  # not replied: nothing to open

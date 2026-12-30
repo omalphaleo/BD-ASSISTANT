@@ -7,9 +7,9 @@
  * Search, filter and paging are done by the server.
  */
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import EmailProgressDots, { StateCircle } from "@/components/dashboard/EmailProgressDots";
+import EmailProgressDots, { StateCircle, type ReplyLink } from "@/components/dashboard/EmailProgressDots";
 import Badge from "@/components/ui/Badge";
 import DataTable, { type Column } from "@/components/ui/DataTable";
 import EmptyState from "@/components/ui/EmptyState";
@@ -21,7 +21,14 @@ import {
   type DashboardLeadItem,
   type DashboardLeadStatus,
 } from "@/lib/dashboard/api";
-import { EMAIL_STATE_LABELS, LEAD_STATUS_LABELS } from "@/lib/dashboard/dashboard";
+import {
+  EMAIL_STATE_LABELS,
+  LEADS_LIST_ID,
+  LEAD_STATUS_LABELS,
+  readReplyLabel,
+  replyHref,
+} from "@/lib/dashboard/dashboard";
+import { restoreDashboardScroll, rememberDashboardScroll } from "@/lib/dashboard/return-scroll";
 import { useDashboardLoaded } from "@/lib/dashboard/use-dashboard";
 import { formatWhen } from "@/lib/outbox/outbox";
 
@@ -29,28 +36,52 @@ const PAGE_SIZE = 10;
 const SEARCH_DELAY_MS = 300;
 const TONES = { replied: "success", not_replied: "info", failed: "danger", not_sent: "warning" } as const;
 
-/** Renders search, filter and the table; `version` changes when Refresh is pressed. */
+/** The list's own state, kept in the address by the parent (T-751) so Back restores it. */
+export type LeadListState = Readonly<{ status?: DashboardLeadStatus; search?: string; page?: number }>;
+
+/**
+ * Renders search, filter and the table; `version` changes when Refresh is pressed.
+ * T-751: status, search and page come from the address (`list`) and are written back with
+ * `onList`; `backHref` is where the reply page's back link returns; without `canOpenReplies` the
+ * Replied badge stays plain text.
+ */
 export default function CampaignLeads({
   campaignId,
   selected,
   version,
   onSelect,
+  list,
+  onList,
+  backHref,
+  canOpenReplies,
 }: Readonly<{
   campaignId: string;
   selected?: string;
   version: number;
   onSelect: (personId: string) => void;
+  list: LeadListState;
+  onList: (next: LeadListState) => void;
+  backHref: string;
+  canOpenReplies: boolean;
 }>) {
-  const [typed, setTyped] = useState("");
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<DashboardLeadStatus | "">("");
-  const [page, setPage] = useState(1);
+  const status: DashboardLeadStatus | "" = list.status ?? "";
+  const search = list.search ?? "";
+  const page = list.page ?? 1;
+  const [typed, setTyped] = useState(search);
+  const card = useRef<HTMLDivElement>(null);
 
+  // The typed text goes to the address after a short pause; a change of the address from outside
+  // (the Replied card, Back) shows in the box.
+  useEffect(() => {
+    setTyped(search);
+  }, [search]);
   useEffect(() => {
     const timer = setTimeout(() => {
-      setSearch(typed.trim());
+      const next = typed.trim();
+      if (next !== search) onList({ status: list.status, search: next || undefined, page: 1 });
     }, SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new typed text starts a change
   }, [typed]);
 
   const { data, error, loading, reload } = useDashboardLoaded(
@@ -66,6 +97,21 @@ export default function CampaignLeads({
         },
       }),
   );
+
+  // Coming back from a reply: the list is in, so the saved scroll position can be restored now.
+  useEffect(() => {
+    if (data) restoreDashboardScroll(card.current, true);
+  }, [data]);
+
+  /** The Replied circle and badge open the newest reply in the Inbox (not for other statuses). */
+  const replyLinkOf = (row: DashboardLeadItem): ReplyLink | undefined =>
+    canOpenReplies && row.status === "replied" && row.reply_id
+      ? {
+          href: replyHref(row.reply_id, backHref),
+          name: row.name,
+          onOpen: () => rememberDashboardScroll(card.current),
+        }
+      : undefined;
 
   const columns: Column<DashboardLeadItem>[] = [
     {
@@ -86,20 +132,39 @@ export default function CampaignLeads({
     {
       key: "progress",
       header: "Email progress",
-      cell: (row) => <EmailProgressDots steps={row.progress ?? []} />,
+      cell: (row) => <EmailProgressDots steps={row.progress ?? []} reply={replyLinkOf(row)} />,
     },
     {
       key: "status",
       header: "Email status",
-      cell: (row) => (
-        <>
+      cell: (row) => {
+        const badge = (
           <Badge tone={TONES[row.status]}>
             {LEAD_STATUS_LABELS[row.status]}
             {row.test_send ? " (test)" : ""}
           </Badge>
-          {row.reason && <span className="dash-reason">{row.reason}</span>}
-        </>
-      ),
+        );
+        const link = replyLinkOf(row);
+        return (
+          <>
+            {link ? (
+              <Link
+                href={link.href}
+                className="dash-reply-link"
+                aria-label={readReplyLabel(link.name)}
+                onClick={(event) => {
+                  if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)) link.onOpen();
+                }}
+              >
+                {badge}
+              </Link>
+            ) : (
+              badge
+            )}
+            {row.reason && <span className="dash-reason">{row.reason}</span>}
+          </>
+        );
+      },
     },
     {
       key: "activity",
@@ -109,7 +174,7 @@ export default function CampaignLeads({
   ];
 
   return (
-    <div className="card dash-inner dash-lead-list">
+    <div className="card dash-inner dash-lead-list" id={LEADS_LIST_ID} ref={card}>
       <div className="dash-list-head">
         <h3>Leads List</h3>
         <div className="dash-filters">
@@ -118,19 +183,15 @@ export default function CampaignLeads({
             hideLabel
             placeholder="Search leads…"
             value={typed}
-            onChange={(event) => {
-              setTyped(event.target.value);
-              setPage(1);
-            }}
+            onChange={(event) => setTyped(event.target.value)}
           />
           <Select
             label="Email status"
             hideLabel
             value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as DashboardLeadStatus | "");
-              setPage(1);
-            }}
+            onChange={(event) =>
+              onList({ status: (event.target.value as DashboardLeadStatus | "") || undefined, search: list.search, page: 1 })
+            }
           >
             <option value="">All status</option>
             {(Object.keys(LEAD_STATUS_LABELS) as DashboardLeadStatus[]).map((key) => (
@@ -164,7 +225,7 @@ export default function CampaignLeads({
             page,
             pageSize: PAGE_SIZE,
             total: data?.total ?? 0,
-            onPageChange: setPage,
+            onPageChange: (next) => onList({ status: list.status, search: list.search, page: next }),
             variant: "numbered",
           }}
         />

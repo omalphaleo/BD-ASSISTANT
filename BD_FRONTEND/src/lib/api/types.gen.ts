@@ -2351,6 +2351,10 @@ export type DashboardLeadItem = {
      * Reason
      */
     reason: string | null;
+    /**
+     * Reply Id
+     */
+    reply_id?: string | null;
     status: DashboardLeadStatus;
     /**
      * Test Send

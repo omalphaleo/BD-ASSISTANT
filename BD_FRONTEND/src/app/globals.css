@@ -9956,6 +9956,54 @@ button.dash-reply-row:hover {
 .dash-circle[data-state="stopped"] { color: var(--bg-surface); background: var(--neutral-border); border-color: var(--neutral-border); }
 .dash-circle[data-state="replied"] { background: var(--accent-primary); border-color: var(--accent-primary); }
 
+/* T-751: the Replied circle and badge are links to the reply. The circle's click area is 32 screen
+   px; negative margins give the extra area back so the row keeps its height. */
+.dash-circle-link {
+  display: inline-grid;
+  place-items: center;
+  width: calc(32 * var(--u));
+  height: calc(32 * var(--u));
+  margin: calc(-6 * var(--u));
+  cursor: pointer;
+  border-radius: 50%;
+}
+
+.dash-circle-link:hover .dash-circle {
+  border-color: var(--accent-hover);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.dash-circle-link:focus-visible,
+.dash-reply-link:focus-visible,
+.dash-step-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.dash-reply-link {
+  display: inline-flex;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.dash-reply-link:hover > span {
+  text-decoration: underline;
+}
+
+/* The Replied row of Email Progress: the whole row is the link, with the same hover as the cards. */
+.dash-step-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.dash-step-link:hover .dash-step-line {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
 /* More than six emails: smaller circles and a shorter joining line, so the column does not scroll. */
 .dash-progress[data-dense] .dash-circle {
   width: calc(14 * var(--u));

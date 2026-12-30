@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef } from "react";
 
-import CampaignLeads from "@/components/dashboard/CampaignLeads";
+import CampaignLeads, { type LeadListState } from "@/components/dashboard/CampaignLeads";
 import EmailProgress from "@/components/dashboard/EmailProgress";
 import LeadSteps from "@/components/dashboard/LeadSteps";
 import DashboardIcon, { type DashboardIconKey } from "@/components/dashboard/DashboardIcons";
@@ -16,7 +16,8 @@ import ErrorState from "@/components/ui/ErrorState";
 import Skeleton from "@/components/ui/Skeleton";
 import StatCard from "@/components/ui/StatCard";
 import { getDashboardCampaignNotificationsDashboardCampaignsCampaignIdGet } from "@/lib/dashboard/api";
-import { testSendNote } from "@/lib/dashboard/dashboard";
+import { dashboardHref, repliedListHref, testSendNote, type DashboardLocation } from "@/lib/dashboard/dashboard";
+import { hasReturnScroll, restoreDashboardScroll } from "@/lib/dashboard/return-scroll";
 import { useDashboardLoaded } from "@/lib/dashboard/use-dashboard";
 
 const CARDS: readonly {
@@ -38,12 +39,22 @@ export default function CampaignDetails({
   version,
   onBack,
   onLead,
+  here,
+  list,
+  onList,
+  canOpenReplies,
 }: Readonly<{
   campaignId: string;
   leadId?: string;
   version: number;
   onBack: () => void;
   onLead: (personId: string | undefined) => void;
+  /** The dashboard address as it is now (dates, campaign, list state), for links and Back (T-751). */
+  here: DashboardLocation;
+  list: LeadListState;
+  onList: (next: LeadListState) => void;
+  /** False when this user may not open replies: the Replied badge is then plain text. */
+  canOpenReplies: boolean;
 }>) {
   const { data, error, loading, reload } = useDashboardLoaded(`campaign:${campaignId}:${version}`, () =>
     getDashboardCampaignNotificationsDashboardCampaignsCampaignIdGet({ path: { campaign_id: campaignId } }),
@@ -51,8 +62,11 @@ export default function CampaignDetails({
   const panel = useRef<HTMLElement>(null);
   const loaded = data !== null;
   // Scroll the panel to the top of the view when it opens, and again once its content is in.
+  // T-751: coming Back from a reply the saved scroll position is restored instead (the leads
+  // list finishes it once its rows are in).
   useEffect(() => {
-    panel.current?.scrollIntoView?.({ block: "start" });
+    if (hasReturnScroll()) restoreDashboardScroll(panel.current, false);
+    else panel.current?.scrollIntoView?.({ block: "start" });
   }, [campaignId, loaded]);
   // The leads that got no email, named only when there are any.
   const unsent = data
@@ -84,6 +98,8 @@ export default function CampaignDetails({
                 label={card.label}
                 value={data[card.key]}
                 hint={card.key === "sent" && data.test_sends > 0 ? testSendNote(data.test_sends) : "Now"}
+                // T-751: the Replied card shows the Replied leads of the list (test replies included).
+                href={card.key === "replied" && data.replied > 0 ? repliedListHref(here) : undefined}
                 icon={<DashboardIcon name={card.icon} />}
                 tone={card.tone}
               />
@@ -91,8 +107,17 @@ export default function CampaignDetails({
           </div>
           {unsent && <p className="dash-note dash-unsent">{unsent}</p>}
           <div className="dash-detail-body">
-            <EmailProgress campaignId={campaignId} version={version} />
-            <CampaignLeads campaignId={campaignId} selected={leadId} version={version} onSelect={onLead} />
+            <EmailProgress campaignId={campaignId} version={version} repliedHref={repliedListHref(here)} />
+            <CampaignLeads
+              campaignId={campaignId}
+              selected={leadId}
+              version={version}
+              onSelect={onLead}
+              list={list}
+              onList={onList}
+              backHref={dashboardHref(here)}
+              canOpenReplies={canOpenReplies}
+            />
           </div>
           {leadId && (
             <LeadSteps

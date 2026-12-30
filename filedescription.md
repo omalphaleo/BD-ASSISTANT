@@ -3153,3 +3153,38 @@ T-705: "Replies by category" is a donut with all nine categories (`ReplyCategori
 | `BD_FRONTEND/src/components/AppShell.tsx` | The sidebar logo is now `.sidebar-brand`: a decorative lion-only image (`/brand/alphaleo-mark.png`, hidden from screen readers) and the text `PRODUCT_NAME`; the full `alphaleo-logo.png` is no longer used in the app. |
 | `BD_FRONTEND/src/components/shell-theme.css` | `.sidebar-brand*` rules (32 high lion window cropped from the canvas, 6 gap, 18 / 600 navy name, no text-transform); the collapsed rail hides `.sidebar-brand` and shows the existing mark button. |
 | `BD_FRONTEND/tests/unit/AppShell.test.tsx` | New test: lion image, text AlphaReach, no full logo. |
+
+### T-749: Two separate clear buttons, "Prospects uses Salesforce"
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/lib/search/filters.ts` | `SALESFORCE_FILTER_NAME` and `salesforceFilterLabel(value)`: the visible name and the button/chip text; the saved key `uses_salesforce` is unchanged. |
+| `BD_FRONTEND/src/components/search/FilterPanel.tsx` | Uses the label helper; new always-visible "Clear" button under the Salesforce button, disabled with no choice. |
+| `BD_FRONTEND/src/components/search/SearchScreen.tsx` | New `clearFilterBy` for the panel's "Clear all" (keeps tab, Salesforce, uploaded file); `clearAllFilters` for the chips link and empty state is unchanged. |
+| `BD_FRONTEND/src/components/search/search.module.css` | `.salesforceClear` spacing; the Salesforce button may wrap to two lines. |
+| `BD_FRONTEND/tests/unit/search-screen.test.tsx`, `search-logic.test.ts` | New name; tests for Clear all keeping Salesforce, Clear keeping Filter by, disabled state, the three labels. |
+
+### T-751: Read a reply from the Dashboard's campaign details
+
+| File | What changed and why |
+|---|---|
+| `BD_BACKEND/app/notifications/schemas.py`, `dashboard_progress.py` | `DashboardLeadItem.reply_id` (the newest real reply of the lead in this campaign, null otherwise); `_newest_real_replies` uses the dashboard's own real-reply rule; the reply circle's time is that reply's time. |
+| `BD_FRONTEND/src/lib/dashboard/dashboard.ts`, `return-scroll.ts` (new) | `leadStatus/leadSearch/leadPage` in `DashboardLocation`/`dashboardHref`; `repliedListHref`, `replyHref`, `repliedCircleText`, `readReplyLabel`, `canOpenReplies`, `LEADS_LIST_ID`; scroll position kept in sessionStorage while a reply is open. |
+| `BD_FRONTEND/src/components/dashboard/{Dashboard,CampaignDetails,CampaignLeads,EmailProgress,EmailProgressDots}.tsx`, `src/app/(app)/dashboard/page.tsx`, `src/app/globals.css` | Reply circle and badge links, Replied card and Email Progress row links, list state in the address, scroll restore, link styles. |
+| `BD_FRONTEND/src/app/(app)/replies/[replyId]/page.tsx`, `components/replies/ReplyDetail.tsx` | `?from=` (dashboard addresses only) becomes the "Back to Dashboard" link. |
+| `BD_BACKEND/tests/test_dashboard_lead_status.py`, `BD_FRONTEND/tests/unit/DashboardReplyLinks.test.tsx` (new) | Newest reply, other campaign, out-of-office; links, access, card and row filter, back link, scroll memory. |
+
+### T-752: Login page animation
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/lib/login/loginAnimation.ts` (new) | `mountLoginAnimation(host, card)`: the approved envelope -> paper -> plane drawing with a dotted trail (10.5 s loop; full, short or still-envelope mode from the free width; still picture with reduced motion); returns its cleanup. |
+| `BD_FRONTEND/src/components/login/LoginAnimation.tsx` (new) | Client component: the empty host; mounts the drawing on mount and cleans up on unmount. |
+| `BD_FRONTEND/src/components/login/LoginShell.tsx`, `login.module.css`, `LoginIcons.tsx` | The static plane and its `.plane` box are replaced by the host (`.animationHost`, 265px, same space); `PaperPlaneIllustration` removed (it had no other user). |
+
+### T-753: Login animation sizing
+
+| File | What changed and why |
+|---|---|
+| `BD_FRONTEND/src/lib/login/loginAnimation.ts` | `mountLoginAnimation(host, card, list, footer)` sizes the drawing from the feature rows (zoom cancels out); LOW flight path replaces SHORT; the zoom division was removed. |
+| `BD_FRONTEND/src/components/login/LoginAnimation.tsx` | Passes the feature list (the element before the host) and the footer. |

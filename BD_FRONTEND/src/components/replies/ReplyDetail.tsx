@@ -43,7 +43,14 @@ import {
 import type { HandleRequest } from "@/lib/replies/api";
 
 /** Renders the reply with the id given. */
-export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) {
+export default function ReplyDetail({
+  replyId,
+  backHref,
+}: Readonly<{ replyId: string; backHref?: string }>) {
+  // T-751: opened from the Dashboard, the back link returns to that exact dashboard view.
+  const back = backHref
+    ? { href: backHref, label: "Back to Dashboard" }
+    : { href: "/replies", label: "Back to Inbox" };
   const { data, error, loading } = useReplyDetail(replyId);
   // The server returns the updated reply after each action; it replaces the loaded copy.
   const [updated, setUpdated] = useState<ReplyDetailData | null>(null);
@@ -62,8 +69,8 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
         <p className="notice notice-error" role="alert">
           {error}
         </p>
-        <Link className="campaign-table-link" href="/replies">
-          Back to Inbox
+        <Link className="campaign-table-link" href={back.href}>
+          {back.label}
         </Link>
       </section>
     );
@@ -102,7 +109,7 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
     <section className="ui-page">
       <PageHeader
         title={reply.subject || "(no subject)"}
-        back={{ href: "/replies", label: "Back to Inbox" }}
+        back={back}
         description={
           <>
             From {reply.lead_name} ({reply.from_address}) · Campaign{" "}

@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import CampaignDetails from "@/components/dashboard/CampaignDetails";
+import type { LeadListState } from "@/components/dashboard/CampaignLeads";
 import CampaignPerformance from "@/components/dashboard/CampaignPerformance";
 import CompanySizes from "@/components/dashboard/CompanySizes";
 import DashboardIcon from "@/components/dashboard/DashboardIcons";
@@ -37,6 +38,7 @@ import { getDashboardNotificationsDashboardGet } from "@/lib/dashboard/api";
 import {
   buildTiles,
   buildTodoChips,
+  canOpenReplies,
   dashboardHref,
   dashboardSubtitle,
   dateQuery,
@@ -49,6 +51,7 @@ import { useDashboardLoaded } from "@/lib/dashboard/use-dashboard";
 import { useUnitWidth } from "@/lib/dashboard/use-unit-width";
 import { formatWhen } from "@/lib/outbox/outbox";
 import { useRealSendingEnabled } from "@/lib/use-sending-mode";
+import { useOptionalCurrentUser } from "@/lib/auth-context";
 
 /** The tint of each main card's icon (existing status tokens, see `.stat-icon` in globals.css). */
 const TILE_TONES = {
@@ -102,6 +105,9 @@ export default function Dashboard({
   reply,
   replyCampaign,
   replyLead,
+  leadStatus,
+  leadSearch,
+  leadPage,
 }: Readonly<DashboardLocation>) {
   const router = useRouter();
   const [version, setVersion] = useState(0);
@@ -115,8 +121,26 @@ export default function Dashboard({
   const [overview, setOverview] = useState<HTMLDivElement | null>(null);
   const overviewWidth = useUnitWidth(overview);
   const banner = <TestModeBanner testMode={realSending === null ? null : !realSending} />;
-  const here: DashboardLocation = { from, to, campaign, lead, reply, replyCampaign, replyLead };
+  // Display only: without a signed-in user (or without access) the Replied badge stays plain text.
+  const role = useOptionalCurrentUser()?.role ?? "";
+  const here: DashboardLocation = {
+    from,
+    to,
+    campaign,
+    lead,
+    reply,
+    replyCampaign,
+    replyLead,
+    leadStatus,
+    leadSearch,
+    leadPage,
+  };
   const go = (next: DashboardLocation) => router.push(dashboardHref(next), { scroll: false });
+  // Search, status and page of the Leads List replace the address (no new history entry per key).
+  const changeList = (list: LeadListState) =>
+    router.replace(dashboardHref({ ...here, leadStatus: list.status, leadSearch: list.search, leadPage: list.page }), {
+      scroll: false,
+    });
   // The cards reload in place; `version` makes the chart and the details below reload too.
   const refresh = () => {
     reload();
@@ -195,7 +219,9 @@ export default function Dashboard({
           selected={campaign}
           dates={dates}
           version={version}
-          onSelect={(id) => go({ ...here, campaign: id, lead: undefined })}
+          onSelect={(id) =>
+            go({ ...here, campaign: id, lead: undefined, leadStatus: undefined, leadSearch: undefined, leadPage: undefined })
+          }
           onAllTime={showAllTime}
         />
 
@@ -205,8 +231,14 @@ export default function Dashboard({
             campaignId={campaign}
             leadId={lead}
             version={version}
-            onBack={() => go({ ...here, campaign: undefined, lead: undefined })}
+            onBack={() =>
+              go({ ...here, campaign: undefined, lead: undefined, leadStatus: undefined, leadSearch: undefined, leadPage: undefined })
+            }
             onLead={(personId) => go({ ...here, lead: personId })}
+            here={here}
+            list={{ status: leadStatus, search: leadSearch, page: leadPage }}
+            onList={changeList}
+            canOpenReplies={canOpenReplies(role)}
           />
         )}
 

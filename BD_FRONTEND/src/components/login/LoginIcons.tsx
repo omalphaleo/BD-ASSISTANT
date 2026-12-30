@@ -133,34 +133,3 @@ export function BrandMark({ size = 68 }: Readonly<{ size?: number }>) {
   );
 }
 
-/** Soft paper plane with a dashed looping path behind it (decorative illustration). */
-export function PaperPlaneIllustration() {
-  return (
-    <svg
-      viewBox="0 0 420 200"
-      width="100%"
-      height="100%"
-      aria-hidden="true"
-      focusable="false"
-      preserveAspectRatio="xMinYMid meet"
-    >
-      <defs>
-        <linearGradient id="login-plane-a" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#5aa9f7" />
-          <stop offset="1" stopColor="#8cc4fb" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M10 168C70 188 130 178 170 150c24-17 6-52-18-44s-14 38 14 40c40 3 92-30 130-52"
-        fill="none"
-        stroke="#8bbcf0"
-        strokeWidth="2"
-        strokeDasharray="7 8"
-        strokeLinecap="round"
-      />
-      <path d="M270 80 392 22 340 130 316 100Z" fill="url(#login-plane-a)" opacity="0.95" />
-      <path d="M316 100 392 22 330 112 322 146Z" fill="#3f86e6" opacity="0.55" />
-      <path d="M270 80 316 100 322 146Z" fill="#c4def9" opacity="0.9" />
-    </svg>
-  );
-}

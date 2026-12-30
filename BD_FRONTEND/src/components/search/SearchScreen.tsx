@@ -669,7 +669,25 @@ export default function SearchScreen() {
     setOpenMenu("filterBy"); // show the interpreted filters so the user can review them
   }
 
+  // The "Clear all filters" link above the table and the empty-state button: unchanged (T-749) —
+  // everything except the tab (lead status) goes, including Salesforce and the uploaded file.
   const clearAllFilters = () => applyFilters(setLeadStatus(EMPTY_FILTERS, applied.lead_status ?? null));
+
+  /**
+   * The panel's "Clear all" (T-749): clears only what is chosen under "Filter by", applied and not
+   * yet applied. The tab, the Salesforce choice and the uploaded file stay; the sentence box, the
+   * sort and the saved segments are not filters of this set and are not touched.
+   */
+  function clearFilterBy() {
+    const keep: FilterSet = {};
+    keep.lead_status = applied.lead_status ?? null;
+    if (applied.uses_salesforce !== undefined && applied.uses_salesforce !== null) keep.uses_salesforce = applied.uses_salesforce;
+    if (applied.import_id !== undefined) keep.import_id = applied.import_id;
+    if (applied.import_outcome !== undefined) keep.import_outcome = applied.import_outcome;
+    applyFilters(keep);
+    // Remounts the panel so half-typed revenue text goes too.
+    setDraftVersion((version) => version + 1);
+  }
 
   return (
     <section className={`${styles.page} fit-page`} data-fullwidth>
@@ -816,7 +834,7 @@ export default function SearchScreen() {
                   salesforceOpen={openMenu === "salesforce"}
                   onToggleSalesforce={() => toggleMenu("salesforce")}
                   onApply={applyFilters}
-                  onClear={clearAllFilters}
+                  onClear={clearFilterBy}
                   onSalesforceChange={applySalesforce}
                 />
               </FilterSection>

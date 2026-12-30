@@ -82,7 +82,7 @@ describe("filters", () => {
     expect(chips.map((chip) => chip.label)).toEqual([
       "City: Pune",
       "Size: SMB (1–200)",
-      "Uses Salesforce",
+      "Prospects uses Salesforce: Yes",
     ]);
     const withoutCity = chips[0].remove(filters);
     expect(withoutCity.cities).toEqual([]);

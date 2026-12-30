@@ -37,7 +37,13 @@ from app.campaigns.models import (
 )
 from app.content.models import EmailStructureStep
 from app.core.models import User
-from app.mail.models import BounceRecord, InboundMessage, MailThread
+from app.mail.models import (
+    CONTINUES_SEQUENCE_CATEGORIES,
+    BounceRecord,
+    InboundMessage,
+    MailThread,
+    ReplyClassification,
+)
 from app.notifications.dashboard_leads import (
     TEST_ONLY_REASON,
     SendMode,
@@ -158,6 +164,32 @@ def _reason(row: object, campaign: Campaign) -> str | None:
     return "Waiting for review and approval"
 
 
+def _newest_real_replies(
+    db: Session, mode: SendMode, campaign_id: uuid.UUID, person_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, tuple[uuid.UUID, datetime]]:
+    """The newest real reply of each person in this campaign only: (reply id, received_at).
+
+    "Real" is the dashboard's own rule (`is_real_reply`): sorted, not out-of-office or "other", and
+    not simulated while test mode is off. The reply id is the inbound message id the Inbox opens.
+    """
+    conditions = [
+        MailThread.campaign_id == campaign_id,
+        MailThread.person_id.in_(person_ids),
+        ReplyClassification.category.not_in(CONTINUES_SEQUENCE_CATEGORIES),
+    ]
+    if not mode.test_mode:
+        conditions.append(InboundMessage.is_simulated.is_(False))
+    rows = db.execute(
+        select(MailThread.person_id, InboundMessage.id, InboundMessage.received_at)
+        .join(MailThread, MailThread.id == InboundMessage.thread_id)
+        .join(ReplyClassification, ReplyClassification.inbound_message_id == InboundMessage.id)
+        .where(*conditions)
+        .order_by(InboundMessage.received_at.asc(), InboundMessage.id.asc())
+    ).all()
+    # Ascending order, so the last row seen for a person is their newest reply.
+    return {person_id: (reply_id, received_at) for person_id, reply_id, received_at in rows}
+
+
 def attach_progress(
     db: Session, actor: User, campaign_id: uuid.UUID, page: DashboardLeadListResponse
 ) -> DashboardLeadListResponse:
@@ -183,6 +215,8 @@ def attach_progress(
                 reason=_reason(row, campaign),
             )
         )
+    newest_replies = _newest_real_replies(db, mode, campaign.id, ids)
+    # The time of the latest message of any kind is the fallback when no real reply is known.
     reply_times: dict[uuid.UUID, datetime] = dict(
         db.execute(
             select(MailThread.person_id, func.max(InboundMessage.received_at))
@@ -194,11 +228,14 @@ def attach_progress(
     for item in page.items:
         steps = by_person[item.person_id]
         if item.status == DashboardLeadStatus.REPLIED:
+            newest = newest_replies.get(item.person_id)
+            item.reply_id = newest[0] if newest else None
             steps.append(
                 DashboardProgressStep(
                     step=REPLY_STEP,
                     state=DashboardEmailState.REPLIED,
-                    at=reply_times.get(item.person_id),
+                    # The time shown belongs to the reply the circle opens (T-751).
+                    at=newest[1] if newest else reply_times.get(item.person_id),
                     reason=None,
                 )
             )

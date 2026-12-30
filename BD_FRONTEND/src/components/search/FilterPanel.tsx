@@ -8,7 +8,7 @@
  * number boxes for annual revenue, a three-way choice for Salesforce use, and the two view toggles
  * (D-024, D-025, D-106). Changes only edit a draft; "Apply filters" hands it
  * to the screen, so a click on a checkbox does not fire a search. The exception is "Uses
- * Salesforce", under Apply and Clear all, which the screen applies as soon as it is chosen (T-701). The server still validates
+ * Salesforce", under Apply and Clear all, which the screen applies as soon as it is chosen (T-701; named "Prospects uses Salesforce" since T-749). The server still validates
  * everything. The "Filter by" heading carries a chevron button that shows or hides the ten foldable
  * sections: Industry to Company size, Job title, Company name and Annual revenue (T-192, T-193,
  * T-195). Uses Salesforce (under its own always-open heading, T-196, renamed from "Prospects Uses Salesforce" in T-260), the two toggles and Apply/Clear stay visible. Each section also folds
@@ -37,6 +37,7 @@ import {
   addTerm,
   listValues,
   parseRevenue,
+  salesforceFilterLabel,
   revenueError,
   toggleListValue,
   toggleSizeBand,
@@ -104,7 +105,7 @@ export default function FilterPanel({
   onChange: (next: FilterSet) => void;
   onApply: (filters: FilterSet) => void;
   onClear: () => void;
-  /** "Uses Salesforce" is not part of the draft-then-Apply flow. */
+  /** "Prospects uses Salesforce" is not part of the draft-then-Apply flow. */
   onSalesforceChange: (value: boolean | null) => void;
   salesforceOpen: boolean;
   onToggleSalesforce: () => void;
@@ -133,7 +134,7 @@ export default function FilterPanel({
 
   const truncated = options?.truncated ?? [];
   const salesforce = draft.uses_salesforce ?? null;
-  const salesforceLabel = salesforce === null ? "Uses Salesforce" : `Uses Salesforce: ${salesforce ? "Yes" : "No"}`;
+  const salesforceLabel = salesforceFilterLabel(salesforce);
 
   // The categories that have an option list, in the order the folding sections had (T-220); a
   // category whose list is empty is left out, as its folding section was.
@@ -278,6 +279,7 @@ export default function FilterPanel({
           </svg>
           Apply filters
         </Button>
+        {/* T-749: clears only what is chosen under "Filter by"; the Salesforce choice has its own Clear. */}
         <Button variant="secondary" onClick={onClear} className={styles.clearButton}>
           Clear all
         </Button>
@@ -300,6 +302,15 @@ export default function FilterPanel({
             onSelect: () => onSalesforceChange(salesforce === value ? null : value),
           }))}
         />
+        {/* T-749: removes only the Yes/No choice; always shown, disabled while nothing is chosen. */}
+        <Button
+          variant="secondary"
+          className={`${styles.clearButton} ${styles.salesforceClear}`}
+          disabled={salesforce === null}
+          onClick={() => onSalesforceChange(null)}
+        >
+          Clear
+        </Button>
       </section>
     </form>
   );
