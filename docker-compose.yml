@@ -56,9 +56,9 @@ services:
       MAIL_TOKEN_ENCRYPTION_KEY: ${MAIL_TOKEN_ENCRYPTION_KEY:-}
       MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS: ${MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS:-}
       MAIL_TOKEN_ENCRYPTION_KEY_VERSION: ${MAIL_TOKEN_ENCRYPTION_KEY_VERSION:-1}
-      UPLOAD_DIR: /srv/uploads # import files (M2-A1); the same volume is mounted in the worker
+      UPLOAD_DIR: /srv/uploads # no longer read: uploaded files are kept in the database
     volumes:
-      - uploads:/srv/uploads # persistent import files, shared with the worker
+      - uploads:/srv/uploads # holds only files saved before migration 0053
       - ./BD_BACKEND/logs:/srv/logs # AI request log (T-686); holds lead data, git-ignored
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000" # start the API server
     ports:
@@ -91,7 +91,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       APP_ENV: development
-      UPLOAD_DIR: /srv/uploads # same directory as the api, so the worker can read uploaded files
+      UPLOAD_DIR: /srv/uploads # no longer read: uploaded files are kept in the database
       # Same mail settings as the api (M7-A0): the worker sends, polls and refreshes tokens.
       MAIL_PROVIDER: ${MAIL_PROVIDER:-mock}
       MS_CLIENT_ID: ${MS_CLIENT_ID:-}
@@ -115,7 +115,7 @@ services:
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
       AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
     volumes:
-      - uploads:/srv/uploads # shared with the api
+      - uploads:/srv/uploads # holds only files saved before migration 0053
       # AI email generation log (T-680), visible on this machine; holds lead data, git-ignored
       - ./BD_BACKEND/logs:/srv/logs
     command: >
@@ -147,4 +147,4 @@ services:
 
 volumes:
   pgdata:
-  uploads: # uploaded import files, shared by api and worker (M2-A1)
+  uploads: # files saved before migration 0053; nothing writes here now

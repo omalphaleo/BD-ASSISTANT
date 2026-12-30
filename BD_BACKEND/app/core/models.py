@@ -1,4 +1,4 @@
-"""Core data models: users, sign-in sessions, the settings store, the test-clock offset, job locks.
+"""Core data models: users, sessions, settings, the test-clock offset, job locks, stored files.
 
 Needed as the persisted identity for sign-in and permissions, plus the shared configuration
 and coordination tables later milestones build on. Alembic reads these tables through
@@ -23,6 +23,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -278,4 +279,22 @@ class RepViewAccess(Base):
     __table_args__ = (
         CheckConstraint("viewer_id <> target_id", name="ck_rep_view_access_not_self"),
         Index("ix_rep_view_access_target_id", "target_id"),
+    )
+
+
+class StoredFile(Base):
+    """The bytes of one uploaded file: an import, a knowledge document or a campaign attachment.
+
+    Files live in PostgreSQL so the API and the worker can both read them on a host that cannot
+    share a disk between services (migration 0053). No foreign keys: the owning row keeps the
+    key, and the code that deletes the owner deletes the file.
+    """
+
+    __tablename__ = "stored_files"
+
+    # Server-generated (32 hex characters plus an extension), never taken from the user.
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now
     )

@@ -201,7 +201,7 @@ def _load_attachments(
                 EmailAttachment(
                     filename=item.filename,
                     content_type=item.content_type,
-                    content=read_attachment_bytes(item),
+                    content=read_attachment_bytes(db, item),
                     sha256=item.sha256,
                 )
             )

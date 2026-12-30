@@ -24,7 +24,6 @@ import asyncio
 import logging
 import math
 import uuid
-from pathlib import Path
 
 import procrastinate
 from procrastinate import JobContext, RetryStrategy
@@ -49,7 +48,7 @@ from app.ai.knowledge_recovery import resume_stalled_jobs
 from app.config import get_settings
 from app.content.knowledge_fetcher import SafeFetcher
 from app.db import get_engine
-from app.imports.storage import LocalDiskStorage
+from app.imports.storage import get_file_storage
 from app.worker import app
 
 logger = logging.getLogger(__name__)
@@ -57,7 +56,6 @@ logger = logging.getLogger(__name__)
 PROCESS_SOURCE_TASK_NAME = "ai.process_knowledge_source"
 RESUME_JOBS_TASK_NAME = "ai.resume_knowledge_jobs"  # periodic (T-666)
 RESUME_JOBS_CRON = "*/5 * * * *"
-KNOWLEDGE_SUBFOLDER = "knowledge"
 
 # Three tries in all, waiting about 10 s and then 100 s between them (exponential_wait ** n). The
 # adapter has its own short retries inside each model call for timeouts, 429 and 5xx.
@@ -152,7 +150,7 @@ def process_knowledge_source(
                 identifier,
                 provider=build_provider(settings),
                 settings=settings,
-                storage=LocalDiskStorage(Path(settings.upload_dir) / KNOWLEDGE_SUBFOLDER),
+                storage=get_file_storage(),
                 # Only a website source opens it: the one place that touches the network.
                 fetcher_factory=lambda: SafeFetcher(settings),
                 pacer=shared_pacer(settings),

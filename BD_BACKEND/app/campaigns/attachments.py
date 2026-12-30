@@ -5,15 +5,14 @@ one tested place: allowlisted types and content checks (attachment_rules), at mo
 10 MB in total, the lock once the campaign is running or completed, and the admin sign-off
 that every change clears, so the campaign cannot start, resume or send until an admin approves
 the new file list (D-090, D-091). The routes in attachments_api.py and the mail sender are thin
-callers. Bytes live on disk under the upload directory, never in the database or an email body.
+callers. Bytes live in the `stored_files` table so the API and the worker can both read them,
+never in the attachment row or an email body.
 """
 
 import hashlib
-import secrets
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -35,14 +34,13 @@ from app.campaigns.models import (
 )
 from app.campaigns.services import CampaignNotFoundError, can_view_campaign
 from app.campaigns.signoff import clear_campaign_approvals
-from app.config import get_settings
 from app.core.models import User, UserRole
 from app.core.permissions import PermissionDeniedError, is_owner
+from app.core.stored_files import delete_file, get_file, put_file
 
 # Files can change while the campaign is still being prepared or paused; once it is running,
 # completed or cancelled they are locked so every sent email carried the approved files.
 LOCKED_STATUSES = (CampaignStatus.RUNNING, CampaignStatus.COMPLETED, CampaignStatus.CANCELLED)
-STORAGE_SUBDIR = "attachments"
 # Attachments go only with the first email (T-218); follow-ups carry none.
 ATTACHMENT_STEP = 1
 UNREADABLE_MESSAGE = "An attached file is missing or changed since it was approved."
@@ -60,49 +58,16 @@ class AttachmentUnreadableError(Exception):
     """A stored file is missing or its hash no longer matches what was approved."""
 
 
-def _storage_dir() -> Path:
-    """The directory attachments are stored in (a subfolder of the shared upload volume)."""
-    return Path(get_settings().upload_dir) / STORAGE_SUBDIR
-
-
-def _path_for(storage_key: str) -> Path:
-    """The file path of a server-generated key; refuses anything that is not a plain file name."""
-    if Path(storage_key).name != storage_key or not storage_key:
-        raise AttachmentUnreadableError(UNREADABLE_MESSAGE)
-    return _storage_dir() / storage_key
-
-
-def _write_file(storage_key: str, content: bytes) -> None:
-    """Write the bytes under the key through a temporary file so a reader never sees half a file."""
-    directory = _storage_dir()
-    directory.mkdir(parents=True, exist_ok=True)
-    target = _path_for(storage_key)
-    temp = directory / f".tmp-{secrets.token_hex(8)}"
-    try:
-        temp.write_bytes(content)
-        temp.replace(target)
-    finally:
-        temp.unlink(missing_ok=True)
-
-
-def _delete_file(storage_key: str) -> None:
-    """Remove a stored file; a missing file is not an error."""
-    _path_for(storage_key).unlink(missing_ok=True)
-
-
-def read_attachment_bytes(attachment: CampaignAttachment) -> bytes:
+def read_attachment_bytes(db: Session, attachment: CampaignAttachment) -> bytes:
     """The stored bytes of one attachment, checked against the hash recorded at upload.
 
-    Used by the sender, so a file that was swapped or deleted on disk is never sent.
+    Used by the sender, so a file that was swapped or deleted in storage is never sent.
 
     Raises:
         AttachmentUnreadableError: The file is missing or its SHA-256 differs.
     """
-    try:
-        content = _path_for(attachment.storage_key).read_bytes()
-    except OSError as error:
-        raise AttachmentUnreadableError(UNREADABLE_MESSAGE) from error
-    if hashlib.sha256(content).hexdigest() != attachment.sha256:
+    content = get_file(db, attachment.storage_key)
+    if content is None or hashlib.sha256(content).hexdigest() != attachment.sha256:
         raise AttachmentUnreadableError(UNREADABLE_MESSAGE)
     return content
 
@@ -229,8 +194,9 @@ def add_attachment(
         storage_key=storage_key,
         created_by_id=actor.id,
     )
-    _write_file(storage_key, content)
     try:
+        # Same transaction as the row, so a failed upload leaves neither behind.
+        put_file(db, storage_key, content)
         db.add(attachment)
         clear_campaign_approvals(db, campaign, actor, ip_address)
         db.flush()
@@ -252,7 +218,6 @@ def add_attachment(
         db.commit()
     except Exception:
         db.rollback()
-        _delete_file(storage_key)  # never leave an unreferenced file behind
         raise
     return attachment
 
@@ -288,6 +253,7 @@ def remove_attachment(
         "sha256": attachment.sha256,
     }
     db.delete(attachment)
+    delete_file(db, storage_key)  # same transaction: a failed commit keeps both
     clear_campaign_approvals(db, campaign, actor, ip_address)
     record(
         db,
@@ -299,7 +265,6 @@ def remove_attachment(
         ip_address=ip_address,
     )
     db.commit()
-    _delete_file(storage_key)  # after the commit: a failed commit must keep the file
 
 
 def attachments_for_step(

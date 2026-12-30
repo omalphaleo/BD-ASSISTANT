@@ -166,8 +166,8 @@ class Settings(BaseSettings):
     login_throttle_window_minutes: int = Field(default=DEFAULT_LOGIN_THROTTLE_WINDOW_MINUTES, gt=0)
 
     # Import uploads (env: UPLOAD_DIR, UPLOAD_MAX_BYTES, UPLOAD_MAX_ROWS, XLSX_MAX_ENTRIES,
-    # XLSX_MAX_MEMBER_BYTES, XLSX_MAX_TOTAL_BYTES, XLSX_MAX_COMPRESSION_RATIO). The directory
-    # must be the same persistent volume in the api and worker containers.
+    # XLSX_MAX_MEMBER_BYTES, XLSX_MAX_TOTAL_BYTES, XLSX_MAX_COMPRESSION_RATIO). UPLOAD_DIR is no
+    # longer read by the app: uploaded files are kept in the stored_files table.
     upload_dir: str = Field(default=DEFAULT_UPLOAD_DIR, min_length=1)
     upload_max_bytes: int = Field(default=DEFAULT_UPLOAD_MAX_BYTES, gt=0)
     upload_max_rows: int = Field(default=DEFAULT_UPLOAD_MAX_ROWS, gt=0)
@@ -223,7 +223,7 @@ class Settings(BaseSettings):
     # Company knowledge sources (env: KNOWLEDGE_UPLOAD_MAX_BYTES, KNOWLEDGE_TEXT_MAX_CHARS,
     # KNOWLEDGE_MAX_CHUNKS_PER_SOURCE, KNOWLEDGE_MAX_AI_CALLS_PER_SOURCE,
     # KNOWLEDGE_JUDGE_BATCH_SIZE, KNOWLEDGE_MIN_CHUNK_CHARS, KNOWLEDGE_NEAR_DUPLICATE_THRESHOLD).
-    # Documents are stored under UPLOAD_DIR/knowledge. When a cap is hit the source gets a
+    # Documents are stored in the stored_files table. When a cap is hit the source gets a
     # readable note instead of failing silently.
     knowledge_upload_max_bytes: int = Field(default=DEFAULT_KNOWLEDGE_UPLOAD_MAX_BYTES, gt=0)
     knowledge_text_max_chars: int = Field(default=DEFAULT_KNOWLEDGE_TEXT_MAX_CHARS, gt=0)

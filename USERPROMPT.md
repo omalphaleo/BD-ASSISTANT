@@ -12379,3 +12379,42 @@ Status: Completed
 Summary: It is the backend address the Next.js server uses (not the browser), read in the /api proxy route and the server-side session check; compose sets it to http://api:8000.
 
 Status update: Completed (2026-12-30)
+
+## T-740: Keep the worker service and fix it through Speedock settings (2026-12-30)
+
+Prompt: i dont want to remove worker service so revert the changes just let me know what changes i do in speeddock so that it can work properly
+
+Status: Completed
+
+Summary: The worker service is already back in docker-compose.yml, so nothing was reverted. In Speedock, api and worker must share one storage at /srv/uploads; also raise the bd-assistant upload limit to 25 MB.
+
+Status update: Completed (2026-12-30)
+
+## T-741: Sharing uploaded files through the database (2026-12-30)
+
+Prompt: what can i do so that both can share it should i add on db
+
+Status: Needs input
+
+Summary: Yes, storing the file bytes in PostgreSQL would let api and worker share them without a volume; proposed a new table, storage class and migration covering imports, knowledge files and attachments. Waiting for approval.
+
+Status update: Needs input (2026-12-30)
+
+## T-742: Store uploaded files in the database (2026-12-30)
+
+Prompt: <pasted_content id="93a9">
+What I would change:
+
+1. New table for stored files: a key and the file contents.
+2. New storage class that saves to and reads from that table. The import code already goes through a small storage interface (app/imports/storage.py), so its processing logic can stay as it is.
+3. Use it for all three file types: lead imports, knowledge documents and email attachments. Attachments build their own file path, so they need a little more work.
+4. A migration to create the table, plus tests and doc updates.
+</pasted_content id="93a9">
+
+ approved
+
+Status: Completed
+
+Summary: Imports, knowledge documents and campaign attachments are now stored in the new stored_files table (migration 0053), so api and worker need no shared disk. Backend ruff and 4942 tests pass (4 skipped, 1 xfail); not deployed or committed. Old files on disk are not copied.
+
+Status update: Completed (2026-12-30)

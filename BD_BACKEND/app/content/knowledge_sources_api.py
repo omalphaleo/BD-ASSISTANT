@@ -13,7 +13,6 @@ knowledge_candidates. Errors use fixed messages and never echo what was sent.
 
 import uuid
 from collections.abc import Callable
-from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, status
@@ -50,7 +49,7 @@ from app.db import get_session
 from app.imports.errors import StorageError, UploadErrorKind, UploadRejectedError
 from app.imports.multipart import read_upload
 from app.imports.schemas import UploadErrorResponse
-from app.imports.storage import FileStorage, LocalDiskStorage
+from app.imports.storage import FileStorage, get_file_storage
 
 sources_router = APIRouter(prefix="/knowledge-sources", tags=["knowledge-sources"])
 candidates_router = APIRouter(prefix="/knowledge-candidates", tags=["knowledge-candidates"])
@@ -66,7 +65,6 @@ TEXT_TOO_LARGE_DETAIL = "The text is longer than the limit."
 STORAGE_FAILED_DETAIL = "The file could not be stored. Try again later."
 PAGE_LIST_DEFAULT_LIMIT = 100
 PAGE_LIST_MAX_LIMIT = 500
-KNOWLEDGE_SUBFOLDER = "knowledge"
 
 # HTTP status for each reason a document is refused (413 comes from the upload reader itself).
 DOCUMENT_ERROR_STATUS: dict[DocumentRejectionKind, int] = {
@@ -101,8 +99,8 @@ Editor = Annotated[User, Depends(require_permission(Permission.EDIT_CONTENT_CONF
 
 
 def get_knowledge_storage() -> FileStorage:
-    """FastAPI dependency: the store for documents, UPLOAD_DIR/knowledge (tests override it)."""
-    return LocalDiskStorage(Path(get_settings().upload_dir) / KNOWLEDGE_SUBFOLDER)
+    """FastAPI dependency: the store for documents (tests override it)."""
+    return get_file_storage()
 
 
 def get_url_resolver() -> Resolver:

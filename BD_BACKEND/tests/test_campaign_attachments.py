@@ -12,7 +12,6 @@ import io
 import zipfile
 import zlib
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 from csrf_client import CsrfTestClient
@@ -27,7 +26,6 @@ from sqlalchemy.orm import Session
 from app.ai.contracts import CheckStatus, DraftedEmail
 from app.ai.validators import check_no_links_or_attachments
 from app.audit.models import AuditLog
-from app.campaigns import attachments as attachment_service
 from app.campaigns.attachment_rules import (
     MAX_ATTACHMENTS,
     PNG_MAGIC,
@@ -48,6 +46,7 @@ from app.campaigns.models import (
 from app.config import get_settings
 from app.core import services
 from app.core.models import User, UserRole
+from app.core.stored_files import put_file
 from app.db import get_session
 from app.mail.senders import EmailNotReadyError, prepare_email
 from app.main import app as real_app
@@ -190,13 +189,12 @@ def test_check_7_still_rejects_links_when_files_exist() -> None:
 
 
 @pytest.fixture
-def app(db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
-    """The real app on the test session, with attachments stored in a temporary folder."""
+def app(db_session: Session) -> Iterator[FastAPI]:
+    """The real app on the test session; attachments are stored in that session too."""
 
     def session_override() -> Iterator[Session]:
         yield db_session
 
-    monkeypatch.setattr(attachment_service, "_storage_dir", lambda: tmp_path)
     real_app.dependency_overrides[get_session] = session_override
     yield real_app
     real_app.dependency_overrides.clear()
@@ -367,7 +365,7 @@ def test_only_the_first_email_carries_the_files_and_a_changed_file_is_not_sent(
     assert prepare_email_for_follow_up_has_no_files(db_session, follow_up)
 
     stored = db_session.scalars(select(CampaignAttachment)).one()
-    attachment_service._path_for(stored.storage_key).write_bytes(PNG + b"tampered")
+    put_file(db_session, stored.storage_key, PNG + b"tampered")
     with pytest.raises(EmailNotReadyError):
         prepare_email(db_session, first)
 
