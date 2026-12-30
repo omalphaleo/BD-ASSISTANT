@@ -12418,3 +12418,77 @@ Status: Completed
 Summary: Imports, knowledge documents and campaign attachments are now stored in the new stored_files table (migration 0053), so api and worker need no shared disk. Backend ruff and 4942 tests pass (4 skipped, 1 xfail); not deployed or committed. Old files on disk are not copied.
 
 Status update: Completed (2026-12-30)
+
+## T-743: Run all frontend and backend tests (2026-12-30)
+
+Prompt: run all test frontend and backend
+
+Status: Completed
+
+Summary: Backend ruff and pytest pass (4942 passed, 4 skipped, 1 xfail); frontend type check, Vitest (1305 passed, 1 expected fail, run under Node 22.24 in Docker), build and API client check pass. ESLint reports 2 set-state-in-effect errors in untouched files. Playwright not run.
+
+Status update: Completed (2026-12-30)
+
+## T-744: Connecting a mailbox shows Not Found on the deployment (2026-12-30)
+
+Prompt: <pasted_content id="93a9">
+https://bd-assistant-main-bd-app-oc241f7494a.apps.speedock.com/api/mail/oauth/callback?code=[REDACTED]&state=[REDACTED]&session_state=[REDACTED]
+</pasted_content id="93a9">
+
+while connected mail it show this so not found what changes i can do so it will work
+
+Status: Needs input
+
+Summary: The frontend proxy strips /api, but the backend callback route itself starts with /api, so it returns 404. Gave a settings-only workaround (/api/api/... redirect URI) and offered to fix the proxy.
+
+Status update: Needs input (2026-12-30)
+
+## T-745: Speedock blocks the api from reaching Microsoft (2026-12-30)
+
+Prompt: [Screenshot of Speedock "Needs your attention": "api tried to reach graph.microsoft.com — blocked" with Allow and Keep blocked, and a pending "Fix create-admin" step]
+
+Status: Completed
+
+Summary: Speedock blocks outbound connections by default; allow graph.microsoft.com and login.microsoftonline.com for api and worker, plus api.groq.com for AI. create-admin is a one-time job and can be removed once an admin exists.
+
+Status update: Completed (2026-12-30)
+
+## T-746: Where to see whether an email was opened (2026-12-30)
+
+Prompt: where can i see mail is opened or not opened
+
+Status: Completed
+
+Summary: No screen shows it yet: opens are only recorded in outreach_message_opens, tracking is off by default, compose does not pass its settings and the frontend does not forward /t/o. Offered to build it.
+
+Status update: Completed (2026-12-30)
+
+## T-747: Steps to turn on open tracking in production (2026-12-30)
+
+Prompt: "https://bd-assistant-main-bd-app-oc241f7494a.apps.speedock.com/api" here my backend is hosted give me step by step guidence to do it i am in production frontend will done later
+
+Status: Completed
+
+Summary: Gave backend-only steps: give api its own public domain, set the three OPEN_TRACKING settings on api and worker (compose needs them passed through), redeploy, send a test and query outreach_message_opens. No code changed.
+
+Status update: Completed (2026-12-30)
+
+## T-748: Open tracking on the frontend address (2026-12-30)
+
+Prompt: can we use same frontend address to do this thing ?
+
+Status: Needs input
+
+Summary: Yes, with a small /t/o forwarding route in the frontend plus the compose settings; no public api address needed. Asked for approval to make the change.
+
+Status update: Needs input (2026-12-30)
+
+## T-749: Build open tracking on the frontend address (2026-12-30)
+
+Prompt: okay do it and then give me step by step guide to see changes
+
+Status: Completed
+
+Summary: Added a /t/o forwarding route (sharing the /api proxy logic) and passed the three OPEN_TRACKING settings to api and worker. Type check, Vitest (1306 passed, 1 expected fail) and build pass; lint still has the 2 earlier errors. Not committed or deployed.
+
+Status update: Completed (2026-12-30)

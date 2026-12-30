@@ -57,6 +57,11 @@ services:
       MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS: ${MAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS:-}
       MAIL_TOKEN_ENCRYPTION_KEY_VERSION: ${MAIL_TOKEN_ENCRYPTION_KEY_VERSION:-1}
       UPLOAD_DIR: /srv/uploads # no longer read: uploaded files are kept in the database
+      # Email open tracking (T-629), off by default. The base URL is the frontend's https address,
+      # which forwards /t/o/* here; the api records opens, the worker puts the image in emails.
+      OPEN_TRACKING_ENABLED: ${OPEN_TRACKING_ENABLED:-false}
+      OPEN_TRACKING_BASE_URL: ${OPEN_TRACKING_BASE_URL:-}
+      OPEN_TRACKING_SECRET: ${OPEN_TRACKING_SECRET:-}
     volumes:
       - uploads:/srv/uploads # holds only files saved before migration 0053
       - ./BD_BACKEND/logs:/srv/logs # AI request log (T-686); holds lead data, git-ignored
@@ -105,6 +110,10 @@ services:
       MAIL_TOKEN_ENCRYPTION_KEY_VERSION: ${MAIL_TOKEN_ENCRYPTION_KEY_VERSION:-1}
       # Mailbox that sends the email copy of every in-app alert (T-626); the worker runs the sweep.
       NOTIFICATION_MAILBOX_ADDRESS: ${NOTIFICATION_MAILBOX_ADDRESS:-}
+      # Same open-tracking settings as the api (T-629): the worker builds the emails.
+      OPEN_TRACKING_ENABLED: ${OPEN_TRACKING_ENABLED:-false}
+      OPEN_TRACKING_BASE_URL: ${OPEN_TRACKING_BASE_URL:-}
+      OPEN_TRACKING_SECRET: ${OPEN_TRACKING_SECRET:-}
       # Optional Groq key: compose substitutes it from the root .env; empty means
       # "AI unavailable" (development then drafts with the keyless sample engine).
       GROQ_API_KEY: ${GROQ_API_KEY:-}

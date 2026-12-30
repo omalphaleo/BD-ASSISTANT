@@ -2854,3 +2854,13 @@ T-592 follow-up 2: the left block of the login page (`login.module.css`, `LoginS
 | `BD_BACKEND/app/content/knowledge_sources_api.py`, `app/ai/knowledge_tasks.py` (edited) | Use `get_file_storage()` instead of the `UPLOAD_DIR/knowledge` folder. | Same reason. |
 | `BD_BACKEND/app/campaigns/attachments.py`, `attachments_api.py`, `app/mail/senders.py` (edited) | Attachments are saved and removed in the same transaction as their row; `read_attachment_bytes(db, attachment)` still checks the hash. | Same reason. |
 | `BD_BACKEND/tests/test_database_storage.py` (new), `test_campaign_attachments.py` (edited) | Round trip, delete, refused keys, default store; the tampered file is altered in the table. | One test per rule. |
+
+## T-749: Open tracking on the frontend address
+
+| File | What it does | Why |
+|---|---|---|
+| `BD_FRONTEND/src/lib/backend-proxy.ts` (new) | `forwardToBackend(request, path)` sends the request to `API_INTERNAL_URL` + path and returns the answer unchanged; 503 when unset, 502 when unreachable. | Both forwarding routes share it. |
+| `BD_FRONTEND/src/app/api/[...path]/route.ts` (edited) | `forward` now only removes the `/api` prefix and calls `forwardToBackend`. | No duplicate logic. |
+| `BD_FRONTEND/src/app/t/o/[file]/route.ts` (new) | `GET` forwards the tracking image request, path unchanged. | A recipient's mail client can reach only the frontend. |
+| `BD_FRONTEND/tests/unit/open-tracking-proxy.test.ts` (new) | Path, User-Agent and image headers pass through. | Opens are recorded only if they do. |
+| `docker-compose.yml`, `.env.example` (edited) | `OPEN_TRACKING_ENABLED`, `OPEN_TRACKING_BASE_URL`, `OPEN_TRACKING_SECRET` reach `api` and `worker`; off by default. | Compose did not pass them. |

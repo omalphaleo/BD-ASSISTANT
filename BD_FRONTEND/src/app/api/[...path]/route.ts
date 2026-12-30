@@ -7,52 +7,13 @@
  */
 import type { NextRequest } from "next/server";
 
+import { forwardToBackend } from "@/lib/backend-proxy";
+
 const PROXY_PREFIX = "/api";
 
-// Headers that describe one network connection and must not be copied to the next one.
-const CONNECTION_HEADERS = [
-  "connection",
-  "expect",
-  "host",
-  "keep-alive",
-  "te",
-  "trailer",
-  "transfer-encoding",
-  "upgrade",
-];
-
-/** Sends the request to `API_INTERNAL_URL` and returns the backend's answer unchanged. */
-async function forward(request: NextRequest): Promise<Response> {
-  // Read per request, not at build time: the host supplies it only to the running container.
-  const backendUrl = process.env.API_INTERNAL_URL?.replace(/\/+$/, "");
-  if (!backendUrl) {
-    return Response.json({ detail: "API_INTERNAL_URL is not set" }, { status: 503 });
-  }
-
-  const headers = new Headers(request.headers);
-  CONNECTION_HEADERS.forEach((name) => headers.delete(name));
-  // fetch would decompress the answer but keep its Content-Encoding header, so ask for none.
-  headers.set("accept-encoding", "identity");
-
-  const path = request.nextUrl.pathname.slice(PROXY_PREFIX.length);
-  const init: RequestInit & { duplex?: "half" } = {
-    method: request.method,
-    headers,
-    body: request.body,
-    duplex: "half", // required by fetch to stream a request body (file uploads)
-    redirect: "manual", // redirects (Microsoft sign-in) are for the browser to follow
-    cache: "no-store",
-  };
-
-  let answer: Response;
-  try {
-    answer = await fetch(`${backendUrl}${path}${request.nextUrl.search}`, init);
-  } catch (error) {
-    // Only the error name: the message can carry the URL, and the URL can carry lead data.
-    console.error("api proxy: backend unreachable", error instanceof Error ? error.name : "");
-    return Response.json({ detail: "The API cannot be reached" }, { status: 502 });
-  }
-  return new Response(answer.body, { status: answer.status, headers: answer.headers });
+/** Sends the request to the backend path that follows the `/api` prefix. */
+function forward(request: NextRequest): Promise<Response> {
+  return forwardToBackend(request, request.nextUrl.pathname.slice(PROXY_PREFIX.length));
 }
 
 export {
