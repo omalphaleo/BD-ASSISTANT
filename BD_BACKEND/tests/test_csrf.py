@@ -303,6 +303,9 @@ def test_login_and_me_return_the_same_session_bound_token(
         "role",
         "must_change_password",  # A7
         "csrf_token",
+        "name",  # T-720
+        "time_zone",
+        "date_format",
     }
 
 

@@ -116,7 +116,7 @@ export default function NotificationBell() {
             <strong>Notifications</strong>
             <button
               type="button"
-              className="button button-small button-secondary"
+              className="bell-mark-all"
               disabled={unread === 0}
               onClick={() => void markAll()}
             >

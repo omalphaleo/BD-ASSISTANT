@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.campaigns.models import Campaign
 from app.core.clock import now
 from app.core.models import User, UserRole
+from app.notifications.alert_preferences import alert_enabled
 from app.notifications.models import Notification, NotificationType
 from app.outreach.models import OutreachMessage
 
@@ -43,8 +44,12 @@ def notify(
     campaign_id: uuid.UUID | None = None,
     outreach_message_id: uuid.UUID | None = None,
     inbound_message_id: uuid.UUID | None = None,
-) -> Notification:
+) -> Notification | None:
     """Add one unread in-app alert for the user and flush it (no commit).
+
+    Returns None, and adds nothing, when the user switched this kind of alert off on My Profile
+    (T-720, notifications.alert_preferences); unsubscribe alerts are never switched off. Old
+    alerts are not touched.
 
     Args:
         db: Open session; the caller owns the transaction and commits.
@@ -58,8 +63,10 @@ def notify(
         inbound_message_id: Reply the alert is about, if any (M6).
 
     Returns:
-        The new notification.
+        The new notification, or None when the user has this kind of alert switched off.
     """
+    if not alert_enabled(db, user_id, type):
+        return None
     notification = Notification(
         user_id=user_id,
         type=type,
@@ -168,7 +175,7 @@ def notify_approval_requested(db: Session, campaign: Campaign) -> int:
         )
         if unread is not None:
             continue
-        notify(
+        alert = notify(
             db,
             user_id=admin_id,
             type=NotificationType.APPROVAL_REQUESTED,
@@ -176,7 +183,8 @@ def notify_approval_requested(db: Session, campaign: Campaign) -> int:
             link=f"/campaigns/{campaign.id}",
             campaign_id=campaign.id,
         )
-        added += 1
+        if alert is not None:  # None: this admin switched the alert off (T-720)
+            added += 1
     return added
 
 
@@ -204,7 +212,7 @@ def notify_setting_override_requested(db: Session, campaign: Campaign) -> int:
         )
         if unread is not None:
             continue
-        notify(
+        alert = notify(
             db,
             user_id=admin_id,
             type=NotificationType.OVERRIDE_REQUESTED,
@@ -212,7 +220,8 @@ def notify_setting_override_requested(db: Session, campaign: Campaign) -> int:
             link=f"/campaigns/{campaign.id}",
             campaign_id=campaign.id,
         )
-        added += 1
+        if alert is not None:  # None: this admin switched the alert off (T-720)
+            added += 1
     return added
 
 
@@ -227,8 +236,9 @@ def notify_changes_submitted(db: Session, campaign: Campaign) -> int:
     admin_ids = db.scalars(
         select(User.id).where(User.role == UserRole.ADMIN, User.is_active.is_(True))
     ).all()
+    added = 0
     for admin_id in admin_ids:
-        notify(
+        alert = notify(
             db,
             user_id=admin_id,
             type=NotificationType.CHANGES_SUBMITTED,
@@ -236,7 +246,9 @@ def notify_changes_submitted(db: Session, campaign: Campaign) -> int:
             link=f"/campaigns/{campaign.id}/monitor",
             campaign_id=campaign.id,
         )
-    return len(admin_ids)
+        if alert is not None:  # None: this admin switched the alert off (T-720)
+            added += 1
+    return added
 
 
 def notify_changes_decided(db: Session, campaign: Campaign, *, approved: bool) -> None:

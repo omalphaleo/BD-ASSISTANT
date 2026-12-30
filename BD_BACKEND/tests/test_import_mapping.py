@@ -501,3 +501,91 @@ def test_xlsx_dates_and_numbers_are_converted_and_a_sheet_must_be_chosen(
     assert row["values"]["employee_count"] == 15
     assert row["values"]["last_contacted_at"] == "2026-05-06T07:08:00"
     assert row["warnings"] == []
+
+
+# --- "Choose columns" (T-734) -----------------------------------------------------------------
+
+CHOOSE_ROWS = [
+    ["First Name", "Email", "Company size", "Tech Stack", "Sector", "Headcount", "Mystery"],
+    ["Ada", "ada@example.com", "51-200", "salesforce, aws", "Software", "120", "x"],
+    ["Alan", "alan@example.com", "", "slack", "", "", "y"],
+    ["Grace", "grace@example.com", "", "", "", "", ""],
+    ["Linus", "linus@example.com", "", "", "", "", "z"],
+]
+
+
+def test_common_size_and_technology_headers_are_recognised(rep_client: TestClient) -> None:
+    """Company size, Headcount, Tech Stack and Sector are suggested without any profile (T-734)."""
+    import_id = _upload(rep_client, csv_bytes(CHOOSE_ROWS))
+
+    columns = rep_client.get(f"/imports/{import_id}/mapping").json()["columns"]
+    by_header = {c["source_header"]: c for c in columns}
+
+    assert by_header["Company size"]["target_field"] == "employee_count"
+    assert by_header["Tech Stack"]["target_field"] == "technologies"
+    assert by_header["Sector"]["target_field"] == "industry"
+    # Two headers for the same field: the first claims it; the later one only suggests it.
+    assert by_header["Headcount"]["target_field"] is None
+    assert by_header["Headcount"]["suggested_field"] == "employee_count"
+    assert by_header["Mystery"]["target_field"] is None
+    assert by_header["Mystery"]["suggested_field"] is None
+
+
+def test_each_column_carries_up_to_three_non_blank_samples(rep_client: TestClient) -> None:
+    """Samples skip blank cells and stop at three, for CSV (T-734)."""
+    import_id = _upload(rep_client, csv_bytes(CHOOSE_ROWS))
+
+    columns = rep_client.get(f"/imports/{import_id}/mapping").json()["columns"]
+    by_header = {c["source_header"]: c["samples"] for c in columns}
+
+    assert by_header["First Name"] == ["Ada", "Alan", "Grace"]
+    assert by_header["Company size"] == ["51-200"]
+    assert by_header["Mystery"] == ["x", "y", "z"]
+
+
+def test_samples_also_work_for_xlsx_with_blank_and_repeated_headers(rep_client: TestClient) -> None:
+    """An XLSX file gives samples too, and blank or repeated headers are still listed (T-734)."""
+    rows = [["Email", "", "Email"], ["a@example.com", "x", "b@example.com"]]
+    import_id = _upload(rep_client, xlsx_bytes({"Sheet1": rows}), "leads.xlsx")
+
+    response = rep_client.get(f"/imports/{import_id}/mapping")
+    if response.status_code != 200:  # a worksheet has to be chosen first for some workbooks
+        rep_client.put(f"/imports/{import_id}/worksheet", json={"worksheet": "Sheet1"})
+        response = rep_client.get(f"/imports/{import_id}/mapping")
+    columns = response.json()["columns"]
+
+    assert [c["source_header"] for c in columns] == ["Email", "", "Email"]
+    assert columns[1]["samples"] == ["x"]
+    assert columns[0]["target_field"] == "email" and columns[2]["target_field"] is None
+
+
+def test_unticked_columns_are_saved_as_not_imported(
+    rep_client: TestClient, db_session: Session
+) -> None:
+    """A column left out of the mapping is stored as unmapped, so the job never reads it (T-734)."""
+    import_id = _upload(rep_client, csv_bytes(CHOOSE_ROWS))
+
+    response = _put_mapping(rep_client, import_id, {0: "first_name", 1: "email", 4: None})
+
+    assert response.status_code == 200
+    rows = db_session.execute(
+        select(ColumnMapping).where(ColumnMapping.import_file_id == import_id)
+    ).scalars()
+    assert {r.column_index: r.target_field for r in rows}[4] is None
+    # Reloading keeps it unticked but still shows what it would be.
+    again = {
+        c["source_header"]: c for c in rep_client.get(f"/imports/{import_id}/mapping").json()["columns"]
+    }
+    assert again["Sector"]["target_field"] is None
+    assert again["Sector"]["suggested_field"] == "industry"
+
+
+def test_a_missing_required_field_blocks_the_start_but_not_the_save(
+    rep_client: TestClient,
+) -> None:
+    """Without a first name or email column the save works and reports what blocks (T-734)."""
+    import_id = _upload(rep_client, csv_bytes(CHOOSE_ROWS))
+
+    body = _put_mapping(rep_client, import_id, {0: None, 1: "email"}).json()
+
+    assert body["blocking_issues"] == ["first_name_not_mapped"]

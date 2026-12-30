@@ -5,11 +5,12 @@
  * "Try again" button cannot regress. The generated API functions are faked (no request is sent) and the file is a synthetic
  * in-memory CSV. The host-mode tests pass `onUploaded`, as ImportWizard does.
  */
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import UploadWizard from "@/components/import/UploadWizard";
+import { statusText } from "@/lib/import/progress";
 
 // Stand-ins for the generated calls, created with vi.hoisted so the vi.mock factory can use them.
 const { uploadMock, worksheetMock } = vi.hoisted(() => ({
@@ -121,16 +122,68 @@ describe("UploadWizard feedback", () => {
     expect(screen.getByRole("button", { name: "Upload" })).toBeEnabled();
   });
 
-  it("upload succeeds: status banner with name and rows, drop box back to idle, host told", async () => {
+  it("upload succeeds: the host opens Choose columns with the returned id; no success banner, still uploading", async () => {
     uploadMock.mockResolvedValue({ data: UPLOAD, response: { status: 201 } });
     const { user, onUploaded } = await pickFile();
     await user.click(screen.getByRole("button", { name: "Upload" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Upload complete. apollo.csv (1,200 rows) was uploaded.",
-    );
-    expect(onUploaded).toHaveBeenCalledWith(UPLOAD);
-    expect(screen.getByText("Upload your file")).toBeInTheDocument();
+    await waitFor(() => expect(onUploaded).toHaveBeenCalledWith(UPLOAD));
+    expect(onUploaded).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Upload complete/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Next: open it with its file name link/)).not.toBeInTheDocument();
+    // The uploading state stays until the host's page opens, so a second click cannot upload again.
+    expect(screen.getByRole("button", { name: /Upload|Uploading/ })).toBeDisabled();
+    expect(uploadMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("several sheets: stays here, says to choose a sheet, tells the host, then opens Choose columns for the chosen one", async () => {
+    uploadMock.mockResolvedValue({
+      data: {
+        ...UPLOAD,
+        filename: "leads.xlsx",
+        headers: null,
+        worksheets: [
+          { name: "Leads", row_count: 5, selectable: true },
+          { name: "More", row_count: 3, selectable: true },
+        ],
+      },
+      response: { status: 201 },
+    });
+    worksheetMock.mockResolvedValue({ data: { ...UPLOAD, worksheet: "Leads", row_count: 5 }, response: { status: 200 } });
+    const onSheetNeeded = vi.fn();
+    const onUploaded = vi.fn();
+    const user = userEvent.setup();
+    render(<UploadWizard onUploaded={onUploaded} onSheetNeeded={onSheetNeeded} />);
+    await user.upload(screen.getByLabelText("CSV or XLSX file"), new File(["x"], "leads.xlsx"));
+    await user.click(screen.getByRole("button", { name: "Upload" }));
+
+    expect(await screen.findByText("Choose a sheet below to select its columns.")).toBeInTheDocument();
+    expect(onSheetNeeded).toHaveBeenCalledTimes(1);
+    expect(onUploaded).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Use this worksheet" }));
+
+    await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(1));
+    expect(onUploaded.mock.calls[0][0].id).toBe(UPLOAD.id);
+  });
+
+  it("leaving the page while the file uploads: the late answer does not open anything", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    uploadMock.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const onUploaded = vi.fn();
+    const user = userEvent.setup();
+    const view = render(<UploadWizard onUploaded={onUploaded} />);
+    await user.upload(screen.getByLabelText("CSV or XLSX file"), new File(["x"], "apollo.csv"));
+    await user.click(screen.getByRole("button", { name: "Upload" }));
+
+    view.unmount(); // the user moved to another page
+    finish({ data: UPLOAD, response: { status: 201 } });
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(onUploaded).not.toHaveBeenCalled();
+  });
+
+  it("an upload that was not started shows as Uploaded, not started in the history", () => {
+    expect(statusText("uploaded")).toBe("Uploaded, not started");
   });
 
   it("upload fails: red alert with the API's reason, file stays, button says Try again", async () => {

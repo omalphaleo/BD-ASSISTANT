@@ -6,7 +6,7 @@ app, not the model, decides the two safe fallbacks (D-094): an unavailable provi
 circuit breaker or an invalid answer gives "unclassified", and a confidence below the threshold
 gives "unclear". Triage (M6-A5) calls classify_reply() and never sees an AI exception. `ai` sits
 below `mail`, so the threshold is passed in by the caller (it lives in mail/reply_settings.py)
-and categories are the mirrored ReplyLabel values. Prompt: REPLY_CLASSIFY@1 in PROMPT.md.
+and categories are the mirrored ReplyLabel values. Prompt: REPLY_CLASSIFY@2 in PROMPT.md.
 """
 
 import json
@@ -38,13 +38,13 @@ from app.core.models import Setting
 
 TASK: Final = "classify"
 PROMPT_ID: Final = "REPLY_CLASSIFY"
-PROMPT_VERSION: Final = 1
+PROMPT_VERSION: Final = 2
 # Setting row that holds the model name; an admin can change it without a deploy. The default is
 # the NL search model and has not been evaluated for this task yet (approved M6-A4 decision 3).
 MODEL_SETTING_KEY: Final = "ai.classify_model"
 DEFAULT_CLASSIFY_MODEL: Final = "openai/gpt-oss-120b"
 
-# Text of PROMPT.md REPLY_CLASSIFY@1. Changing it needs a new version there (rule 2).
+# Text of PROMPT.md REPLY_CLASSIFY@2. Changing it needs a new version there (rule 2).
 SYSTEM_PROMPT: Final = """\
 You classify a reply to a cold business email sent by a sales team.
 The user message is a JSON object with "reply_text".
@@ -59,6 +59,9 @@ Rules:
   out_of_office: an automatic away message or vacation reply; the person has not decided yet.
   wrong_person: this is not the right contact, or they point to a colleague.
   unsubscribe: asks to stop all emails or to be removed.
+- Judge the meaning and ignore spelling mistakes and typos. "Intreseted", "intrested" and
+  "yes intersted" mean interested; "not intrested" and "no intrest" mean not_interested. If the
+  meaning is still not clear, give a low confidence.
 - "confidence" is a number from 0 to 1: how sure you are. Use a low number when the reply is
   vague, mixed or does not fit one category. Do not round up.
 - Never write explanations, code or anything outside the JSON object.

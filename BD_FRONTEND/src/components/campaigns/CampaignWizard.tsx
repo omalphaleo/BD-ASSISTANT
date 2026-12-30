@@ -16,10 +16,12 @@
  * assigns the chosen one to it (required when there are two or more). Only mailboxes the server
  * offers (approved ones, M7-B1) are listed; when none is, a hint explains why and links to My
  * mailboxes (M7-B7). The server still enforces approval; the hint is only an explanation.
+ * On the review step (T-735) a separate Enter press, with nothing focused, submits for drafting
+ * like the button; see `useEnterToSubmit` below for when it is ignored.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import CampaignSummary from "@/components/campaigns/CampaignSummary";
 import SegmentPicker from "@/components/campaigns/SegmentPicker";
@@ -56,6 +58,78 @@ import Button from "@/components/ui/Button";
 import PageHeader from "@/components/ui/PageHeader";
 import Select from "@/components/ui/Select";
 import TextField from "@/components/ui/TextField";
+
+/** Anything open that owns the Enter key: a dialog, a menu, a list box, the alerts panel. */
+const OPEN_OVERLAY =
+  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"], [role="listbox"], .nav-dropdown-list, .bell-panel';
+
+/**
+ * Enter on the review step does what "Submit for drafting" does (T-735).
+ *
+ * Only a plain Enter, pressed on its own, with no control focused (a focused control keeps its own
+ * Enter, so the Submit button itself submits once through its click). It is ignored for held keys
+ * (`repeat`), Ctrl, Alt, Shift or Meta, IME composition, an event something already handled, an
+ * open dialog or menu, and a disabled or missing button. An Enter that is still held down from the
+ * previous step (the press that created the draft) is ignored until it has been released: the
+ * wizard watches Enter from the moment it opens, so a key already down when this step appears is
+ * known. The key listener exists only while the review step is shown.
+ */
+function useEnterToSubmit(active: boolean, canSubmit: boolean, submit: () => void) {
+  const latest = useRef({ canSubmit, submit });
+  // Kept current after every render, so the key handler never reads an old value.
+  useEffect(() => {
+    latest.current = { canSubmit, submit };
+  });
+  const enterDown = useRef(false);
+
+  // Watches Enter for the whole life of the wizard, so the press that opened step 2 is known.
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => {
+      if (event.key === "Enter") enterDown.current = true;
+    };
+    const up = (event: KeyboardEvent) => {
+      if (event.key === "Enter") enterDown.current = false;
+    };
+    const reset = () => {
+      enterDown.current = false;
+    };
+    // Capture phase, so it sees the key even when a control stops it later.
+    document.addEventListener("keydown", down, true);
+    document.addEventListener("keyup", up, true);
+    window.addEventListener("blur", reset);
+    return () => {
+      document.removeEventListener("keydown", down, true);
+      document.removeEventListener("keyup", up, true);
+      window.removeEventListener("blur", reset);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!active) return;
+    // True while the Enter that opened this step is still down: it must be released first.
+    let carriedOver = enterDown.current;
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key === "Enter") carriedOver = false;
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || event.repeat || event.defaultPrevented || event.isComposing) return;
+      if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey || event.keyCode === 229) return;
+      if (carriedOver) return;
+      const focused = document.activeElement;
+      if (focused && focused !== document.body && focused !== document.documentElement) return;
+      if (document.querySelector(OPEN_OVERLAY)) return;
+      if (!latest.current.canSubmit) return;
+      event.preventDefault();
+      latest.current.submit();
+    };
+    document.addEventListener("keyup", onKeyUp, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keyup", onKeyUp, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [active]);
+}
 
 /** Renders step 1 (leads) until a draft exists, then step 2 (review and submit). */
 export default function CampaignWizard() {
@@ -241,7 +315,13 @@ export default function CampaignWizard() {
     setBusy(false);
   }
 
+  // One guard for clicks and Enter, set at once (a state flag only changes after the next render).
+  // It stays set after a success, so nothing submits twice while the next page loads.
+  const submitting = useRef(false);
+
   async function submit(campaign: CampaignResponse) {
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -256,8 +336,14 @@ export default function CampaignWizard() {
     } catch {
       setError(describeCampaignFailure(undefined));
     }
+    submitting.current = false; // a failed submit can be tried again, by click or by Enter
     setBusy(false);
   }
+
+  const canSubmitReview = draft !== null && !busy && draft.eligible_count > 0;
+  useEnterToSubmit(draft !== null, canSubmitReview, () => {
+    if (draft) void submit(draft);
+  });
 
   if (draft) {
     return (

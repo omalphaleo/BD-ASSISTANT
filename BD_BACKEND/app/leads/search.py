@@ -545,6 +545,11 @@ def to_row(person: Person, company: Company | None, facts: PageFacts) -> SearchR
             hq_city=company.hq_city,
             hq_state=company.hq_state,
             hq_country=company.hq_country,
+            technologies=list(company.technologies or []),
+            funding_stage=company.funding_stage,
+            annual_revenue=(
+                None if company.annual_revenue is None else float(company.annual_revenue)
+            ),
         ),
         primary_email=facts.primary_emails.get(person.id),
         owner=facts.owners.get(person.owner_id) if person.owner_id else None,

@@ -68,8 +68,8 @@ def _add_once(
     )
     if unread is not None:
         return False
-    notify(db, user_id=user_id, type=type, title=title, link=link)
-    return True
+    # None: this user switched the alert's group off on My Profile (T-720).
+    return notify(db, user_id=user_id, type=type, title=title, link=link) is not None
 
 
 def _alert_admins(db: Session, owner: User | None) -> int:

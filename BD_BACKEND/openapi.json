@@ -1,6 +1,17 @@
 {
   "components": {
     "schemas": {
+      "ActivityPeriod": {
+        "description": "How long one point of the email activity chart is.",
+        "enum": [
+          "day",
+          "week",
+          "month",
+          "year"
+        ],
+        "title": "ActivityPeriod",
+        "type": "string"
+      },
       "AddNoteRequest": {
         "additionalProperties": false,
         "description": "Body of POST /people/{id}/notes.",
@@ -1399,6 +1410,37 @@
           "assumptions"
         ],
         "title": "CampaignEstimateResponse",
+        "type": "object"
+      },
+      "CampaignGroup": {
+        "description": "The slices of the campaign status donut; together they hold every campaign.",
+        "enum": [
+          "running",
+          "completed",
+          "paused",
+          "not_started",
+          "draft",
+          "cancelled"
+        ],
+        "title": "CampaignGroup",
+        "type": "string"
+      },
+      "CampaignGroupCount": {
+        "description": "How many campaigns are in one donut slice.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "group": {
+            "$ref": "#/components/schemas/CampaignGroup"
+          }
+        },
+        "required": [
+          "group",
+          "count"
+        ],
+        "title": "CampaignGroupCount",
         "type": "object"
       },
       "CampaignLeadListResponse": {
@@ -2915,6 +2957,17 @@
       "CompanySummary": {
         "description": "The company facts a result row shows.",
         "properties": {
+          "annual_revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Revenue"
+          },
           "employee_count": {
             "anyOf": [
               {
@@ -2925,6 +2978,17 @@
               }
             ],
             "title": "Employee Count"
+          },
+          "funding_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funding Stage"
           },
           "hq_city": {
             "anyOf": [
@@ -2971,6 +3035,14 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "technologies": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Technologies",
+            "type": "array"
           }
         },
         "required": [
@@ -3412,21 +3484,763 @@
         "title": "CreateUserRequest",
         "type": "object"
       },
+      "DashboardActivityPoint": {
+        "description": "Email activity in one period, in the default time zone.",
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "follow_ups": {
+            "title": "Follow Ups",
+            "type": "integer"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "leads_approached": {
+            "title": "Leads Approached",
+            "type": "integer"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "sent",
+          "failed",
+          "replies",
+          "leads_approached",
+          "follow_ups",
+          "first_day",
+          "last_day",
+          "partial",
+          "current"
+        ],
+        "title": "DashboardActivityPoint",
+        "type": "object"
+      },
+      "DashboardActivityResponse": {
+        "description": "The email activity chart: one point per period up to now, oldest first.",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/ActivityPeriod"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardActivityPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "test_mode": {
+            "title": "Test Mode",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "period",
+          "points",
+          "test_mode"
+        ],
+        "title": "DashboardActivityResponse",
+        "type": "object"
+      },
+      "DashboardCampaignItem": {
+        "description": "One campaign with its leads counted per status.",
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "not_replied": {
+            "title": "Not Replied",
+            "type": "integer"
+          },
+          "not_sent": {
+            "title": "Not Sent",
+            "type": "integer"
+          },
+          "replied": {
+            "title": "Replied",
+            "type": "integer"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          },
+          "test_sends": {
+            "title": "Test Sends",
+            "type": "integer"
+          },
+          "total_leads": {
+            "title": "Total Leads",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "total_leads",
+          "sent",
+          "replied",
+          "not_replied",
+          "not_sent",
+          "failed",
+          "test_sends"
+        ],
+        "title": "DashboardCampaignItem",
+        "type": "object"
+      },
+      "DashboardCampaignListResponse": {
+        "description": "One page of campaigns, most leads first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardCampaignItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "largest_count": {
+            "title": "Largest Count",
+            "type": "integer"
+          },
+          "test_mode": {
+            "title": "Test Mode",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "largest_count",
+          "test_mode"
+        ],
+        "title": "DashboardCampaignListResponse",
+        "type": "object"
+      },
+      "DashboardCompanySizes": {
+        "description": "The three size groups, smallest first, and the emailed leads in none of them.",
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardSizeGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "unsized_emailed": {
+            "title": "Unsized Emailed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "groups",
+          "unsized_emailed"
+        ],
+        "title": "DashboardCompanySizes",
+        "type": "object"
+      },
+      "DashboardEmailState": {
+        "description": "Where one email of a lead's sequence stands, for the campaign details (T-738).",
+        "enum": [
+          "sent",
+          "failed",
+          "waiting",
+          "stopped",
+          "replied"
+        ],
+        "title": "DashboardEmailState",
+        "type": "string"
+      },
+      "DashboardFunnelCampaign": {
+        "description": "One choice of the funnel's campaign list.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "DashboardFunnelCampaign",
+        "type": "object"
+      },
+      "DashboardFunnelResponse": {
+        "description": "Leads at each funnel stage, all time; each stage is part of the one above.",
+        "properties": {
+          "campaigns": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardFunnelCampaign"
+            },
+            "title": "Campaigns",
+            "type": "array"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "integer"
+          },
+          "emailed": {
+            "title": "Emailed",
+            "type": "integer"
+          },
+          "interested": {
+            "title": "Interested",
+            "type": "integer"
+          },
+          "replied": {
+            "title": "Replied",
+            "type": "integer"
+          },
+          "test_mode": {
+            "title": "Test Mode",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "eligible",
+          "emailed",
+          "replied",
+          "interested",
+          "test_mode",
+          "campaigns"
+        ],
+        "title": "DashboardFunnelResponse",
+        "type": "object"
+      },
+      "DashboardIndustryCount": {
+        "description": "Emails sent to the leads of one industry.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          }
+        },
+        "required": [
+          "industry",
+          "count"
+        ],
+        "title": "DashboardIndustryCount",
+        "type": "object"
+      },
+      "DashboardLeadDetail": {
+        "description": "One lead of a campaign with its emails in order.",
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DashboardLeadStatus"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "test_mode": {
+            "title": "Test Mode",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "person_id",
+          "name",
+          "company_name",
+          "status",
+          "reason",
+          "test_mode",
+          "steps"
+        ],
+        "title": "DashboardLeadDetail",
+        "type": "object"
+      },
+      "DashboardLeadItem": {
+        "description": "One row of a campaign's lead list.",
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "last_activity": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "progress": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DashboardProgressStep"
+            },
+            "title": "Progress",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reply_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DashboardLeadStatus"
+          },
+          "test_send": {
+            "title": "Test Send",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "person_id",
+          "name",
+          "company_name",
+          "status",
+          "reason",
+          "test_send",
+          "last_activity"
+        ],
+        "title": "DashboardLeadItem",
+        "type": "object"
+      },
+      "DashboardLeadListResponse": {
+        "description": "One page of a campaign's leads; `total` counts the rows matching search and filter.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardLeadItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "test_mode": {
+            "title": "Test Mode",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "test_mode"
+        ],
+        "title": "DashboardLeadListResponse",
+        "type": "object"
+      },
+      "DashboardLeadStatus": {
+        "description": "What happened to a lead in one campaign; the four add up to the campaign's leads.\n\n`replied` and `not_replied` together are the sent leads.",
+        "enum": [
+          "replied",
+          "not_replied",
+          "not_sent",
+          "failed"
+        ],
+        "title": "DashboardLeadStatus",
+        "type": "string"
+      },
+      "DashboardProgressCount": {
+        "description": "How many leads that have this email are in each state; the four add up to `leads`.",
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "leads": {
+            "title": "Leads",
+            "type": "integer"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "stopped": {
+            "title": "Stopped",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step",
+          "leads",
+          "sent",
+          "failed",
+          "waiting",
+          "stopped"
+        ],
+        "title": "DashboardProgressCount",
+        "type": "object"
+      },
+      "DashboardProgressResponse": {
+        "description": "The \"Email Progress\" card: every email step of the campaign and the replies.",
+        "properties": {
+          "replied": {
+            "title": "Replied",
+            "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardProgressCount"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "total_leads": {
+            "title": "Total Leads",
+            "type": "integer"
+          },
+          "with_emails": {
+            "title": "With Emails",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_leads",
+          "with_emails",
+          "replied",
+          "steps"
+        ],
+        "title": "DashboardProgressResponse",
+        "type": "object"
+      },
+      "DashboardProgressStep": {
+        "description": "One circle of a lead's email progress: an email of the sequence, or the reply.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DashboardEmailState"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "state",
+          "at",
+          "reason"
+        ],
+        "title": "DashboardProgressStep",
+        "type": "object"
+      },
+      "DashboardReplyItem": {
+        "description": "One reply in the list behind a category bar.",
+        "properties": {
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "campaign_name": {
+            "title": "Campaign Name",
+            "type": "string"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          },
+          "preview": {
+            "title": "Preview",
+            "type": "string"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "reply_id": {
+            "format": "uuid",
+            "title": "Reply Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reply_id",
+          "person_id",
+          "campaign_id",
+          "name",
+          "company_name",
+          "campaign_name",
+          "received_at",
+          "preview"
+        ],
+        "title": "DashboardReplyItem",
+        "type": "object"
+      },
+      "DashboardReplyListResponse": {
+        "description": "One page of a category's replies, newest first.",
+        "properties": {
+          "category_leads": {
+            "title": "Category Leads",
+            "type": "integer"
+          },
+          "category_replies": {
+            "title": "Category Replies",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardReplyItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "category_replies",
+          "category_leads"
+        ],
+        "title": "DashboardReplyListResponse",
+        "type": "object"
+      },
       "DashboardResponse": {
-        "description": "The simple activity page of D-102: one set of figures for the caller's scope.",
+        "description": "The dashboard figures for the caller's scope (D-102, T-691).",
         "properties": {
           "as_of": {
             "format": "date-time",
             "title": "As Of",
             "type": "string"
           },
+          "campaign_groups": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignGroupCount"
+            },
+            "title": "Campaign Groups",
+            "type": "array"
+          },
+          "company_sizes": {
+            "$ref": "#/components/schemas/DashboardCompanySizes"
+          },
+          "cooling_off_leads": {
+            "title": "Cooling Off Leads",
+            "type": "integer"
+          },
+          "date_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date From"
+          },
+          "date_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date To"
+          },
+          "emails_sent": {
+            "title": "Emails Sent",
+            "type": "integer"
+          },
           "failed_sends": {
             "title": "Failed Sends",
             "type": "integer"
           },
-          "follow_ups_past_due": {
-            "title": "Follow Ups Past Due",
+          "follow_ups_due": {
+            "title": "Follow Ups Due",
             "type": "integer"
+          },
+          "industries": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardIndustryCount"
+            },
+            "title": "Industries",
+            "type": "array"
           },
           "leads_awaiting_review": {
             "title": "Leads Awaiting Review",
@@ -3440,6 +4254,14 @@
             "title": "Missed Reply Follow Ups",
             "type": "integer"
           },
+          "new_campaigns": {
+            "title": "New Campaigns",
+            "type": "integer"
+          },
+          "new_leads": {
+            "title": "New Leads",
+            "type": "integer"
+          },
           "replies": {
             "items": {
               "$ref": "#/components/schemas/ReplyCount"
@@ -3451,15 +4273,43 @@
             "title": "Replies Awaiting Handling",
             "type": "integer"
           },
+          "replies_received": {
+            "title": "Replies Received",
+            "type": "integer"
+          },
+          "running_campaigns": {
+            "title": "Running Campaigns",
+            "type": "integer"
+          },
           "scope": {
             "$ref": "#/components/schemas/DashboardScope"
           },
-          "sent_last_7_days": {
-            "title": "Sent Last 7 Days",
+          "test_emails_sent": {
+            "title": "Test Emails Sent",
             "type": "integer"
           },
-          "sent_today": {
-            "title": "Sent Today",
+          "test_mode": {
+            "title": "Test Mode",
+            "type": "boolean"
+          },
+          "total_campaigns": {
+            "title": "Total Campaigns",
+            "type": "integer"
+          },
+          "total_emails_sent": {
+            "title": "Total Emails Sent",
+            "type": "integer"
+          },
+          "total_leads": {
+            "title": "Total Leads",
+            "type": "integer"
+          },
+          "total_replies_received": {
+            "title": "Total Replies Received",
+            "type": "integer"
+          },
+          "total_test_emails_sent": {
+            "title": "Total Test Emails Sent",
             "type": "integer"
           },
           "unclear_replies": {
@@ -3470,12 +4320,28 @@
         "required": [
           "scope",
           "as_of",
-          "sent_today",
-          "sent_last_7_days",
+          "test_mode",
+          "date_from",
+          "date_to",
+          "emails_sent",
+          "test_emails_sent",
+          "replies_received",
+          "total_emails_sent",
+          "total_test_emails_sent",
+          "total_replies_received",
+          "total_campaigns",
+          "new_campaigns",
+          "running_campaigns",
+          "total_leads",
+          "new_leads",
+          "follow_ups_due",
           "failed_sends",
+          "cooling_off_leads",
+          "campaign_groups",
+          "industries",
+          "company_sizes",
           "leads_awaiting_review",
           "leads_needing_attention",
-          "follow_ups_past_due",
           "replies",
           "replies_awaiting_handling",
           "unclear_replies",
@@ -3491,6 +4357,113 @@
           "team"
         ],
         "title": "DashboardScope",
+        "type": "string"
+      },
+      "DashboardSizeGroup": {
+        "description": "Leads emailed and replied in one company-size group.",
+        "properties": {
+          "emailed": {
+            "title": "Emailed",
+            "type": "integer"
+          },
+          "key": {
+            "$ref": "#/components/schemas/SizeProfileKey"
+          },
+          "max_employees": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Employees"
+          },
+          "min_employees": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Employees"
+          },
+          "replied": {
+            "title": "Replied",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "min_employees",
+          "max_employees",
+          "emailed",
+          "replied"
+        ],
+        "title": "DashboardSizeGroup",
+        "type": "object"
+      },
+      "DashboardStep": {
+        "description": "The initial email or one follow-up of a lead.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DashboardStepStatus"
+          },
+          "step": {
+            "$ref": "#/components/schemas/EmailStructureStep"
+          },
+          "test_send": {
+            "title": "Test Send",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "step",
+          "status",
+          "at",
+          "reason",
+          "test_send"
+        ],
+        "title": "DashboardStep",
+        "type": "object"
+      },
+      "DashboardStepStatus": {
+        "description": "What happened to one email of a lead's sequence.",
+        "enum": [
+          "sent",
+          "planned",
+          "waiting",
+          "failed",
+          "not_sent",
+          "bounced"
+        ],
+        "title": "DashboardStepStatus",
         "type": "string"
       },
       "DecisionRequest": {
@@ -6599,9 +7572,28 @@
             "title": "Origin",
             "type": "string"
           },
+          "samples": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
           "source_header": {
             "title": "Source Header",
             "type": "string"
+          },
+          "suggested_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Field"
           },
           "target_field": {
             "anyOf": [
@@ -8968,6 +9960,169 @@
         "title": "ProfileOptionResponse",
         "type": "object"
       },
+      "ProfileResponse": {
+        "additionalProperties": false,
+        "description": "The signed-in user's own My Profile data (GET and PATCH /users/me).\n\nAdds the optional personal fields, the stored last login (None until the next sign-in after\nmigration 0054), the display preferences and the three bell-alert switches. Never includes\nthe password hash.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "date_format": {
+            "enum": [
+              "d_mon_yyyy",
+              "dd_mm_yyyy",
+              "mm_dd_yyyy",
+              "yyyy_mm_dd"
+            ],
+            "title": "Date Format",
+            "type": "string"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "job_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Title"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "must_change_password": {
+            "title": "Must Change Password",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notify_approval_requests": {
+            "title": "Notify Approval Requests",
+            "type": "boolean"
+          },
+          "notify_send_failures": {
+            "title": "Notify Send Failures",
+            "type": "boolean"
+          },
+          "notify_system": {
+            "title": "Notify System",
+            "type": "boolean"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "pending",
+              "expired",
+              "inactive"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "temp_password_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp Password Expires At"
+          },
+          "time_zone": {
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "role",
+          "must_change_password",
+          "name",
+          "is_active",
+          "status",
+          "temp_password_expires_at",
+          "created_at",
+          "updated_at",
+          "phone",
+          "job_title",
+          "department",
+          "last_login_at",
+          "time_zone",
+          "date_format",
+          "notify_approval_requests",
+          "notify_send_failures",
+          "notify_system"
+        ],
+        "title": "ProfileResponse",
+        "type": "object"
+      },
       "ProfileSuggestionResponse": {
         "description": "A profile whose saved headers match the file; only a suggestion, the user confirms.",
         "properties": {
@@ -11222,10 +12377,20 @@
       },
       "SessionUserResponse": {
         "additionalProperties": false,
-        "description": "The signed-in user plus the CSRF token of the current session (login and /auth/me).\n\nThe frontend keeps the token in memory and sends it as X-CSRF-Token on every POST, PUT,\nPATCH and DELETE except login (A8).",
+        "description": "The signed-in user plus the CSRF token of the current session (login and /auth/me).\n\nThe frontend keeps the token in memory and sends it as X-CSRF-Token on every POST, PUT,\nPATCH and DELETE except login (A8). It also carries what the shell needs on every page: the\ndisplay name (sidebar and header) and the date display preferences (T-720).",
         "properties": {
           "csrf_token": {
             "title": "Csrf Token",
+            "type": "string"
+          },
+          "date_format": {
+            "enum": [
+              "d_mon_yyyy",
+              "dd_mm_yyyy",
+              "mm_dd_yyyy",
+              "yyyy_mm_dd"
+            ],
+            "title": "Date Format",
             "type": "string"
           },
           "email": {
@@ -11241,8 +12406,23 @@
             "title": "Must Change Password",
             "type": "boolean"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "role": {
             "$ref": "#/components/schemas/UserRole"
+          },
+          "time_zone": {
+            "title": "Time Zone",
+            "type": "string"
           }
         },
         "required": [
@@ -11250,7 +12430,9 @@
           "email",
           "role",
           "must_change_password",
-          "csrf_token"
+          "csrf_token",
+          "time_zone",
+          "date_format"
         ],
         "title": "SessionUserResponse",
         "type": "object"
@@ -11724,6 +12906,39 @@
         ],
         "title": "SettingOverrideStatus",
         "type": "string"
+      },
+      "SignaturePreviewResponse": {
+        "description": "The signed-in user's real signature, as the shared function builds it (T-742).",
+        "properties": {
+          "html_body": {
+            "description": "Show only in a sandboxed iframe, never inject it raw.",
+            "title": "Html Body",
+            "type": "string"
+          },
+          "own_job_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The job title saved in My Profile, if any.",
+            "title": "Own Job Title"
+          },
+          "text_body": {
+            "title": "Text Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "html_body",
+          "text_body",
+          "own_job_title"
+        ],
+        "title": "SignaturePreviewResponse",
+        "type": "object"
       },
       "SimulateAccepted": {
         "description": "The stored fake reply; triage runs in the worker, so its result appears shortly.",
@@ -13216,6 +14431,102 @@
         "title": "UpdateIndustryMappingRequest",
         "type": "object"
       },
+      "UpdatePreferencesRequest": {
+        "additionalProperties": false,
+        "description": "Body of PATCH /users/me/preferences: display preferences and the three bell switches.\n\nSent together, so the screen saves them in one call. The time zone must be a real IANA name.",
+        "properties": {
+          "date_format": {
+            "enum": [
+              "d_mon_yyyy",
+              "dd_mm_yyyy",
+              "mm_dd_yyyy",
+              "yyyy_mm_dd"
+            ],
+            "title": "Date Format",
+            "type": "string"
+          },
+          "notify_approval_requests": {
+            "title": "Notify Approval Requests",
+            "type": "boolean"
+          },
+          "notify_send_failures": {
+            "title": "Notify Send Failures",
+            "type": "boolean"
+          },
+          "notify_system": {
+            "title": "Notify System",
+            "type": "boolean"
+          },
+          "time_zone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_zone",
+          "date_format",
+          "notify_approval_requests",
+          "notify_send_failures",
+          "notify_system"
+        ],
+        "title": "UpdatePreferencesRequest",
+        "type": "object"
+      },
+      "UpdateProfileRequest": {
+        "additionalProperties": false,
+        "description": "Body of PATCH /users/me: the fields a person may change about themselves (T-720).\n\nextra=\"forbid\" is what refuses role, status, email and id: any such key is a 422 (which\nnever echoes the value). Name is required; phone, job title and department are optional and\nan empty value clears them.",
+        "properties": {
+          "department": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "job_title": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Title"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "UpdateProfileRequest",
+        "type": "object"
+      },
       "UpdateSourceProfileRequest": {
         "additionalProperties": false,
         "description": "Body of PATCH /source-profiles/{id}; a field that is left out stays unchanged.",
@@ -14246,7 +15557,7 @@
     },
     "/auth/change-password": {
       "post": {
-        "description": "Replace the signed-in user's password; their current session stays signed in.\n\nRaises:\n    HTTPException: 400 if the current password is wrong or the new one is the same.",
+        "description": "Replace the signed-in user's password; their current session stays signed in.\n\nThe user always comes from the session, never from the request body.\n\nRaises:\n    HTTPException: 400 if the current password is wrong or the new one is the same; 429\n        after too many wrong current passwords (the login account limit and window).",
         "operationId": "change_password_auth_change_password_post",
         "requestBody": {
           "content": {
@@ -24697,8 +26008,44 @@
     },
     "/notifications/dashboard": {
       "get": {
-        "description": "The activity figures: a rep's own, or team totals for an admin.",
+        "description": "The dashboard figures: a rep's own, or team totals for an admin.",
         "operationId": "get_dashboard_notifications_dashboard_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -24729,9 +26076,840 @@
               }
             },
             "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
           }
         },
         "summary": "Get Dashboard",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/dashboard/activity": {
+      "get": {
+        "description": "Sent, failed and replies per day, week, month or year.",
+        "operationId": "get_dashboard_activity_notifications_dashboard_activity_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ActivityPeriod",
+              "default": "day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardActivityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Dashboard Activity",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/dashboard/campaigns": {
+      "get": {
+        "description": "Campaigns with their leads counted as sent, not sent and failed.",
+        "operationId": "list_dashboard_campaigns_notifications_dashboard_campaigns_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardCampaignListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Dashboard Campaigns",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/dashboard/campaigns/{campaign_id}": {
+      "get": {
+        "description": "One campaign's lead counts.",
+        "operationId": "get_dashboard_campaign_notifications_dashboard_campaigns__campaign_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardCampaignItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationProblemResponse"
+                }
+              }
+            },
+            "description": "Campaign not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Dashboard Campaign",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/dashboard/campaigns/{campaign_id}/leads": {
+      "get": {
+        "description": "One page of a campaign's leads with their email status.",
+        "operationId": "list_dashboard_leads_notifications_dashboard_campaigns__campaign_id__leads_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DashboardLeadStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardLeadListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationProblemResponse"
+                }
+              }
+            },
+            "description": "Campaign not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Dashboard Leads",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/dashboard/campaigns/{campaign_id}/leads/{person_id}": {
+      "get": {
+        "description": "One lead's initial email and follow-ups.",
+        "operationId": "get_dashboard_lead_notifications_dashboard_campaigns__campaign_id__leads__person_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardLeadDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationProblemResponse"
+                }
+              }
+            },
+            "description": "Campaign not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Dashboard Lead",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/dashboard/campaigns/{campaign_id}/progress": {
+      "get": {
+        "description": "How many leads of the campaign are at each email step, counted in the database.",
+        "operationId": "get_dashboard_progress_notifications_dashboard_campaigns__campaign_id__progress_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardProgressResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationProblemResponse"
+                }
+              }
+            },
+            "description": "Campaign not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Dashboard Progress",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/dashboard/funnel": {
+      "get": {
+        "description": "Leads at each stage, for all campaigns or one.",
+        "operationId": "get_dashboard_funnel_notifications_dashboard_funnel_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "campaign_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardFunnelResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationProblemResponse"
+                }
+              }
+            },
+            "description": "Campaign not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Get Dashboard Funnel",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/dashboard/replies": {
+      "get": {
+        "description": "The replies behind one category bar: a rep's own campaigns, all for an admin.",
+        "operationId": "list_dashboard_replies_notifications_dashboard_replies_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ReplyCategory"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardReplyListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Dashboard Replies",
         "tags": [
           "notifications"
         ]
@@ -29958,6 +32136,48 @@
         ]
       }
     },
+    "/signature/preview": {
+      "get": {
+        "description": "The caller's own signature, built from what is saved now.",
+        "operationId": "preview_signature_signature_preview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignaturePreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          }
+        },
+        "summary": "Preview Signature",
+        "tags": [
+          "signature"
+        ]
+      }
+    },
     "/source-profiles": {
       "get": {
         "description": "Every source profile, active and inactive.",
@@ -30715,7 +32935,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserDetailResponse"
+                  "$ref": "#/components/schemas/ProfileResponse"
                 }
               }
             },
@@ -30743,6 +32963,128 @@
           }
         },
         "summary": "My Profile",
+        "tags": [
+          "users"
+        ]
+      },
+      "patch": {
+        "description": "Change the signed-in user's own name, phone, job title and department.",
+        "operationId": "update_my_profile_users_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Update My Profile",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/me/preferences": {
+      "patch": {
+        "description": "Change the signed-in user's time zone, date format and bell-alert switches together.",
+        "operationId": "update_my_preferences_users_me_preferences_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePreferencesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted; or CSRF check failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "Update My Preferences",
         "tags": [
           "users"
         ]

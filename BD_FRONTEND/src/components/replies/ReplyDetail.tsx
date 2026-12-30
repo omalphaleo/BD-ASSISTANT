@@ -14,6 +14,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import CategoryBadge from "@/components/replies/CategoryBadge";
 import HandleReplyDialog from "@/components/replies/HandleReplyDialog";
 import ReplyThread from "@/components/replies/ReplyThread";
 import Button from "@/components/ui/Button";
@@ -24,7 +25,6 @@ import Skeleton from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import type { ReplyCategory, ReplyDetail as ReplyDetailData } from "@/lib/replies/api";
 import {
-  categoryBadgeClass,
   categoryLabel,
   confidenceLabel,
   formatWhen,
@@ -43,7 +43,14 @@ import {
 import type { HandleRequest } from "@/lib/replies/api";
 
 /** Renders the reply with the id given. */
-export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) {
+export default function ReplyDetail({
+  replyId,
+  backHref,
+}: Readonly<{ replyId: string; backHref?: string }>) {
+  // T-751: opened from the Dashboard, the back link returns to that exact dashboard view.
+  const back = backHref
+    ? { href: backHref, label: "Back to Dashboard" }
+    : { href: "/replies", label: "Back to Inbox" };
   const { data, error, loading } = useReplyDetail(replyId);
   // The server returns the updated reply after each action; it replaces the loaded copy.
   const [updated, setUpdated] = useState<ReplyDetailData | null>(null);
@@ -62,8 +69,8 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
         <p className="notice notice-error" role="alert">
           {error}
         </p>
-        <Link className="campaign-table-link" href="/replies">
-          Back to Inbox
+        <Link className="campaign-table-link" href={back.href}>
+          {back.label}
         </Link>
       </section>
     );
@@ -102,7 +109,7 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
     <section className="ui-page">
       <PageHeader
         title={reply.subject || "(no subject)"}
-        back={{ href: "/replies", label: "Back to Inbox" }}
+        back={back}
         description={
           <>
             From {reply.lead_name} ({reply.from_address}) · Campaign{" "}
@@ -116,7 +123,7 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
 
       <div className="card">
         <p>
-          <span className={categoryBadgeClass(reply.category)}>{categoryLabel(reply.category)}</span>{" "}
+          <CategoryBadge category={reply.category} />{" "}
           <span className={state.badgeClass}>{state.label}</span>
           {reply.is_simulated && (
             <>
@@ -144,7 +151,7 @@ export default function ReplyDetail({ replyId }: Readonly<{ replyId: string }>) 
         )}
       </div>
 
-      <ReplyThread thread={reply.thread} />
+      <ReplyThread thread={reply.thread} category={reply.category} />
 
       {actionError && (
         <p className="notice notice-error" role="alert">

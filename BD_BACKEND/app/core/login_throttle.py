@@ -91,6 +91,33 @@ def _count_failures_for_ip(db: Session, ip_address: str, window_start: datetime)
     ).scalar_one()
 
 
+def password_change_is_blocked(db: Session, user_id: UUID, limits: LoginThrottleLimits) -> bool:
+    """True when the user got their current password wrong too often in the rolling window.
+
+    Reuses the login account limit and window (T-720): after max_failures_per_account wrong
+    current passwords on change-password inside the window, further tries are refused until old
+    failures leave it. A successful change clears the count. Read-only.
+    """
+    window_start = now() - limits.window
+    last_success = db.execute(
+        select(func.max(AuditLog.occurred_at)).where(
+            AuditLog.action == AuditAction.USER_PASSWORD_CHANGED.value,
+            AuditLog.actor_user_id == user_id,
+        )
+    ).scalar_one()
+    since = window_start if last_success is None else max(window_start, last_success)
+    failures = db.execute(
+        select(func.count())
+        .select_from(AuditLog)
+        .where(
+            AuditLog.action == AuditAction.USER_PASSWORD_CHANGE_FAILED.value,
+            AuditLog.actor_user_id == user_id,
+            AuditLog.occurred_at > since,
+        )
+    ).scalar_one()
+    return failures >= limits.max_failures_per_account
+
+
 def find_throttle_scope(
     db: Session,
     *,

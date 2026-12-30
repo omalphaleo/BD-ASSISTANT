@@ -81,6 +81,11 @@ beforeEach(() => {
   searchMock.mockResolvedValue({ data: { items: [], total: 0, limit: 50, offset: 0 }, response: { status: 200 } });
 });
 
+/** Opens the "..." menu of a segment (T-743: its items exist only while the menu is open). */
+async function openMenu(name: string) {
+  await userEvent.click(await screen.findByRole("button", { name: `More actions for ${name}` }));
+}
+
 describe("segment helpers", () => {
   it("groups by the server's can_edit answer and names a missing owner", () => {
     const mine = segment("1") as never;
@@ -133,11 +138,12 @@ describe("SegmentPanel", () => {
     expect(screen.getByRole("heading", { name: /^Your segments/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Shared by colleagues" })).toBeInTheDocument();
     expect(screen.getByText(/colleague@example.com/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Rename segment My list" })).toBeInTheDocument();
+    await openMenu("My list");
+    expect(screen.getByRole("menuitem", { name: "Rename segment My list" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Apply segment Team list" })).toBeEnabled();
-    expect(screen.queryByRole("button", { name: "Rename segment Team list" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Delete segment Team list" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Share with the team: Team list/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Rename segment Team list" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Delete segment Team list" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Share with the team: Team list/ })).toBeNull();
   });
 
   it("Your segments starts folded; its heading shows the count and a click shows or hides the list", async () => {
@@ -199,7 +205,8 @@ describe("SegmentPanel", () => {
     render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
     await openYourSegments();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Rename segment Old name" }));
+    await openMenu("Old name");
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Rename segment Old name" }));
     const box = screen.getByLabelText("New name for Old name");
     await userEvent.clear(box);
     await userEvent.type(box, " New name ");
@@ -218,11 +225,13 @@ describe("SegmentPanel", () => {
     render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
     await openYourSegments();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Share with the team: Private one" }));
+    await openMenu("Private one");
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Share with the team: Private one" }));
     await waitFor(() =>
       expect(updateMock).toHaveBeenCalledWith({ path: { segment_id: "1" }, body: { visibility: "shared" } }),
     );
-    await userEvent.click(await screen.findByRole("button", { name: "Make private: Shared one" }));
+    await openMenu("Shared one");
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Make private: Shared one" }));
     await waitFor(() =>
       expect(updateMock).toHaveBeenCalledWith({ path: { segment_id: "2" }, body: { visibility: "private" } }),
     );
@@ -234,12 +243,14 @@ describe("SegmentPanel", () => {
     render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
     await openYourSegments();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Delete segment Doomed" }));
+    await openMenu("Doomed");
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Delete segment Doomed" }));
     expect(deleteMock).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Keep" }));
     expect(deleteMock).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole("button", { name: "Delete segment Doomed" }));
+    await openMenu("Doomed");
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete segment Doomed" }));
     await userEvent.click(screen.getByRole("button", { name: "Confirm delete of Doomed" }));
     await waitFor(() => expect(deleteMock).toHaveBeenCalledWith({ path: { segment_id: "1" } }));
   });
@@ -251,7 +262,8 @@ describe("SegmentPanel", () => {
 
     expect(await screen.findByText(/no longer supported/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Apply segment Stale" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Delete segment Stale" })).toBeEnabled();
+    await openMenu("Stale");
+    expect(screen.getByRole("menuitem", { name: "Delete segment Stale" })).toBeEnabled();
   });
 
   it("applying a segment hands its filters to the screen", async () => {
@@ -270,7 +282,8 @@ describe("SegmentPanel", () => {
     updateMock.mockResolvedValue(refused(403));
     render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
     await openYourSegments();
-    await userEvent.click(await screen.findByRole("button", { name: "Share with the team: Mine" }));
+    await openMenu("Mine");
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Share with the team: Mine" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Only the owner can change this segment.");
     expect(listMock.mock.calls.length).toBeGreaterThanOrEqual(2); // initial load plus the reload
@@ -281,7 +294,8 @@ describe("SegmentPanel", () => {
     deleteMock.mockRejectedValue(new Error("network down"));
     render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
     await openYourSegments();
-    await userEvent.click(await screen.findByRole("button", { name: "Delete segment Mine" }));
+    await openMenu("Mine");
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Delete segment Mine" }));
     await userEvent.click(screen.getByRole("button", { name: "Confirm delete of Mine" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong with segments");
@@ -328,5 +342,51 @@ describe("SearchScreen with segments", () => {
       }),
     );
     await waitFor(() => expect(screen.getByRole("status")).not.toHaveTextContent("selected"));
+  });
+});
+
+describe("the segment menu flyout (T-743)", () => {
+  it("opens beside the button in a portal, lists the items in order, and Escape closes it and returns focus", async () => {
+    listMock.mockResolvedValue(listOf(segment("1", { name: "Mine" })));
+    render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
+    await openYourSegments();
+    const button = await screen.findByRole("button", { name: "More actions for Mine" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+
+    await userEvent.click(button);
+
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    const menu = screen.getByRole("menu");
+    expect(document.body.contains(menu) && !menu.closest("section")).toBe(true);
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Rename",
+      "Share with the team",
+      "Delete",
+    ]);
+    expect(screen.getAllByRole("menuitem")[0]).toHaveFocus();
+    // T-746: the menu is never shrunk or made to scroll, so no height or width limit is set inline.
+    expect(menu.style.maxHeight).toBe("");
+    expect(menu.style.maxWidth).toBe("");
+
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getAllByRole("menuitem")[1]).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(button).toHaveFocus();
+  });
+
+  it("closes on a click outside, on a second click on the button, and only one menu is open", async () => {
+    listMock.mockResolvedValue(listOf(segment("1", { name: "One" }), segment("2", { name: "Two" })));
+    render(<SegmentPanel filters={{}} onApply={vi.fn()} />);
+    await openYourSegments();
+
+    await openMenu("One");
+    await openMenu("Two");
+    expect(screen.getAllByRole("menu")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "More actions for Two" }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    await openMenu("One");
+    await userEvent.click(document.body);
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });

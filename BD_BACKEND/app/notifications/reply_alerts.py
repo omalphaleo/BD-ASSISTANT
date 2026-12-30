@@ -109,7 +109,7 @@ def notify_new_reply(db: Session, inbound_message_id: uuid.UUID) -> int:
         )
         if already is not None:
             continue
-        notify(
+        alert = notify(
             db,
             user_id=user_id,
             type=NotificationType.NEW_REPLY,
@@ -118,5 +118,6 @@ def notify_new_reply(db: Session, inbound_message_id: uuid.UUID) -> int:
             campaign_id=campaign.id,
             inbound_message_id=inbound_message_id,
         )
-        added += 1
+        if alert is not None:  # None: this user switched System Notifications off (T-720)
+            added += 1
     return added

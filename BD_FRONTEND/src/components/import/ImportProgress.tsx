@@ -19,6 +19,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import "@/lib/api-client";
 import { getImportProgressImportsImportIdProgressGet } from "@/lib/api/sdk.gen";
 import type { ImportProgressResponse } from "@/lib/api/types.gen";
+import { formatDateTimeIST } from "@/lib/datetime";
 import { errorMessage } from "@/lib/import/errors";
 import { POLL_INTERVAL_MS, statusText } from "@/lib/import/progress";
 
@@ -50,14 +51,12 @@ function toneClass(status: ImportProgressResponse["status"]): string {
   return styles.toneRunning;
 }
 
-/** "Dec 14, 2026 · 03:24 PM" for a valid timestamp; null when it is missing or unreadable. */
+/** "14 Dec 2026, 3:24 PM IST" (the user's zone and format) for a valid timestamp; null when it is missing or unreadable. */
 function formatDateTime(value: string | undefined): string | null {
   if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  const day = date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  const time = date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
-  return `${day} \u2022 ${time}`;
+  // T-729: the shared date helper, so the user's time zone and date format apply here too.
+  const shown = formatDateTimeIST(value);
+  return shown === "—" ? null : shown;
 }
 
 /** Readable remaining-time text from seconds, e.g. "~ 6 min". */

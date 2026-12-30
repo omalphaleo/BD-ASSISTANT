@@ -43,7 +43,12 @@ from app.audit import services as audit
 from app.audit.services import AuditAction
 from app.config import get_settings
 from app.core.clock import now, session_now
-from app.core.login_throttle import LoginThrottleLimits, ThrottleScope, find_throttle_scope
+from app.core.login_throttle import (
+    LoginThrottleLimits,
+    ThrottleScope,
+    find_throttle_scope,
+    password_change_is_blocked,
+)
 from app.core.models import User, UserSession
 from app.core.passwords import hash_password, password_needs_rehash, verify_password
 
@@ -80,6 +85,10 @@ class TemporaryPasswordExpiredError(Exception):
 
 class WrongCurrentPasswordError(Exception):
     """Raised by change_password() when the submitted current password is wrong."""
+
+
+class TooManyPasswordAttemptsError(Exception):
+    """Raised by change_password() after too many wrong current passwords (T-720)."""
 
 
 class PasswordUnchangedError(Exception):
@@ -392,6 +401,8 @@ def login(
     if password_needs_rehash(user.password_hash):
         # Upgrade old hashes silently; create_session commits this change with the session.
         user.password_hash = hash_password(password)
+    # T-720: shown on My Profile; committed with the session below.
+    user.last_login_at = now()
     # Marks the point after which failures count again; create_session commits this row too.
     audit.record(
         db,
@@ -422,6 +433,7 @@ def change_password(
     new_password: str,
     keep_session_id: UUID,
     ip_address: str | None,
+    throttle_limits: LoginThrottleLimits | None = None,
 ) -> None:
     """Replace the user's own password, end the forced reset and sign out their other sessions.
 
@@ -437,12 +449,30 @@ def change_password(
         keep_session_id: The caller's own session; every other session of this user is revoked
             (A7 addition 2) so a leaked old session cannot outlive the change.
         ip_address: Client IP for the audit log, or None if unknown.
+        throttle_limits: Wrong-attempt limits (the login account limit and window); defaults to
+            5 wrong attempts in 15 minutes.
 
     Raises:
-        WrongCurrentPasswordError: If current_password does not match the stored hash.
+        TooManyPasswordAttemptsError: If the limit is reached (checked before the password, so
+            even a correct password is refused until old failures leave the window).
+        WrongCurrentPasswordError: If current_password does not match the stored hash (the
+            failure is audited, without any password, and counts toward the limit).
         PasswordUnchangedError: If new_password equals current_password.
     """
+    if password_change_is_blocked(db, user.id, throttle_limits or LoginThrottleLimits()):
+        raise TooManyPasswordAttemptsError
     if not verify_password(user.password_hash, current_password):
+        audit.record(
+            db,
+            action=AuditAction.USER_PASSWORD_CHANGE_FAILED,
+            actor_user_id=user.id,
+            object_type="user",
+            object_id=str(user.id),
+            ip_address=ip_address,
+        )
+        # Committed here because the request ends in an error response and the audit row is
+        # what the attempt limit counts.
+        db.commit()
         raise WrongCurrentPasswordError
     if new_password == current_password:
         raise PasswordUnchangedError

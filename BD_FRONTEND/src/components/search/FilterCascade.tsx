@@ -13,6 +13,9 @@
  * right, the same categories become an inline accordion inside the panel.
  * Keyboard: Up/Down move, Right/Enter open a category, Left/Escape close it (Escape on the first
  * list closes the menu), Enter ticks an option; a click outside closes everything.
+ * T-702: the same menu also serves a single choice ("Uses Salesforce"): rows with `onSelect` have no
+ * second flyout, show a check mark on the current one and close the menu when chosen. Such a menu
+ * focuses the current (else first) row on opening, and also handles keys and outside clicks as an accordion.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -26,7 +29,11 @@ export type CascadeCategory = Readonly<{
   title: string;
   /** How many options are ticked; shown as a small count. */
   selectedCount: number;
-  content: ReactNode;
+  content?: ReactNode;
+  /** Makes the row a choice in a single-choice menu: chosen on click, with no second flyout. */
+  onSelect?: () => void;
+  /** The current choice (only for rows with `onSelect`). */
+  checked?: boolean;
 }>;
 
 /**
@@ -60,12 +67,15 @@ export default function FilterCascade({
   onToggleOpen,
   categories,
   bodyId,
+  highlighted = false,
 }: Readonly<{
   label: string;
   open: boolean;
   onToggleOpen: () => void;
   categories: readonly CascadeCategory[];
   bodyId: string;
+  /** Shows the trigger in the highlighted style, for a choice other than the default. */
+  highlighted?: boolean;
 }>) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [inline, setInline] = useState(false);
@@ -77,6 +87,9 @@ export default function FilterCascade({
   const itemRefs = useRef(new Map<string, HTMLButtonElement>());
 
   const active = categories.find((category) => category.id === activeId) ?? null;
+  const isChoiceMenu = categories.length > 0 && categories.every((category) => category.onSelect);
+  const startId = (categories.find((category) => category.checked) ?? categories[0])?.id;
+  const menuShown = inline || menuPos !== null;
 
   /** Measures where the flyouts go, and whether there is room for them at all. */
   const measure = useCallback(() => {
@@ -113,6 +126,11 @@ export default function FilterCascade({
     measure();
   }, [open, activeId, measure]);
 
+  // A choice menu starts on the current row (else the first), so the arrow keys work at once.
+  useEffect(() => {
+    if (open && menuShown && startId && isChoiceMenu) itemRefs.current.get(startId)?.focus();
+  }, [open, menuShown, startId, isChoiceMenu]);
+
   useEffect(() => {
     if (!open) return;
     // The flyouts are fixed, so they follow the trigger when the window or any scroller moves.
@@ -129,14 +147,20 @@ export default function FilterCascade({
     function onPointerDown(event: MouseEvent) {
       const target = event.target as Node;
       const inside = [triggerRef.current, menuRef.current, childRef.current].some((node) => node?.contains(target));
-      if (!inside && !inline) {
+      if (!inside && (!inline || isChoiceMenu)) {
         setActiveId(null);
         onToggleOpen();
+        // Focus returns to the button unless the click gave it to something else.
+        if (isChoiceMenu) {
+          setTimeout(() => {
+            if (document.activeElement === document.body) triggerRef.current?.focus();
+          });
+        }
       }
     }
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [open, inline, onToggleOpen]);
+  }, [open, inline, isChoiceMenu, onToggleOpen]);
 
   function closeMenu() {
     setActiveId(null);
@@ -157,14 +181,14 @@ export default function FilterCascade({
     });
   }
 
-  function onMenuKeyDown(event: KeyboardEvent<HTMLUListElement>) {
+  function onMenuKeyDown(event: KeyboardEvent<HTMLElement>) {
     const index = categories.findIndex((category) => category.id === document.activeElement?.getAttribute("data-cat"));
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
       const next = categories[(index + step + categories.length) % categories.length];
       if (next) focusItem(next.id);
-    } else if (event.key === "ArrowRight" && index >= 0) {
+    } else if (event.key === "ArrowRight" && index >= 0 && !categories[index].onSelect) {
       event.preventDefault();
       openChild(categories[index].id);
     } else if (event.key === "ArrowLeft" || event.key === "Escape") {
@@ -198,25 +222,54 @@ export default function FilterCascade({
     </svg>
   );
 
+  const check = (
+    <svg className={styles.cascadeChevron} width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 8.5l3 3 7-7" />
+    </svg>
+  );
+
+  /** The attributes and handlers that differ between a choice row and a category row. */
+  function rowProps(category: CascadeCategory) {
+    const { onSelect } = category;
+    if (onSelect) {
+      return {
+        role: inline ? undefined : "menuitemradio",
+        "aria-checked": inline ? undefined : category.checked === true,
+        "aria-pressed": inline ? category.checked === true : undefined,
+        onClick: () => {
+          onSelect();
+          closeMenu();
+        },
+      };
+    }
+    return {
+      role: inline ? undefined : "menuitem",
+      "aria-haspopup": inline ? undefined : ("true" as const),
+      "aria-expanded": activeId === category.id,
+      onMouseEnter: inline ? undefined : () => setActiveId(category.id),
+      onClick: () => (activeId === category.id && inline ? setActiveId(null) : openChild(category.id)),
+    };
+  }
+
   const items = categories.map((category) => (
     <li key={category.id} role="none">
       <button
         type="button"
-        role={inline ? undefined : "menuitem"}
         data-cat={category.id}
         ref={(node) => {
           if (node) itemRefs.current.set(category.id, node);
           else itemRefs.current.delete(category.id);
         }}
         className={`${styles.cascadeItem} ${activeId === category.id ? styles.cascadeItemActive : ""}`}
-        aria-haspopup={inline ? undefined : "true"}
-        aria-expanded={activeId === category.id}
-        onMouseEnter={inline ? undefined : () => setActiveId(category.id)}
-        onClick={() => (activeId === category.id && inline ? setActiveId(null) : openChild(category.id))}
+        {...rowProps(category)}
       >
         <span>{category.title}</span>
         {category.selectedCount > 0 && <span className={styles.cascadeCount}>{category.selectedCount}</span>}
-        <span className={inline && activeId === category.id ? styles.cascadeChevronDown : undefined}>{chevron}</span>
+        {category.onSelect ? (
+          category.checked && check
+        ) : (
+          <span className={inline && activeId === category.id ? styles.cascadeChevronDown : undefined}>{chevron}</span>
+        )}
       </button>
       {inline && activeId === category.id && (
         <div className={styles.cascadeInline} onKeyDown={onChildKeyDown}>
@@ -231,12 +284,16 @@ export default function FilterCascade({
       <button
         ref={triggerRef}
         type="button"
-        className={styles.cascadeTrigger}
+        className={`${styles.cascadeTrigger} ${highlighted ? styles.cascadeItemActive : ""}`}
+        data-highlighted={highlighted || undefined}
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={() => {
           setActiveId(null);
           onToggleOpen();
+        }}
+        onKeyDown={(event) => {
+          if (isChoiceMenu && open && event.key === "Escape") closeMenu();
         }}
       >
         <span>{label}</span>
@@ -244,7 +301,12 @@ export default function FilterCascade({
       </button>
 
       {open && inline && (
-        <ul id={bodyId} className={styles.cascadeAccordion}>
+        <ul
+          id={bodyId}
+          ref={isChoiceMenu ? menuRef : undefined}
+          className={styles.cascadeAccordion}
+          onKeyDown={isChoiceMenu ? onMenuKeyDown : undefined}
+        >
           {items}
         </ul>
       )}

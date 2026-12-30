@@ -20,6 +20,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import ActiveFilterChips from "@/components/search/ActiveFilterChips";
+import ColumnsButton from "@/components/search/ColumnsButton";
 import ExportButton from "@/components/search/ExportButton";
 import FilterPanel from "@/components/search/FilterPanel";
 import NlSearchBox from "@/components/search/NlSearchBox";
@@ -51,8 +52,10 @@ import { scaledBreakpoint } from "@/lib/app-zoom";
 import { listImportsImportsGet } from "@/lib/api/sdk.gen";
 import type { SortDirection, SortField } from "@/lib/api/types.gen";
 import { useCurrentUser } from "@/lib/auth-context";
+import { useLeadColumns } from "@/lib/search/use-columns";
 import { saveHandoff } from "@/lib/campaigns/handoff";
-import { EMPTY_FILTERS, setLeadStatus, type FilterSet, type LeadStatus } from "@/lib/search/filters";
+import { formatDateIST } from "@/lib/datetime";
+import { EMPTY_FILTERS, setLeadStatus, setSalesforce, type FilterSet, type LeadStatus } from "@/lib/search/filters";
 import {
   PAGE_SIZE,
   PAGE_SIZE_OPTIONS,
@@ -95,6 +98,7 @@ const ASSIGNED_STATUS_OPTIONS: readonly {
   { value: "pending", label: "Pending" },
 ];
 
+type FilterMenu = "filterBy" | "salesforce";
 type AssignmentNotice = Readonly<{ kind: "error" | "success"; text: string }>;
 type AssignableUsersStatus = "loading" | "ready" | "error";
 
@@ -133,10 +137,17 @@ function useIsWideScreen(): boolean {
   );
 }
 
-/** The filters a fresh page starts with: none, or just the status tab named in the address. */
+/** The address parameter that keeps the "Uses Salesforce" choice. */
+const SALESFORCE_QUERY_PARAM = "uses_salesforce";
+
+/** The filters a fresh page starts with: none, or those named in the address. */
 function startingFilters(params: Pick<URLSearchParams, "get">): FilterSet {
   const status = statusFromQuery(params.get(STATUS_QUERY_PARAM));
-  const base = status ? setLeadStatus(EMPTY_FILTERS, status) : EMPTY_FILTERS;
+  const salesforce = params.get(SALESFORCE_QUERY_PARAM);
+  const base = setSalesforce(
+    status ? setLeadStatus(EMPTY_FILTERS, status) : EMPTY_FILTERS,
+    salesforce === "true" || salesforce === "false" ? salesforce === "true" : null,
+  );
   const importId = params.get("import_id");
   if (!importId) return base;
   const outcome = params.get("outcome");
@@ -148,6 +159,8 @@ export default function SearchScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { id: currentUserId, email: currentUserEmail, role } = useCurrentUser();
+  // T-733: which table columns this user sees (saved in the browser under their user id).
+  const leadColumns = useLeadColumns(currentUserId);
   const currentUser = { id: currentUserId, email: currentUserEmail };
   // Only a rep creates campaigns, so only a rep sees "Add to campaign".
   const canAddToCampaign = role === "rep";
@@ -186,6 +199,8 @@ export default function SearchScreen() {
     const params = new URLSearchParams(searchParams.toString());
     if (importId) params.set("import_id", importId);
     else params.delete("import_id");
+    // Choosing an import starts from no filters, so the address must not keep this one.
+    params.delete(SALESFORCE_QUERY_PARAM);
     if (importId && !params.has("outcome")) params.set("outcome", "new");
     const next = { ...EMPTY_FILTERS, ...(importId ? { import_id: importId, import_outcome: params.get("outcome") ?? "new" } : {}) };
     setApplied(next);
@@ -200,7 +215,9 @@ export default function SearchScreen() {
   // boxes show the interpreted values.
   const [draftVersion, setDraftVersion] = useState(0);
   // The filter panel starts folded; it lives here so a remount (see the key below) keeps it open.
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  // "Filter by" or "Uses Salesforce": only one of these menus is open at a time (T-702).
+  const [openMenu, setOpenMenu] = useState<FilterMenu | null>(null);
+  const toggleMenu = (menu: FilterMenu) => setOpenMenu((current) => (current === menu ? null : menu));
   const [campaignError, setCampaignError] = useState<string | null>(null);
   const [assignableUsers, setAssignableUsers] = useState<AssignableUserResponse[]>([]);
   const [assignableUsersStatus, setAssignableUsersStatus] =
@@ -265,7 +282,7 @@ export default function SearchScreen() {
       aria-controls="leads-sidebar"
       onClick={() => {
         // Hiding keeps the panel mounted (its typed text and draft stay), but an open filter menu closes.
-        if (sidebarShown) setFiltersOpen(false);
+        if (sidebarShown) setOpenMenu(null);
         setSidebarChoice(!sidebarShown);
       }}
     >
@@ -387,11 +404,17 @@ export default function SearchScreen() {
     commitCampaignHandoff(null, total);
   }
 
-  /** Keeps the selected tab in the page address (?status=...) so refresh and Back keep it. */
-  function writeStatusToAddress(status: LeadStatus | null) {
+  /** Keeps the tab and "Uses Salesforce" in the page address so refresh and Back keep them. */
+  function writeFiltersToAddress(filters: FilterSet) {
     const url = new URL(window.location.href);
-    if (status) url.searchParams.set(STATUS_QUERY_PARAM, status);
-    else url.searchParams.delete(STATUS_QUERY_PARAM);
+    const values = [
+      [STATUS_QUERY_PARAM, filters.lead_status],
+      [SALESFORCE_QUERY_PARAM, filters.uses_salesforce],
+    ] as const;
+    for (const [name, value] of values) {
+      if (value === null || value === undefined) url.searchParams.delete(name);
+      else url.searchParams.set(name, String(value));
+    }
     window.history.replaceState(window.history.state, "", url);
   }
 
@@ -402,8 +425,21 @@ export default function SearchScreen() {
 
   /** Applies new filters: back to page 1 and drop the selection, which belonged to the old filters. */
   function applyFilters(next: FilterSet) {
-    writeStatusToAddress(next.lead_status ?? null);
     setDraft(next);
+    showResultsFor(next);
+  }
+
+  /** Applies "Uses Salesforce" at once, leaving the other unapplied choices in the draft. */
+  function applySalesforce(value: boolean | null) {
+    setDraft((current) => setSalesforce(current, value));
+    // Choosing what is already applied keeps the page and the selection.
+    if ((applied.uses_salesforce ?? null) === value) return;
+    showResultsFor(setSalesforce(applied, value));
+  }
+
+  /** Searches with these filters from page 1; the selection belonged to the old ones. */
+  function showResultsFor(next: FilterSet) {
+    writeFiltersToAddress(next);
     setApplied(next);
     setOffset(0);
     clearSelection();
@@ -630,10 +666,28 @@ export default function SearchScreen() {
     // The sentence box never changes the tab.
     applyFilters({ ...next, lead_status: applied.lead_status ?? null });
     setDraftVersion((version) => version + 1);
-    setFiltersOpen(true); // show the interpreted filters so the user can review them
+    setOpenMenu("filterBy"); // show the interpreted filters so the user can review them
   }
 
+  // The "Clear all filters" link above the table and the empty-state button: unchanged (T-749) —
+  // everything except the tab (lead status) goes, including Salesforce and the uploaded file.
   const clearAllFilters = () => applyFilters(setLeadStatus(EMPTY_FILTERS, applied.lead_status ?? null));
+
+  /**
+   * The panel's "Clear all" (T-749): clears only what is chosen under "Filter by", applied and not
+   * yet applied. The tab, the Salesforce choice and the uploaded file stay; the sentence box, the
+   * sort and the saved segments are not filters of this set and are not touched.
+   */
+  function clearFilterBy() {
+    const keep: FilterSet = {};
+    keep.lead_status = applied.lead_status ?? null;
+    if (applied.uses_salesforce !== undefined && applied.uses_salesforce !== null) keep.uses_salesforce = applied.uses_salesforce;
+    if (applied.import_id !== undefined) keep.import_id = applied.import_id;
+    if (applied.import_outcome !== undefined) keep.import_outcome = applied.import_outcome;
+    applyFilters(keep);
+    // Remounts the panel so half-typed revenue text goes too.
+    setDraftVersion((version) => version + 1);
+  }
 
   return (
     <section className={`${styles.page} fit-page`} data-fullwidth>
@@ -665,14 +719,17 @@ export default function SearchScreen() {
         <SelectionBar
           tabs={statusTabs}
           trailing={
-            !showingAssigned && (
-              <ExportButton
-                filters={applied}
-                sort={sort.field}
-                direction={sort.direction}
-                disabled={total === 0}
-              />
-            )
+            <>
+              <ColumnsButton visible={leadColumns.columns} onToggle={leadColumns.toggle} onReset={leadColumns.reset} />
+              {!showingAssigned && (
+                <ExportButton
+                  filters={applied}
+                  sort={sort.field}
+                  direction={sort.direction}
+                  disabled={total === 0}
+                />
+              )}
+            </>
           }
           leading={hideFiltersButton}
           filtersShown={sidebarShown}
@@ -731,7 +788,7 @@ export default function SearchScreen() {
                     <option value="">All imports</option>
                     {imports.map((item) => (
                       <option key={item.id} value={item.id}>
-                        {item.filename} ({new Date(item.created_at).toLocaleDateString()})
+                        {item.filename} ({formatDateIST(item.created_at)})
                         {item.imported != null ? ` — ${item.imported.toLocaleString()} new` : ""}
                       </option>
                     ))}
@@ -772,10 +829,13 @@ export default function SearchScreen() {
                   draft={draft}
                   options={options}
                   onChange={setDraft}
-                  open={filtersOpen}
-                  onToggleOpen={() => setFiltersOpen((current) => !current)}
+                  open={openMenu === "filterBy"}
+                  onToggleOpen={() => toggleMenu("filterBy")}
+                  salesforceOpen={openMenu === "salesforce"}
+                  onToggleSalesforce={() => toggleMenu("salesforce")}
                   onApply={applyFilters}
-                  onClear={clearAllFilters}
+                  onClear={clearFilterBy}
+                  onSalesforceChange={applySalesforce}
                 />
               </FilterSection>
 
@@ -849,6 +909,7 @@ export default function SearchScreen() {
               )}
               <ResultsTable
                 rows={rows}
+                visibleColumns={leadColumns.columns}
                 leadStatus={applied.lead_status ?? null}
                 currentUser={currentUser}
                 showOtherOwnerCue={!showingAssigned}

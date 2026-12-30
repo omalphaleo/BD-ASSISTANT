@@ -18,9 +18,13 @@ const LOGIN_PATH = "/login";
 
 /**
  * Signs the user out and navigates to the login page. `inMenu` styles it as a menu entry (user
- * menu and drawer) instead of a stand-alone button.
+ * menu and drawer) instead of a stand-alone button. `menuItem` (T-736) gives it the menuitem role,
+ * for a menu whose list has the menu role (the sidebar account flyout).
  */
-export default function LogoutButton({ inMenu = false }: Readonly<{ inMenu?: boolean }>) {
+export default function LogoutButton({
+  inMenu = false,
+  menuItem = false,
+}: Readonly<{ inMenu?: boolean; menuItem?: boolean }>) {
   const router = useRouter();
   const [failed, setFailed] = useState(false);
 
@@ -44,6 +48,7 @@ export default function LogoutButton({ inMenu = false }: Readonly<{ inMenu?: boo
     <>
       <button
         className={inMenu ? "nav-menu-action" : "button button-secondary"}
+        role={menuItem ? "menuitem" : undefined}
         type="button"
         onClick={handleLogout}
       >

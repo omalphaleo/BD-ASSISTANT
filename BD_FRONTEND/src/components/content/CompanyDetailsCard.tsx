@@ -9,13 +9,18 @@
  * the complete set with the version the GET returned (a stale version answers 409 and offers
  * a reload), shows the server's 422 message under the matching field and a small logo preview.
  * The role only decides the layout; the server enforces who may save and every value rule.
+ * T-742: under "Default job title" it says which title the signed-in user has in My Profile, and on
+ * the Email structures page a read-only "Your signature preview" card follows it.
  */
-import { useId, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useEffect, useId, useState, type FormEvent } from "react";
 
 import Notice, { type NoticeMessage } from "@/components/content/Notice";
+import SignaturePreviewCard from "@/components/content/SignaturePreviewCard";
 import TextField from "@/components/ui/TextField";
 import {
   getCompanyProfileContentCompanyProfileGet,
+  previewSignatureSignaturePreviewGet,
   updateCompanyProfileContentCompanyProfilePut,
   type CompanyProfileResponse,
 } from "@/lib/content/api";
@@ -58,7 +63,17 @@ function CompanyForm({
   profile,
   isAdmin,
   onReload,
-}: Readonly<{ profile: CompanyProfileResponse; isAdmin: boolean; onReload: () => void }>) {
+  onSaved,
+  ownJobTitle,
+}: Readonly<{
+  profile: CompanyProfileResponse;
+  isAdmin: boolean;
+  onReload: () => void;
+  /** Called after a save, so the signature preview is read again. */
+  onSaved: () => void;
+  /** The signed-in user's job title from My Profile; null while unknown, "" when empty. */
+  ownJobTitle: string | null;
+}>) {
   // The last saved details: the starting point for "what changed", replaced after each save.
   const [saved, setSaved] = useState(profile);
   const [draft, setDraft] = useState<CompanyDraft>(toCompanyDraft(profile));
@@ -83,6 +98,7 @@ function CompanyForm({
       setSaved(result.data);
       setDraft(toCompanyDraft(result.data));
       setNotice({ kind: "success", text: "Company details saved." });
+      onSaved();
       return;
     }
     const status = result.response?.status;
@@ -113,6 +129,26 @@ function CompanyForm({
               onChange={(event) => setDraft({ ...draft, [field.key]: event.target.value })}
             />
           );
+          if (field.key === "default_title") {
+            return (
+              <div key={field.key} className="company-title-row">
+                {box}
+                {ownJobTitle !== null && (
+                  <p className="field-hint">
+                    {ownJobTitle ? (
+                      <>
+                        Your job title: {ownJobTitle} (from <Link href="/profile">My Profile</Link>)
+                      </>
+                    ) : (
+                      <>
+                        You have not added a job title in <Link href="/profile">My Profile</Link>.
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
+            );
+          }
           if (field.key !== "logo_url") return box;
           // The preview sits beside the logo box once it holds an https address.
           return (
@@ -155,12 +191,26 @@ function CompanyForm({
 }
 
 /** Loads the company details and draws the card with its loading and error states. */
-export default function CompanyDetailsCard({ isAdmin }: Readonly<{ isAdmin: boolean }>) {
+export default function CompanyDetailsCard({
+  isAdmin,
+  withSignaturePreview = false,
+}: Readonly<{ isAdmin: boolean; withSignaturePreview?: boolean }>) {
   const { data, error, loading, reload } = useLoad(() =>
     getCompanyProfileContentCompanyProfileGet(),
   );
+  // The signature as the server builds it for the signed-in user; read again after a save and when
+  // the window gets focus again (for example back from My Profile).
+  const [signatureRound, setSignatureRound] = useState(0);
+  const signature = useLoad(() => previewSignatureSignaturePreviewGet(), String(signatureRound));
+  useEffect(() => {
+    const again = () => setSignatureRound((round) => round + 1);
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, []);
+  const ownJobTitle = signature.data ? (signature.data.own_job_title ?? "") : null;
   const headingId = useId();
   return (
+    <>
     <section className="card company-card" aria-labelledby={headingId}>
       <h2 id={headingId}>Company details</h2>
       <p className="muted">Used in the email signature. Changes apply to emails sent from now on.</p>
@@ -174,7 +224,17 @@ export default function CompanyDetailsCard({ isAdmin }: Readonly<{ isAdmin: bool
           </button>
         </p>
       )}
-      {!loading && data && <CompanyForm profile={data} isAdmin={isAdmin} onReload={reload} />}
+      {!loading && data && (
+        <CompanyForm
+          profile={data}
+          isAdmin={isAdmin}
+          onReload={reload}
+          onSaved={() => setSignatureRound((round) => round + 1)}
+          ownJobTitle={ownJobTitle}
+        />
+      )}
     </section>
+    {withSignaturePreview && <SignaturePreviewCard preview={signature.data} error={signature.error} />}
+    </>
   );
 }

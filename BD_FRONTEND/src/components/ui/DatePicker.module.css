@@ -1,0 +1,230 @@
+/*
+ * Styles of the shared DatePicker (T-725): the date field and the app's own calendar.
+ *
+ * Needed because the browser's calendar popup shrinks with the app zoom and cannot be resized. The
+ * calendar here is a normal element, so every size is written in real screen pixels with --u
+ * (the app zoom cancels out): 320px wide, 16px padding, 40 x 36px day cells, 36px buttons.
+ * Only existing colour tokens, fonts and the type scale are used.
+ */
+
+.wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.field {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.field .input {
+  width: calc(170 * var(--u));
+  padding-right: calc(44 * var(--u));
+}
+
+.iconButton {
+  position: absolute;
+  right: calc(4 * var(--u));
+  display: inline-grid;
+  place-items: center;
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+  padding: 0;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  background: var(--bg-hover);
+}
+
+.error {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1;
+  margin: calc(2 * var(--u)) 0 0;
+  font-size: var(--text-caption);
+  white-space: nowrap;
+  color: var(--danger);
+}
+
+/* The calendar: 4px under its field, above the cards. */
+.calendar {
+  position: absolute;
+  top: calc(100% + 4 * var(--u));
+  left: 0;
+  z-index: 60;
+  box-sizing: border-box;
+  width: calc(320 * var(--u));
+  padding: calc(16 * var(--u));
+  color: var(--text-primary);
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  border-radius: calc(8 * var(--u));
+  box-shadow: var(--shadow-md);
+  font-size: var(--text-body);
+}
+
+.alignRight {
+  right: 0;
+  left: auto;
+}
+
+.openUp {
+  top: auto;
+  bottom: calc(100% + 4 * var(--u));
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+  margin-bottom: calc(8 * var(--u));
+}
+
+.navButton,
+.titleButton,
+.footerButton,
+.monthButton {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.navButton {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+  padding: 0;
+  border-radius: var(--radius-control);
+}
+
+.titleButton {
+  flex: 1;
+  height: calc(36 * var(--u));
+  font-size: var(--text-body);
+  font-weight: 600;
+  border-radius: var(--radius-control);
+}
+
+.navButton:hover:not(:disabled),
+.titleButton:hover,
+.footerButton:hover:not(:disabled),
+.monthButton:hover {
+  background: var(--bg-hover);
+}
+
+.navButton:disabled,
+.footerButton:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.weekdays,
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, calc(40 * var(--u)));
+  justify-content: space-between;
+}
+
+.weekday {
+  display: grid;
+  place-items: center;
+  height: calc(32 * var(--u));
+  font-size: var(--text-small);
+  color: var(--text-secondary);
+}
+
+.day {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: calc(40 * var(--u));
+  height: calc(36 * var(--u));
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-body);
+  color: var(--text-primary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: calc(6 * var(--u));
+  cursor: pointer;
+}
+
+.day:hover:not([aria-disabled="true"]) {
+  background: var(--bg-hover);
+}
+
+.otherMonth {
+  color: var(--text-secondary);
+}
+
+.inRange {
+  background: var(--info-soft);
+  border-radius: 0;
+}
+
+.today {
+  border-color: var(--heading-bg);
+}
+
+.selected,
+.selected:hover:not([aria-disabled="true"]) {
+  font-weight: 700;
+  color: var(--heading-fg);
+  background: var(--heading-bg);
+  border-radius: calc(6 * var(--u));
+}
+
+.day[aria-disabled="true"] {
+  color: var(--text-disabled);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.months {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(8 * var(--u));
+}
+
+.monthButton {
+  height: calc(40 * var(--u));
+  font-size: var(--text-body);
+  border-radius: var(--radius-control);
+}
+
+.monthButton[aria-pressed="true"] {
+  font-weight: 700;
+  color: var(--heading-fg);
+  background: var(--heading-bg);
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: calc(8 * var(--u));
+}
+
+.footerButton {
+  min-height: calc(36 * var(--u));
+  padding: 0 calc(10 * var(--u));
+  font-size: var(--text-small);
+  border-radius: var(--radius-control);
+}
+
+.calendar :is(button):focus-visible,
+.field .input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}

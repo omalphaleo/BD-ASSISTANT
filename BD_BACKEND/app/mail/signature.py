@@ -20,8 +20,11 @@ LOGO_CELL_WIDTH_PX = 110
 # System fonts only, inline styles only: nothing is loaded from outside the email.
 _FONT_STACK = "-apple-system,'Segoe UI',Roboto,Arial,Helvetica,sans-serif"
 _TEXT_STYLE = f"font-family:{_FONT_STACK};font-size:14px;line-height:1.5;color:#111827"
+# T-745: the tagline is bold navy (no grey, no opacity); its capitals are real letters, see below.
+TAGLINE_COLOR = "#102D71"
 _TAGLINE_STYLE = (
-    f"margin:8px 0 0 0;font-family:{_FONT_STACK};font-size:12px;line-height:1.5;color:#6b7280"
+    f"margin:8px 0 0 0;font-family:{_FONT_STACK};font-size:12px;line-height:1.5;"
+    f"font-weight:700;color:{TAGLINE_COLOR}"
 )
 _LINK_STYLE = "color:#1d4ed8;text-decoration:none"
 _LINKEDIN_TRAILING_PATH = "/home"
@@ -34,16 +37,22 @@ class SignatureData:
     Attributes:
         rep_name: The sending rep's name (printed in bold; also how the renderer finds the
             signature paragraph of the stored body).
-        title_line: The bold second line, for example "Business Development Manager - Alphaleo".
+        role_line: The sender's job title and department on one line ("Business Analyst, Sales"),
+            built by `role_line_of`; empty leaves the line out (T-742).
+        phone: The sender's phone number; empty leaves the line out (T-742).
+        title_line: The bold company line, for example "Alphaleo".
         website: https address of the company site.
         linkedin_url: https address of the company's LinkedIn page.
         location: Plain text location.
-        tagline: Plain text tagline, shown in quotes under the signature.
+        tagline: Plain text tagline, shown in quotes under the signature in bold navy capitals
+            (the stored text is never changed; the capitals are made when the email is built).
         logo_url: https address of the logo image (HTML only; the text version has no logo).
     """
 
     rep_name: str
     title_line: str
+    role_line: str = ""
+    phone: str = ""
     website: str = ""
     linkedin_url: str = ""
     location: str = ""
@@ -74,6 +83,14 @@ class _Line:
 def _one_line(value: str) -> str:
     """Collapse whitespace so a value can never add a line break to the signature."""
     return " ".join(value.split())
+
+
+def role_line_of(job_title: str | None, department: str | None) -> str:
+    """The sender's job title and department on one line: "Business Analyst, Sales".
+
+    One of the two alone is shown without a comma; both empty gives "" (the line is left out).
+    """
+    return ", ".join(part for part in (_one_line(job_title or ""), _one_line(department or "")) if part)
 
 
 def _safe(validator: Callable[[str], str], value: str) -> str:
@@ -107,6 +124,11 @@ def _lines(data: SignatureData) -> list[_Line]:
     website = _safe(rules.validate_https_url, data.website)
     linkedin = _safe(rules.validate_linkedin_url, data.linkedin_url)
     lines = [_Line(_one_line(data.rep_name), bold=True)]
+    # T-742: the sender's own details come right under the name, then the company lines.
+    if _one_line(data.role_line):
+        lines.append(_Line(_one_line(data.role_line), bold=True))
+    if _one_line(data.phone):
+        lines.append(_Line(_one_line(data.phone)))
     if _one_line(data.title_line):
         lines.append(_Line(_one_line(data.title_line), bold=True))
     if website:
@@ -154,7 +176,9 @@ def build_signature(data: SignatureData) -> RenderedSignature:
     """
     lines = _lines(data)
     logo = _safe(rules.validate_logo_url, data.logo_url)
-    tagline = _one_line(data.tagline)
+    # T-745: capitals are made here, on the letters, because some mail apps ignore CSS
+    # text-transform; and before escaping, so "&" stays "&amp;" and never becomes "&AMP;".
+    tagline = _one_line(data.tagline).upper()
 
     cells: list[str] = []
     if logo:

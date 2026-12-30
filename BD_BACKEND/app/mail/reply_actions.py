@@ -36,6 +36,7 @@ from app.leads.models import (
 )
 from app.mail.bounces import cancel_pending_messages
 from app.mail.models import (
+    CONTINUES_SEQUENCE_CATEGORIES,
     BounceKind,
     BounceRecord,
     ClassificationMethod,
@@ -54,7 +55,6 @@ REPLY_RELABELED_EVENT: Final = "reply.relabeled"
 AUDIT_OBJECT_TYPE: Final = "reply_classification"
 # Out-of-office is the only category after which the sequence continues (D-093). "Other" is
 # listed too so that a person choosing it never triggers an action (T-675).
-_CONTINUES_SEQUENCE: Final = frozenset({ReplyCategory.OUT_OF_OFFICE, ReplyCategory.OTHER})
 # Categories a rep must label before the reply counts as understood (D-094).
 _NEEDS_ATTENTION: Final = frozenset({ReplyCategory.UNCLEAR, ReplyCategory.UNCLASSIFIED})
 # A rep picks one of the six real categories; the two fallbacks are only set by the app.
@@ -67,7 +67,7 @@ class InvalidManualLabelError(ValueError):
 
 def _stops_sequence(category: ReplyCategory) -> bool:
     """True for every category except out-of-office (D-093)."""
-    return category not in _CONTINUES_SEQUENCE
+    return category not in CONTINUES_SEQUENCE_CATEGORIES
 
 
 def _context(db: Session, inbound: InboundMessage) -> tuple[MailThread, Person, Campaign]:

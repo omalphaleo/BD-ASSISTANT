@@ -233,7 +233,9 @@ describe("ReplyDetail", () => {
     expect(dialog).toHaveTextContent("may stop the sequence");
     await userEvent.click(dialog.querySelector("footer button:last-child") as HTMLElement);
 
-    expect(await screen.findByText("Not now")).toBeInTheDocument();
+    // "Not now" is also an option in the label menu, and both the page header and the reply thread
+    // show a badge, so look for badges only.
+    expect(await screen.findAllByText("Not now", { selector: ".badge" })).not.toHaveLength(0);
     expect(mocks.label).toHaveBeenCalledWith({
       path: { reply_id: "r1" },
       body: { category: "not_now" },

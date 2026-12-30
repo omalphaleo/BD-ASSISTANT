@@ -40,7 +40,7 @@ from app.mail.rendering import (
     open_tracking_logo_url,
     reply_subject,
 )
-from app.mail.signature import SignatureData
+from app.mail.signature import SignatureData, role_line_of
 from app.mail.threads import (
     ThreadNotFoundError,
     conversation_id_of,
@@ -131,16 +131,23 @@ def sent_email_text(db: Session, message: OutreachMessage) -> tuple[str, str] | 
 
 
 def signature_data_for_owner(db: Session, owner: User) -> SignatureData:
-    """The plain values of the company signature for a campaign owner (T-523, T-527).
+    """The plain values of the signature for a sender: their own details plus the company's.
 
-    The one place that turns the owner and the admin-edited company details into signature data,
-    shared by sending (`_signature_data`) and the recipient preview (mail/draft_preview.py) so
-    the two cannot drift. Reads only: the company details are never seeded or written here.
+    The one place that turns the sender and the admin-edited company details into signature data,
+    shared by sending (`_signature_data`), the recipient preview (mail/draft_preview.py) and the
+    "Your signature preview" card (mail/signature_api.py), so they cannot drift (T-523, T-527,
+    T-742). `owner` is the person whose name is signed (the campaign owner), never a reviewer or
+    approver. Their job title comes from My Profile, else the company's default title (else the
+    line is left out); department and phone come from My Profile. Read at send time, so a profile
+    change reaches every email not sent yet, approved and scheduled ones included, and a sent
+    email never changes. Reads only: nothing is seeded or written here.
     """
     profile = read_company_profile(db)
     return SignatureData(
         rep_name=rep_display_name(owner),
-        title_line=signature_title_line(profile.default_title, SIGNATURE_COMPANY_LINE),
+        role_line=role_line_of(owner.job_title or profile.default_title, owner.department),
+        phone=owner.phone or "",
+        title_line=signature_title_line(None, SIGNATURE_COMPANY_LINE),
         website=profile.website,
         linkedin_url=profile.linkedin_url,
         location=profile.location,

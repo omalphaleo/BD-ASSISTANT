@@ -30,8 +30,8 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const REP: UserResponse = { id: "1", email: "rep@example.test", role: "rep", must_change_password: false };
-const ADMIN: UserResponse = { id: "2", email: "admin@example.test", role: "admin", must_change_password: false };
+const REP: UserResponse = { id: "1", email: "rep@example.test", role: "rep", must_change_password: false, time_zone: "Asia/Kolkata", date_format: "d_mon_yyyy" };
+const ADMIN: UserResponse = { id: "2", email: "admin@example.test", role: "admin", must_change_password: false, time_zone: "Asia/Kolkata", date_format: "d_mon_yyyy" };
 
 function shellTree(user: UserResponse) {
   return (

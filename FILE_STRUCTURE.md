@@ -260,8 +260,41 @@ Names inside `BD_BACKEND/app/` and `BD_FRONTEND/src/` are proposals from the pla
 - `BD_BACKEND/app/mail/assets/alphaleo-logo.png` (exists, T-628): backend copy of the frontend brand logo, served by the tracked-logo route.
 - `BD_BACKEND/app/mail/unsubscribe_inbox.py` (exists, T-676): shows a D-080 unsubscribe email in the Inbox.
 - `BD_BACKEND/tests/test_mail_unsubscribe_inbox.py` (exists, T-676): its tests.
+- `BD_BACKEND/app/notifications/dashboard_leads.py` (exists, T-691): lead status per campaign and the dashboard drill-down.
+- `BD_BACKEND/tests/test_dashboard_lead_status.py`, `tests/matrix_routes_dashboard.py` (exist, T-691): its tests and the new routes' permissions.
+- `BD_FRONTEND/src/components/dashboard/{StatusDonut,CampaignPerformance,CampaignDetails,CampaignLeads,LeadSteps}.tsx` (exist, T-691): donut, campaign bars, campaign panel, lead list and lead emails.
+- `BD_FRONTEND/src/components/dashboard/IndustryEmails.tsx` (exists, T-707): sent emails per lead industry as bars.
+- `BD_BACKEND/app/notifications/dashboard_sizes.py` (exists, T-713): leads emailed and replied per company size.
+- `BD_BACKEND/app/notifications/dashboard_range.py` (exists, T-719): the dashboard's one date range filter.
+- `BD_FRONTEND/src/components/dashboard/DateRangeFields.tsx` (exists, T-719): From, To and All time.
+- `BD_FRONTEND/src/components/dashboard/CompanySizes.tsx` (exists, T-713): the Company Size Performance card.
+- `BD_BACKEND/app/notifications/dashboard_funnel.py` (exists, T-712): leads at each funnel stage.
+- `BD_FRONTEND/src/components/dashboard/LeadFunnel.tsx` (exists, T-712): the Lead Progress Funnel card.
+- `BD_FRONTEND/src/components/dashboard/EmailActivity.tsx` (exists, T-711, T-714, T-716): sent, failed and replies per day, 7-day week, month or year as SVG lines.
+- `BD_FRONTEND/src/lib/dashboard/use-unit-width.ts` (exists, T-711): an element's width in `--u` pixels.
 - `BD_BACKEND/migrations/versions/0052_reply_handling_choice.py` (exists, T-675): how a reply was handled, the AI's original result and the `other` result.
 - `BD_BACKEND/app/core/stored_files.py`, `migrations/versions/0053_stored_files.py`, `tests/test_database_storage.py` (exist, T-742): uploaded file bytes kept in the `stored_files` table so the API and worker need no shared disk.
 - `BD_BACKEND/tests/test_mail_reply_handling.py` (exists, T-675): tests of "Handle by AI" and "Handle manually".
 - `BD_FRONTEND/src/components/replies/HandleReplyDialog.tsx` (exists, T-675): the "Mark handled" dialog.
 - `BD_BACKEND/app/mail/open_tracking.py`, `open_tracking_api.py` (exist, T-629): open tracking option A: `classify_client`, `record_open`, and the public `GET /t/o/{token}.png` route; `rendering.py` gains the HMAC token helpers; `migrations/versions/0050_outreach_message_opens.py` creates `outreach_message_opens`; `tests/test_open_tracking.py`, `tests/matrix_routes_open_tracking.py` (the public route in the permission matrix).
+- `BD_BACKEND/app/notifications/dashboard_leads.py` (exists, T-691): lead status per campaign and the dashboard drill-down.
+- `BD_BACKEND/tests/test_dashboard_lead_status.py`, `tests/matrix_routes_dashboard.py` (exist, T-691): its tests and the new routes' permissions.
+- `BD_FRONTEND/src/components/dashboard/{StatusDonut,CampaignPerformance,CampaignDetails,CampaignLeads,LeadSteps}.tsx` (exist, T-691): donut, campaign bars, campaign panel, lead list and lead emails.
+- `BD_FRONTEND/src/components/dashboard/{TodoChips,ReplyCategories}.tsx` (exist, T-695): the "To do now" chips and replies by category.
+- `BD_FRONTEND/src/components/dashboard/ReplyPlaceholder.tsx` (exists, T-705): the card shown until a reply category is chosen.
+- `BD_BACKEND/app/notifications/dashboard_replies.py`, `tests/test_dashboard_replies.py` (exist, T-697): reply counts per category and the list behind a bar.
+- `BD_FRONTEND/src/components/dashboard/ReplyPanel.tsx` (exists, T-697): the replies of one category.
+- `BD_BACKEND/migrations/versions/0054_user_profile_preferences.py` (exists, T-720): My Profile fields, last login, display preferences and the three alert switches on `users`.
+- `BD_BACKEND/app/core/profile_services.py`, `BD_BACKEND/app/notifications/alert_preferences.py`, `BD_BACKEND/tests/test_my_profile.py` (exist, T-720): own profile and preference saves; which alert type belongs to which switch; their tests.
+- `BD_FRONTEND/src/components/profile/{ProfileScreen,ProfileSummaryCard,PersonalDetailsCard,AccountSecurityCard,PasswordField,PreferencesCard}.tsx`, `profile.module.css`, `BD_FRONTEND/src/lib/profile/{api,profile,display,flash}.ts`, `BD_FRONTEND/tests/unit/{ProfileScreen,profile-helpers}.test.tsx` (exist, T-720): the My Profile page, its rules and tests; `src/app/(app)/profile/page.tsx` now renders it.
+- `BD_FRONTEND/src/components/ui/DatePicker.tsx`, `DatePicker.module.css`, `BD_FRONTEND/src/lib/ui/calendar.ts`, `BD_FRONTEND/tests/unit/{DatePicker,calendar-helpers}.test.tsx` (exist, T-725): the shared date field with the app's own calendar, its plain-date helpers and tests; used by `components/dashboard/DateRangeFields.tsx`.
+- `BD_FRONTEND/src/components/dashboard/RangeEmpty.tsx` (exists, T-731): the centred "No ... <dates>" sentence with a "Show all time" button for an empty dated card.
+- `BD_FRONTEND/src/lib/search/{columns,use-columns}.ts`, `BD_FRONTEND/src/components/search/{ColumnsButton,TechnologyCell}.tsx`, `BD_FRONTEND/tests/unit/lead-columns.test.tsx` (exist, T-733): the Leads table's column list, per-user saved choice, the Columns button and the Technology cell, with tests.
+- `BD_FRONTEND/tests/unit/account-flyout.test.tsx` (exists, T-736): tests of the sidebar account menu flyout (`NavDropdown` with `flyout`).
+- `BD_BACKEND/app/notifications/dashboard_progress.py`, `BD_FRONTEND/src/components/dashboard/{EmailProgressDots,EmailProgress}.tsx` (exist, T-738): the email state of each lead's sequence, the campaign's progress counts, and their two Dashboard components.
+- `BD_FRONTEND/src/components/replies/CategoryBadge.tsx`, `BD_FRONTEND/tests/unit/reply-category-colour.test.tsx` (exist, T-741): the category badge with its icon and the tests of the category-to-colour rule.
+- `BD_BACKEND/app/mail/signature_api.py`, `BD_BACKEND/tests/test_signature_profile.py`, `BD_FRONTEND/src/components/content/SignaturePreviewCard.tsx` (exist, T-742): the "Your signature preview" route, its card, and the tests of the profile-based signature.
+- `BD_FRONTEND/src/components/search/SegmentMenu.tsx` (exists, T-743): the saved segment "..." menu, a portalled right-hand flyout.
+- `BD_FRONTEND/src/lib/brand.ts` (exists, T-744): the shared product-name constant.
+- `BD_FRONTEND/src/lib/dashboard/return-scroll.ts`, `BD_FRONTEND/tests/unit/DashboardReplyLinks.test.tsx` (exist, T-751): scroll memory for coming back from a reply, and the tests of the reply links.
+- `BD_FRONTEND/src/lib/login/loginAnimation.ts`, `BD_FRONTEND/src/components/login/LoginAnimation.tsx` (exist, T-752): the login page's envelope-to-plane animation and its host.

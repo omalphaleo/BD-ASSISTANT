@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { loginAuthLoginPost } from "@/lib/api-client";
+import { PRODUCT_NAME } from "@/lib/brand";
 import {
   ArrowRightIcon,
   EyeIcon,
@@ -88,7 +89,7 @@ export default function LoginForm() {
       <h2 className={styles.title}>
         Welcome Back <span aria-hidden="true">👋</span>
       </h2>
-      <p className={styles.subtitle}>Sign in to your Alphaleo BD account</p>
+      <p className={styles.subtitle}>Sign in to your {PRODUCT_NAME} account</p>
       <label className={styles.label} htmlFor="login-email">
         Email
       </label>

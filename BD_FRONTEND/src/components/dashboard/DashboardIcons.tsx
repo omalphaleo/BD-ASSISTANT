@@ -1,65 +1,59 @@
 /**
- * The small line icons of the Dashboard page (KPI cards and the Refresh button).
+ * The small line icons of the Dashboard page (cards, reply categories, Refresh and Back).
  *
  * Needed because the shared NavIcons only cover navigation pages; the Dashboard cards each carry a
  * soft-tinted icon. They are decorative (aria-hidden) and take their colour from `currentColor`,
- * so the tint comes from the page's tokens. Used by Dashboard.tsx only. Every KPI key the
+ * so the tint comes from the page's tokens. Every KPI key the
 dashboard figures can return needs an entry here (a missing one draws an empty circle).
  */
 import type { ReactNode } from "react";
 
-/** The icon keys, one per KPI card plus the Refresh button. */
+import type { ReplyCategory } from "@/lib/dashboard/api";
+
+/** The icon keys: one per card and reply category, plus buttons and links. */
 export type DashboardIconKey =
-  | "sent_today"
-  | "sent_last_7_days"
-  | "leads_awaiting_review"
-  | "failed_sends"
-  | "follow_ups_past_due"
-  | "replies_awaiting_handling"
-  | "unclear_replies"
-  | "missed_reply_follow_ups"
-  | "refresh";
+  | "total_campaigns"
+  | "total_leads"
+  | "emails_sent"
+  | "replies_received"
+  | "follow_ups_due"
+  | "refresh"
+  | "back"
+  | "external"
+  | ReplyCategory;
 
 const PATHS: Record<DashboardIconKey, ReactNode> = {
-  sent_today: (
+  total_campaigns: <path d="M4 10v4h3l8 5V5L7 10H4Zm14-1a4 4 0 0 1 0 6" />,
+  total_leads: (
+    <>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M3 20a6 6 0 0 1 12 0M16 5a3.5 3.5 0 0 1 0 7M18 15a6 6 0 0 1 3 5" />
+    </>
+  ),
+  emails_sent: (
     <>
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="m3.5 7 8.5 6 8.5-6" />
     </>
   ),
-  sent_last_7_days: (
+  replies_received: <path d="m5 12.5 4.5 4.5L19 7" />,
+  follow_ups_due: (
     <>
       <rect x="3.5" y="5" width="17" height="15" rx="2" />
       <path d="M3.5 10h17M8 3v4M16 3v4" />
     </>
   ),
-  leads_awaiting_review: (
-    <>
-      <rect x="5" y="4.5" width="14" height="16" rx="2" />
-      <path d="M9 4.5h6v2H9zM9 13l2 2 4-4" />
-    </>
-  ),
-  failed_sends: <path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z" />,
-  follow_ups_past_due: (
-    <>
-      <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5" />
-      <path d="M3.5 4v4.5H8M12 8v4.5l3 2" />
-    </>
-  ),
-  // T-652: the three reply cards (they had no entry, so their circle was empty).
-  replies_awaiting_handling: <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v3" />,
-  unclear_replies: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01" />
-    </>
-  ),
-  missed_reply_follow_ups: (
-    <>
-      <circle cx="11" cy="13" r="8" />
-      <path d="M11 9v4l2.5 1.5M19 3v4M19 9.5h.01" />
-    </>
-  ),
+  back: <path d="M20 12H4m8-8-8 8 8 8" />,
+  external: <path d="M14 4h6v6m0-6-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
+  interested: <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8Z" />,
+  not_now: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v5l3 2" />,
+  not_interested: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM9 9l6 6m0-6-6 6" />,
+  out_of_office: <path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v12A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-12A1.5 1.5 0 0 1 5 5Zm-1.5 5h17M8 3v4m8-4v4" />,
+  wrong_person: <path d="M9 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM3 20a6 6 0 0 1 12 0m1-12 5 5m0-5-5 5" />,
+  unsubscribe: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM5.6 5.6l12.8 12.8" />,
+  unclear: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7m0 3v.1" />,
+  unclassified: <path d="M4 4h8l8 8-8 8-8-8Zm4 4v.1" />,
+  other: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12h.1m3.9 0h.1m3.9 0h.1" />,
   refresh: (
     <>
       <path d="M20 11a8 8 0 0 0-14.3-4.5L4 8.5M4 4v4.5h4.5" />

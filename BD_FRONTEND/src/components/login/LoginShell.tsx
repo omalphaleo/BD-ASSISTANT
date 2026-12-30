@@ -8,14 +8,16 @@
  */
 import type { ReactNode } from "react";
 
+import { PRODUCT_NAME } from "@/lib/brand";
+
 import {
   BarChartIcon,
   BoltIcon,
   BrandMark,
   MailIcon,
-  PaperPlaneIllustration,
   ShieldCheckIcon,
 } from "./LoginIcons";
+import LoginAnimation from "./LoginAnimation";
 import styles from "./login.module.css";
 
 const FEATURES = [
@@ -50,10 +52,10 @@ export default function LoginShell({ children }: Readonly<{ children: ReactNode 
     <main className={styles.page}>
       <Background />
       <div className={styles.layout}>
-        <section className={styles.hero} aria-label="About Alphaleo BD">
+        <section className={styles.hero} aria-label={`About ${PRODUCT_NAME}`}>
           <div className={styles.brand}>
             <BrandMark />
-            <span className={styles.brandName}>Alphaleo BD</span>
+            <span className={styles.brandName}>{PRODUCT_NAME}</span>
           </div>
           <h1 className={styles.headline}>
             <span>Smarter Outreach.</span>
@@ -62,7 +64,7 @@ export default function LoginShell({ children }: Readonly<{ children: ReactNode 
           <p className={styles.lead}>
             Automate, personalize and grow
             <br />
-            your business with Alphaleo.
+            your business with {PRODUCT_NAME}.
           </p>
           <ul className={styles.features}>
             {FEATURES.map((feature) => (
@@ -72,9 +74,8 @@ export default function LoginShell({ children }: Readonly<{ children: ReactNode 
               </li>
             ))}
           </ul>
-          <div className={styles.plane}>
-            <PaperPlaneIllustration />
-          </div>
+          {/* T-752: the host of the animation (replaces the static plane); same space as before. */}
+          <LoginAnimation />
         </section>
         <div className={styles.cardColumn}>{children}</div>
       </div>
@@ -82,7 +83,7 @@ export default function LoginShell({ children }: Readonly<{ children: ReactNode 
         <ShieldCheckIcon size={20} />
         <span>Secure &amp; Trusted</span>
         <span className={styles.footerDivider} aria-hidden="true" />
-        <span>Powered by Alphaleo BD</span>
+        <span>Powered by {PRODUCT_NAME}</span>
       </footer>
     </main>
   );

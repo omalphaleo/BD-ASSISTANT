@@ -17,12 +17,6 @@ const WARNINGS: Record<string, string> = {
   not_a_date: "Not a date",
 };
 
-const ORIGINS: Record<string, string> = {
-  saved: "Saved",
-  profile: "Profile",
-  builtin: "Built-in",
-  unmapped: "Not mapped",
-};
 
 /** Readable text for a blocking-issue code. */
 export function blockingIssueText(code: string): string {
@@ -32,9 +26,4 @@ export function blockingIssueText(code: string): string {
 /** Readable text for a cell-warning code. */
 export function warningText(code: string): string {
   return WARNINGS[code] ?? code;
-}
-
-/** Readable label for where a mapping suggestion came from. */
-export function originText(origin: string): string {
-  return ORIGINS[origin] ?? origin;
 }

@@ -46,7 +46,7 @@ def test_text_signature_has_one_item_per_line_with_full_urls_and_no_logo() -> No
         "Website: https://alphaleo.tech/",
         "LinkedIn: https://www.linkedin.com/company/alphaleo/home/",
         "Hyderabad, Telangana",
-        '"Salesforce, done right"',
+        '"SALESFORCE, DONE RIGHT"',
     ]
     assert "png" not in text
 
@@ -70,7 +70,7 @@ def test_html_signature_has_a_logo_cell_and_a_details_cell() -> None:
     assert 'href="https://www.linkedin.com/company/alphaleo/home/"' in html
     assert ">linkedin.com/company/alphaleo</a>" in html
     assert "Hyderabad, Telangana" in html
-    assert "&quot;Salesforce, done right&quot;" in html
+    assert "&quot;SALESFORCE, DONE RIGHT&quot;" in html
 
 
 def test_html_signature_uses_only_inline_styles_and_one_image() -> None:
@@ -239,3 +239,36 @@ def test_build_email_passes_the_signature_to_both_bodies() -> None:
 def test_default_company_location_is_hyderabad_telangana() -> None:
     """The seeded default location, used until an admin saves, is "Hyderabad, Telangana"."""
     assert DEFAULT_COMPANY_PROFILE.location == "Hyderabad, Telangana"
+
+
+def test_tagline_is_made_capital_bold_and_navy_but_the_input_is_kept() -> None:
+    """Lower-case input: HTML and text show capitals; bold 700 navy inline style, no grey."""
+    data = SignatureData(rep_name="Sam Rivera", title_line="Alphaleo", tagline="alphaleo is a salesforce partner")
+
+    built = build_signature(data)
+
+    assert data.tagline == "alphaleo is a salesforce partner"
+    assert "&quot;ALPHALEO IS A SALESFORCE PARTNER&quot;" in built.html
+    assert built.text.splitlines()[-1] == '"ALPHALEO IS A SALESFORCE PARTNER"'
+    assert "font-weight:700;color:#102D71" in built.html
+    assert "#6b7280" not in built.html and "opacity" not in built.html
+    assert "text-transform" not in built.html  # real capitals, not CSS
+
+
+def test_tagline_ampersand_is_capitalised_before_escaping() -> None:
+    """"sales & crm" becomes SALES &amp; CRM in HTML (never &AMP;) and SALES & CRM in text."""
+    data = SignatureData(rep_name="Sam Rivera", title_line="Alphaleo", tagline="sales & crm <b>")
+
+    built = build_signature(data)
+
+    assert "SALES &amp; CRM &lt;B&gt;" in built.html and "&AMP;" not in built.html
+    assert built.text.splitlines()[-1] == '"SALES & CRM <B>"'
+
+
+def test_empty_tagline_leaves_the_line_out() -> None:
+    """No tagline: no paragraph with the navy style and no quote marks in either version."""
+    built = build_signature(SignatureData(rep_name="Sam Rivera", title_line="Alphaleo", tagline="  "))
+
+    assert "#102D71" not in built.html and "&quot;" not in built.html
+    assert '"' not in built.text
+

@@ -38,6 +38,8 @@ import {
 } from "@/lib/search/format";
 import { NOT_STARTED_LABEL } from "@/lib/campaigns/campaigns";
 import type { LeadStatus } from "@/lib/search/filters";
+import { DEFAULT_COLUMNS, type ColumnId } from "@/lib/search/columns";
+import TechnologyCell from "@/components/search/TechnologyCell";
 import { isPageSelected, isSelected, type Selection } from "@/lib/search/selection";
 import { isOwnedByAnotherRep, type UserIdentity } from "@/lib/search/ownership";
 
@@ -154,6 +156,15 @@ function ActiveCampaignCell({
  * that does not fit ends in an ellipsis with the full value in a tooltip.
  */
 const WIDTHS = {
+  industry: "276px", // T-733: the columns the user can add or remove with the Columns button
+  companySize: "200px",
+  technology: "330px",
+  seniority: "200px",
+  country: "220px",
+  state: "220px",
+  city: "220px",
+  fundingStage: "240px",
+  annualRevenue: "240px",
   check: "87px",
   name: "322px",
   title: "380px",
@@ -166,6 +177,12 @@ const WIDTHS = {
   campaign: "391px",
   action: "190px",
 } as const;
+
+/** A stored text, or "—" when it is empty or the stored placeholder "Unknown". */
+function valueOrDash(value: string | null | undefined): string {
+  const text = value?.trim();
+  return !text || text.toLowerCase() === "unknown" ? EMPTY_CELL : text;
+}
 
 /** Renders the header and one row per lead, including Done/Pending in the Assigned view. */
 export default function ResultsTable({
@@ -181,7 +198,10 @@ export default function ResultsTable({
   showOtherOwnerCue = false,
   leadStatus = null,
   pagination,
+  visibleColumns = DEFAULT_COLUMNS,
 }: Readonly<{
+  /** The columns the user chose with the Columns button (Select, Name and Action always show). */
+  visibleColumns?: readonly ColumnId[];
   /** The chosen "Lead status" filter; "running_campaign" makes the Active campaign column name it. */
   leadStatus?: LeadStatus | null;
   /** Content shown instead of the rows when `rows` is empty (the "no leads" message). */
@@ -255,6 +275,19 @@ export default function ResultsTable({
     },
     textColumn("title", "Title", WIDTHS.title, (row) => row.title ?? EMPTY_CELL, true),
     textColumn("company", "Company", WIDTHS.company, (row) => row.company?.name ?? EMPTY_CELL, true),
+    // Not sortable: the server cannot order by these (SortField has name, company, title,
+    // last_contacted_at and created_at only), so their headers have no sort icon.
+    textColumn("industry", "Industry", WIDTHS.industry, (row) => valueOrDash(row.company?.industry)),
+    textColumn("company_size", "Company size", WIDTHS.companySize, (row) =>
+      row.company?.employee_count == null ? EMPTY_CELL : row.company.employee_count.toLocaleString("en-US"),
+    ),
+    {
+      key: "technology",
+      header: "Technology",
+      width: WIDTHS.technology,
+      grow: true,
+      cell: (row) => <TechnologyCell technologies={row.company?.technologies ?? []} />,
+    },
     textColumn("location", "Location", WIDTHS.location, (row) => displayLocation(row)),
     textColumn("email", "Email", WIDTHS.email, (row) => row.primary_email?.address ?? EMPTY_CELL),
     {
@@ -310,6 +343,14 @@ export default function ResultsTable({
       width: WIDTHS.campaign,
       cell: (row) => <ActiveCampaignCell row={row} showRunning={leadStatus === "running_campaign"} />,
     },
+    textColumn("seniority", "Seniority", WIDTHS.seniority, (row) => valueOrDash(row.seniority)),
+    textColumn("country", "Country", WIDTHS.country, (row) => valueOrDash(row.country ?? row.company?.hq_country)),
+    textColumn("state", "State", WIDTHS.state, (row) => valueOrDash(row.state ?? row.company?.hq_state)),
+    textColumn("city", "City", WIDTHS.city, (row) => valueOrDash(row.city ?? row.company?.hq_city)),
+    textColumn("funding_stage", "Funding stage", WIDTHS.fundingStage, (row) => valueOrDash(row.company?.funding_stage)),
+    textColumn("annual_revenue", "Annual revenue", WIDTHS.annualRevenue, (row) =>
+      row.company?.annual_revenue == null ? EMPTY_CELL : row.company.annual_revenue.toLocaleString("en-US"),
+    ),
     {
       // Eye icon: opens the same lead page as the Name link (no row menu).
       key: "action",
@@ -342,11 +383,16 @@ export default function ResultsTable({
     },
   ];
 
+  // Select, Name and Action are always shown; the rest follow the user's choice (hiding a column
+  // changes nothing else: filters, the selection and the export do not read it).
+  const shown = new Set<string>(visibleColumns);
+  const visible = columns.filter((column) => ["select", "name", "action"].includes(column.key) || shown.has(column.key));
+
   return (
     <div className={styles.tableCard}>
       <DataTable
         caption="Leads matching the filters"
-        columns={columns}
+        columns={visible}
         rows={rows}
         rowId={(row) => row.person_id}
         rowClassName={(row) => rowClass(row, isSelected(selection, row.person_id))}

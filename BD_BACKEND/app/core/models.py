@@ -5,7 +5,8 @@ and coordination tables later milestones build on. Alembic reads these tables th
 Base.metadata (migrations/env.py); migrations 0002 (users), 0003 (sessions) and 0005
 (settings, clock_offsets, job_locks) create the same schema; migration 0039 adds the A7
 onboarding columns to users (must_change_password, temp_password_expires_at, invited_by_id) and
-0040 adds users.name.
+0040 adds users.name, and 0054 adds the My Profile columns (phone, job title, department,
+last login, time zone, date format, three bell-alert switches).
 Setting, ClockOffset and JobLock are tables only in M1 task A2: no service reads or writes them
 yet (decision record 0002).
 """
@@ -34,6 +35,15 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.clock import now
 from app.db import Base
+
+
+# My Profile limits and defaults (T-720); core.schemas validates against the same numbers.
+PHONE_MAX_LENGTH = 32
+PROFILE_TEXT_MAX_LENGTH = 100
+DEFAULT_TIME_ZONE = "Asia/Kolkata"
+# "28 Dec 2026", the app's original style; the other values are DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD.
+DEFAULT_DATE_FORMAT = "d_mon_yyyy"
+DATE_FORMATS = ("d_mon_yyyy", "dd_mm_yyyy", "mm_dd_yyyy", "yyyy_mm_dd")
 
 
 class UserRole(enum.StrEnum):
@@ -79,6 +89,34 @@ class User(Base):
         ForeignKey("users.id", ondelete="SET NULL", name="fk_users_invited_by_id_users"),
         nullable=True,
     )
+    # My Profile (migration 0054, T-720). All optional so existing users keep working; the
+    # profile API validates them (phone shape, 100-character limits) and the screen shows
+    # "Not added" for an empty one.
+    phone: Mapped[str | None] = mapped_column(String(PHONE_MAX_LENGTH), nullable=True)
+    job_title: Mapped[str | None] = mapped_column(String(PROFILE_TEXT_MAX_LENGTH), nullable=True)
+    department: Mapped[str | None] = mapped_column(String(PROFILE_TEXT_MAX_LENGTH), nullable=True)
+    # Set on every successful login from migration 0054 on; NULL until the user next signs in
+    # ("Not recorded yet"). Never guessed from older audit rows.
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Display preferences, used only to show dates and times; stored values stay UTC and the
+    # sending schedule never reads them.
+    time_zone: Mapped[str] = mapped_column(
+        String(64), nullable=False, default=DEFAULT_TIME_ZONE, server_default=DEFAULT_TIME_ZONE
+    )
+    date_format: Mapped[str] = mapped_column(
+        String(16), nullable=False, default=DEFAULT_DATE_FORMAT, server_default=DEFAULT_DATE_FORMAT
+    )
+    # Bell alert switches (all on by default). notifications.services.notify() reads them; they
+    # never affect old alerts, the always-sent unsubscribe alert, or the emails.
+    notify_approval_requests: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    notify_send_failures: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    notify_system: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
     # Time comes only from core.clock.now(), so no server-side defaults.
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=now
@@ -98,6 +136,10 @@ class User(Base):
             name="ck_users_temp_expiry_needs_pending_change",
         ),
         Index("ix_users_invited_by_id", "invited_by_id"),
+        CheckConstraint(
+            "date_format IN ('d_mon_yyyy', 'dd_mm_yyyy', 'mm_dd_yyyy', 'yyyy_mm_dd')",
+            name="ck_users_date_format_valid",
+        ),
     )
 
 

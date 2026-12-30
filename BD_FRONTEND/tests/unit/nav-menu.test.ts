@@ -32,7 +32,7 @@ describe("buildNavModel", () => {
       { label: "Email Settings", path: "/content/voice" },
       { label: "Configuration", path: "/admin" },
     ]);
-    expect(paths(model.userMenu)).toEqual(["/mailboxes", "/profile"]);
+    expect(paths(model.userMenu)).toEqual(["/profile"]);
   });
 
 
@@ -51,5 +51,14 @@ describe("buildNavModel", () => {
     expect(activeNavPath(items, "/users")).toBe("/admin");
     expect(activeNavPath(items, "/dev-testing/test-clock")).toBe("/dev-testing");
     expect(activeNavPath(items, "/opt-outs")).toBe("/opt-outs");
+  });
+
+  it.each(["rep", "admin"] as const)("%s: the account menu holds only My profile, never My mailboxes (T-730)", (role) => {
+    const model = buildNavModel(role);
+
+    expect(model.userMenu.map((item) => item.label)).toEqual(["My profile"]);
+    expect(model.userMenu.some((item) => item.path === "/mailboxes")).toBe(false);
+    // The page itself still exists for the same roles, so its address keeps a highlight.
+    expect(model.allItems.some((item) => item.path === "/mailboxes")).toBe(true);
   });
 });

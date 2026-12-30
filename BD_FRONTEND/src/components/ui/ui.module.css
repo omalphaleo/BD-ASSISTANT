@@ -54,12 +54,24 @@
   height: calc(16 * var(--u));
 }
 
-/* One primary action per view: solid teal. */
 .primary {
+  /* One primary action per view: solid navy. T-728: the hover, focus and pressed colours are written
+   out here (not inherited) because the global `a:hover` rule (specificity 0,1,1) beat the plain
+   `.primary` colour (0,1,0) on link buttons, so white text turned navy on a navy hover background.
+   These selectors are stronger (0,3,0). The weight is 700 in every state, so the text never changes
+   width on hover. */
+  font-weight: 700;
   color: var(--accent-fg);
   background: var(--accent-primary);
   background-origin: border-box;
   border-color: transparent;
+}
+
+.primary:visited,
+.primary:hover:not(:disabled),
+.primary:focus-visible:not(:disabled),
+.primary:active:not(:disabled) {
+  color: var(--accent-fg);
 }
 
 .primary:hover:not(:disabled) {
@@ -78,6 +90,13 @@
   border-color: var(--accent-primary);
 }
 
+.secondary:visited,
+.secondary:hover:not(:disabled),
+.secondary:focus-visible:not(:disabled),
+.secondary:active:not(:disabled) {
+  color: var(--accent-primary); /* light hover background: keep the dark text (T-728) */
+}
+
 .secondary:hover:not(:disabled) {
   background: var(--accent-soft);
   border-color: var(--accent-primary);
@@ -92,6 +111,13 @@
   color: var(--text-primary);
   background: transparent;
   border-color: transparent;
+}
+
+.tertiary:visited,
+.tertiary:hover:not(:disabled),
+.tertiary:focus-visible:not(:disabled),
+.tertiary:active:not(:disabled) {
+  color: var(--text-primary);
 }
 
 .tertiary:hover:not(:disabled) {
@@ -109,6 +135,13 @@
   border-color: var(--danger);
 }
 
+.danger:visited,
+.danger:hover:not(:disabled),
+.danger:focus-visible:not(:disabled),
+.danger:active:not(:disabled) {
+  color: var(--danger);
+}
+
 .danger:hover:not(:disabled) {
   background: var(--danger-soft);
 }
@@ -118,6 +151,13 @@
   color: var(--warn-btn-fg);
   background: var(--warn-btn-bg);
   border-color: var(--warn-btn-bg);
+}
+
+.warning:visited,
+.warning:hover:not(:disabled),
+.warning:focus-visible:not(:disabled),
+.warning:active:not(:disabled) {
+  color: var(--warn-btn-fg);
 }
 
 .warning:hover:not(:disabled) {
@@ -524,6 +564,7 @@
 }
 
 .headButton:hover {
+  color: var(--heading-fg);
   background: color-mix(in srgb, var(--heading-fg) 12%, var(--heading-bg));
 }
 
@@ -686,6 +727,7 @@ table.bandTable thead th {
 }
 
 .tab:hover {
+  color: var(--accent-primary); /* a light hover keeps the dark text; `a:hover` must not recolour it */
   background: var(--bg-hover);
 }
 
@@ -700,6 +742,7 @@ table.bandTable thead th {
 .tab[aria-current="page"]:hover,
 .tab[aria-selected="true"]:hover,
 .tab[aria-pressed="true"]:hover {
+  color: var(--accent-fg); /* white on the dark hover (T-728); the weight is 700 in every state */
   background: var(--accent-hover);
   border-color: var(--accent-hover);
 }

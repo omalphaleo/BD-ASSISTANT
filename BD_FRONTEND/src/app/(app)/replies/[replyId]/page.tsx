@@ -8,7 +8,16 @@
 import ReplyDetail from "@/components/replies/ReplyDetail";
 
 /** Renders the reply for the id in the address (route params are a promise in Next.js 16). */
-export default async function ReplyRoute({ params }: { params: Promise<{ replyId: string }> }) {
+export default async function ReplyRoute({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ replyId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { replyId } = await params;
-  return <ReplyDetail replyId={replyId} />;
+  const { from } = await searchParams;
+  // T-751: a reply opened from the Dashboard returns there; any other address is ignored.
+  const backHref = typeof from === "string" && /^\/dashboard(\?[^#]*)?$/.test(from) ? from : undefined;
+  return <ReplyDetail replyId={replyId} backHref={backHref} />;
 }

@@ -10,6 +10,7 @@
 import type { ReactNode } from "react";
 
 import type { UserResponse } from "@/lib/api-client";
+import { PRODUCT_NAME } from "@/lib/brand";
 
 import ClockBanner from "./admin/sending/ClockBanner";
 import AppBackdrop from "./AppBackdrop";
@@ -31,10 +32,16 @@ export default function AppShell({
       {/* T-591: login-style background shapes, drawn behind everything (z-index -1). */}
       <AppBackdrop />
       <aside id="app-sidebar" className="app-sidebar">
-        {/* T-583: the logo image lives in public/brand/alphaleo-logo.png (served at /brand/...). */}
+        {/* T-748: the lion-only image (public/brand/alphaleo-mark.png) and the product name as real
+            text, so the word can change; the full "alphaleo" logo image is no longer used here. */}
         <div className="app-brand app-brand-logo">
-          {/* eslint-disable-next-line @next/next/no-img-element -- fixed local logo, no optimisation needed */}
-          <img src="/brand/alphaleo-logo.png" alt="Alphaleo BD" />
+          <span className="sidebar-brand">
+            <span className="sidebar-brand-lion" aria-hidden="true">
+              {/* eslint-disable-next-line @next/next/no-img-element -- fixed local logo, no optimisation needed */}
+              <img src="/brand/alphaleo-mark.png" alt="" />
+            </span>
+            <span className="sidebar-brand-name">{PRODUCT_NAME}</span>
+          </span>
           {/* T-593: the bare lion mark of the half-width rail; it reopens the full sidebar. */}
           <SidebarLogoButton />
         </div>
@@ -50,7 +57,7 @@ export default function AppShell({
           {/* Wide screens: hides or shows the sidebar (the choice is remembered). */}
           <SidebarToggle />
           {/* Narrow screens have no sidebar: the brand and the drawer button take its place. */}
-          <strong className="app-brand app-brand-compact">Alphaleo BD</strong>
+          <strong className="app-brand app-brand-compact">{PRODUCT_NAME}</strong>
           <div className="app-user">
             {/* M5-A10: the alerts bell; it only shows what the server returns for this user. */}
             <NotificationBell />

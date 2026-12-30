@@ -10,10 +10,12 @@
  */
 import { useCallback, useEffect, useState } from "react";
 
-import { describeDashboardFailure } from "@/lib/dashboard/dashboard";
+import { describeDashboardFailure, type DashboardDates } from "@/lib/dashboard/dashboard";
 
 /** `forReload` is the reload counter value the answer belongs to, so a newer request shows as refreshing. */
-type Loaded<T> = Readonly<{ data: T | null; error: string | null; forReload: number }>;
+type Loaded<T> = Readonly<{ data: T | null; error: string | null; forReload: number; dates: DashboardDates }>;
+
+const ALL_TIME: DashboardDates = {};
 
 /** A data result for the screens: `loading` is true until the first answer or failure. */
 export type DashboardView<T> = Readonly<{
@@ -23,12 +25,17 @@ export type DashboardView<T> = Readonly<{
   /** True while a reload is in flight; the previous `data` stays available meanwhile. */
   refreshing: boolean;
   reload: () => void;
+  /** The chosen days the shown `data` belongs to, which lag the picker while loading. */
+  dates: DashboardDates;
+  /** True while the shown `data` is for other days than the chosen ones (dim it). */
+  stale: boolean;
 }>;
 
 /** Loads with `fetcher` on mount, whenever `key` changes and after every `reload()`. */
 export function useDashboardLoaded<T>(
   key: string,
   fetcher: () => Promise<{ data?: T; response?: Response }>,
+  dates: DashboardDates = ALL_TIME,
 ): DashboardView<T> {
   const [reloadCount, setReloadCount] = useState(0);
   const [loaded, setLoaded] = useState<Loaded<T> | null>(null);
@@ -44,10 +51,13 @@ export function useDashboardLoaded<T>(
           data: result.data ?? null,
           error: result.data ? null : describeDashboardFailure(result.response?.status),
           forReload: requested,
+          dates,
         });
       } catch {
         // No answer at all: a fixed message, no details.
-        if (!cancelled) setLoaded({ data: null, error: describeDashboardFailure(undefined), forReload: requested });
+        if (!cancelled) {
+          setLoaded({ data: null, error: describeDashboardFailure(undefined), forReload: requested, dates });
+        }
       }
     }
     void load();
@@ -65,5 +75,7 @@ export function useDashboardLoaded<T>(
     loading: loaded === null,
     refreshing: loaded !== null && loaded.forReload !== reloadCount,
     reload,
+    dates: loaded?.dates ?? ALL_TIME,
+    stale: loaded !== null && (loaded.dates.from !== dates.from || loaded.dates.to !== dates.to),
   };
 }

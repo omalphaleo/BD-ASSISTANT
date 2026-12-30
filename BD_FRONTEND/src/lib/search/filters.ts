@@ -50,6 +50,25 @@ export function setLeadStatus(filters: FilterSet, status: LeadStatus | null): Fi
   return { ...filters, lead_status: status };
 }
 
+/**
+ * Sets "Uses Salesforce"; null (no choice) drops the key, so the filters read as unfiltered again.
+ */
+export function setSalesforce(filters: FilterSet, value: boolean | null): FilterSet {
+  const next = { ...filters };
+  if (value === null) delete next.uses_salesforce;
+  else next.uses_salesforce = value;
+  return next;
+}
+
+/** What the filter is called to users (T-749); the saved key stays `uses_salesforce`. */
+export const SALESFORCE_FILTER_NAME = "Prospects uses Salesforce";
+
+/** The Salesforce button's text: the name alone with no choice, else "name: Yes" or "name: No". */
+export function salesforceFilterLabel(value: boolean | null | undefined): string {
+  if (value === null || value === undefined) return SALESFORCE_FILTER_NAME;
+  return `${SALESFORCE_FILTER_NAME}: ${value ? "Yes" : "No"}`;
+}
+
 /** A search with no filter: the server's default view (every lead except opted-out ones). */
 export const EMPTY_FILTERS: FilterSet = {};
 
@@ -174,7 +193,7 @@ export function activeChips(filters: FilterSet): FilterChip[] {
   if (filters.uses_salesforce !== null && filters.uses_salesforce !== undefined) {
     chips.push({
       key: "salesforce",
-      label: filters.uses_salesforce ? "Uses Salesforce" : "Does not use Salesforce",
+      label: salesforceFilterLabel(filters.uses_salesforce),
       remove: (f) => ({ ...f, uses_salesforce: null }),
     });
   }

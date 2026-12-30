@@ -12,9 +12,15 @@
  * T-636: the form step shows five clear states (idle, file selected, uploading with a
  * progress bar, a success banner, an error banner). T-679: the box is blue with no file, green
  * once one is chosen and red when the server refused it. The upload call is a plain request without
- * progress events, so the bar is indeterminate. When the host gives `onUploaded` the form stays on
- * the page after a successful upload (banner + reset) instead of leaving it; the file is processed
- * exactly as before.
+ * progress events, so the bar is indeterminate.
+ *
+ * T-740: when the host gives `onUploaded`, a successful upload calls it with the new import (the
+ * host opens its "Choose columns" page) and the form keeps showing "uploading" until that page
+ * opens; there is no success banner. If the user has already left the page, nothing is called, so
+ * they are not pulled back. A workbook with several sheets stays here: the sheet picker says
+ * "Choose a sheet below to select its columns." and `onSheetNeeded` lets the host highlight the new
+ * history row; choosing the sheet then opens "Choose columns" like any other upload. Uploading
+ * never starts the import.
  */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -48,9 +54,6 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** What the success banner remembers about the finished upload. */
-type UploadedNote = Readonly<{ filename: string; rows: number }>;
-
 /** What the wizard is showing: the form, the duplicate warning, the picker or the result. */
 type Step =
   | { kind: "form" }
@@ -72,11 +75,14 @@ function formatWhen(iso: string): string {
 export default function UploadWizard({
   onReady,
   onUploaded,
+  onSheetNeeded,
   onUploadStart,
 }: Readonly<{
   onReady?: (upload: UploadResponse) => void;
-  /** Stay on the page after an upload: the host refreshes its history and highlights the new row. */
+  /** The file is uploaded and ready: the host opens its "Choose columns" page (T-740). */
   onUploaded?: (upload: UploadResponse) => void;
+  /** A multi-sheet workbook was uploaded and a sheet must be chosen: the host highlights the new row. */
+  onSheetNeeded?: (upload: UploadResponse) => void;
   /** Called when a new upload begins (the host clears its highlight). */
   onUploadStart?: () => void;
 }> = {}) {
@@ -88,7 +94,14 @@ export default function UploadWizard({
   const [dragging, setDragging] = useState(false);
   // T-636: the API's own failure text (shown as the red banner) and the last finished upload.
   const [uploadFailure, setUploadFailure] = useState<string | null>(null);
-  const [uploadedNote, setUploadedNote] = useState<UploadedNote | null>(null);
+  // False once the form is gone (the user moved to another page): then a late answer does nothing.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadButtonRef = useRef<HTMLButtonElement>(null);
   const chooseButtonRef = useRef<HTMLButtonElement>(null);
@@ -98,27 +111,12 @@ export default function UploadWizard({
     if (removeTick > 0) chooseButtonRef.current?.focus();
   }, [removeTick]);
   const openPicker = () => fileInputRef.current?.click();
-  // Bumped after a finished upload so focus returns to the Upload button once the form is back.
-  const [focusTick, setFocusTick] = useState(0);
-  useEffect(() => {
-    if (focusTick > 0) uploadButtonRef.current?.focus();
-  }, [focusTick]);
 
-  /** Chooses (or drops) a file: any earlier message, failure or success banner goes away at once. */
+  /** Chooses (or drops) a file: any earlier message or failure goes away at once. */
   function chooseFile(next: File | null) {
     setFile(next);
     setError(null);
     setUploadFailure(null);
-    setUploadedNote(null);
-  }
-
-  /** A finished upload that stays on this page: banner, empty drop box, focus back on Upload. */
-  function finishHere(uploaded: UploadResponse) {
-    setUploadedNote({ filename: uploaded.filename, rows: uploaded.row_count });
-    setFile(null);
-    setStep({ kind: "form" });
-    onUploaded?.(uploaded);
-    setFocusTick((tick) => tick + 1);
   }
 
   /** Sends the file; `allowDuplicate` is true only after the user chose "Import anyway". */
@@ -127,32 +125,38 @@ export default function UploadWizard({
     // No file: nothing to send (the Upload button is disabled; this also covers the Enter key).
     if (!file) return;
     setError(null);
-    setUploadFailure(null);
-    setUploadedNote(null);
     onUploadStart?.();
     setBusy(true);
     const result = await uploadImportFileImportsUploadPost({
       body: { file, allow_duplicate: allowDuplicate },
     });
-    setBusy(false);
+    // The user left the page while the file was uploading: the upload stays in the history, and
+    // nothing here pulls them back.
+    if (!mounted.current) return;
 
     if (result.data) {
       const uploaded = result.data;
       if (uploaded.worksheet === null && uploaded.worksheets.length > 0) {
         // A multi-sheet workbook: the user must pick one before the import can continue.
+        setBusy(false);
         const firstSelectable = uploaded.worksheets.find((sheet) => sheet.selectable);
         setWorksheet(firstSelectable?.name ?? "");
         setStep({ kind: "worksheet", upload: uploaded });
+        onSheetNeeded?.(uploaded);
       } else if (onUploaded) {
-        finishHere(uploaded);
+        // Stay in the "uploading" state until the host's page opens.
+        onUploaded(uploaded);
       } else if (onReady) {
+        setBusy(false);
         onReady(uploaded);
       } else {
+        setBusy(false);
         setStep({ kind: "ready", upload: uploaded });
       }
       return;
     }
 
+    setBusy(false);
     const body = result.error as Partial<DuplicateFileResponse> | undefined;
     if (result.response?.status === 409 && body?.code === DUPLICATE_CODE) {
       setStep({ kind: "duplicate", warning: body as DuplicateFileResponse });
@@ -176,20 +180,23 @@ export default function UploadWizard({
       path: { import_id: current.id },
       body: { worksheet, allow_duplicate: allowDuplicate },
     });
-    setBusy(false);
+    if (!mounted.current) return;
 
     if (result.data) {
       const chosen = { ...current, ...result.data };
       if (onUploaded) {
-        finishHere(chosen);
+        onUploaded(chosen); // stays "saving" until the host's page opens
       } else if (onReady) {
+        setBusy(false);
         onReady(chosen);
       } else {
+        setBusy(false);
         setStep({ kind: "ready", upload: chosen });
       }
       return;
     }
 
+    setBusy(false);
     // This sheet of this file was imported before (the check is per file and sheet).
     const body = result.error as Partial<DuplicateFileResponse> | undefined;
     if (result.response?.status === 409 && body?.code === DUPLICATE_CODE) {
@@ -252,6 +259,9 @@ export default function UploadWizard({
     return (
       <form className="form-narrow" onSubmit={(event) => handleWorksheetSubmit(event, current)}>
         <h2>Choose a worksheet</h2>
+        <p className="notice notice-info" role="status">
+          Choose a sheet below to select its columns.
+        </p>
         <p>{current.filename} has several worksheets. Pick the one to import.</p>
         <label className="field">
           <span>Worksheet</span>
@@ -303,24 +313,6 @@ export default function UploadWizard({
         <p className="notice notice-error" role="alert">
           {MESSAGE_UPLOAD_FAILED} {uploadFailure}
         </p>
-      )}
-      {uploadedNote && (
-        <div className="notice notice-success" role="status">
-          <span>
-            Upload complete. {uploadedNote.filename} ({uploadedNote.rows.toLocaleString("en-US")}{" "}
-            {uploadedNote.rows === 1 ? "row" : "rows"}) was uploaded. It is the top row in Upload
-            history below. Next: open it with its file name link in Upload history to map the
-            columns and press Start import.
-          </span>
-          <button
-            type="button"
-            className="notice-close"
-            aria-label="Dismiss"
-            onClick={() => setUploadedNote(null)}
-          >
-            ×
-          </button>
-        </div>
       )}
       {file ? (
         /* File chosen, uploading or refused (T-679). Only the buttons react to a click. A refused

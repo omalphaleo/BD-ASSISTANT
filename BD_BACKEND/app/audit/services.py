@@ -27,6 +27,10 @@ class AuditAction(StrEnum):
     USER_ENABLED = "user.enabled"
     USER_PASSWORD_CHANGED = "user.password_changed"  # A7: own change or first-login reset
     USER_UPDATED = "user.updated"  # A7: name change (role changes keep user.role_changed)
+    USER_PROFILE_UPDATED = "user.profile_updated"  # T-720: own name, phone, job title, department
+    USER_PREFERENCES_UPDATED = "user.preferences_updated"  # T-720: time zone, date format, alerts
+    # T-720: a wrong current password on change-password; counted for the attempt limit.
+    USER_PASSWORD_CHANGE_FAILED = "user.password_change_failed"
     USER_INVITE_RESENT = "user.invite_resent"  # A7: new temporary password issued by an admin
     USER_VIEW_ACCESS_GRANTED = "user.view_access_granted"  # T-220
     USER_VIEW_ACCESS_REVOKED = "user.view_access_revoked"  # T-220

@@ -63,22 +63,44 @@ export function methodLabel(method: string): string {
   return METHOD_LABELS[method] ?? method;
 }
 
-/** Badge colour family per category (display only; the server decides what each label does). */
-const CATEGORY_TONES: Record<ReplyCategory, StatusTone> = {
-  interested: "success",
+/**
+ * Whether a category is clearly good news, clearly bad news, or neither (T-741). The one place
+ * that decides: the category badge and the colour of the lead's reply text both read it, so they
+ * never disagree. It looks only at the stored category, never at the words of the reply (a "not
+ * interested" reply contains "interested"). "Not now", out of office, wrong person, unclear,
+ * unclassified, other, a missing category and an unknown one are neither.
+ */
+export type CategoryTone = "positive" | "negative" | "neutral";
+
+const POSITIVE_CATEGORIES: ReadonlySet<string> = new Set(["interested"]);
+const NEGATIVE_CATEGORIES: ReadonlySet<string> = new Set(["not_interested", "unsubscribe"]);
+
+/** The tone of a category; anything not listed (also null, undefined or an unknown value) is neutral. */
+export function categoryTone(category: string | null | undefined): CategoryTone {
+  if (category && POSITIVE_CATEGORIES.has(category)) return "positive";
+  if (category && NEGATIVE_CATEGORIES.has(category)) return "negative";
+  return "neutral";
+}
+
+/** The class that colours a lead's reply text: green, red, or none (the normal text colour). */
+export function categoryTextClass(category: string | null | undefined): string {
+  const tone = categoryTone(category);
+  return tone === "positive" ? "reply-text-positive" : tone === "negative" ? "reply-text-negative" : "";
+}
+
+/** Badge colour family for the categories that are neither positive nor negative. */
+const NEUTRAL_TONES: Record<string, StatusTone> = {
   not_now: "info",
-  not_interested: "neutral",
-  out_of_office: "neutral",
-  wrong_person: "neutral",
-  unsubscribe: "danger",
   unclear: "warning",
   unclassified: "warning",
-  other: "neutral",
 };
 
-/** Badge classes for a category. */
+/** Badge classes for a category: green for positive, red for negative, as before for the rest. */
 export function categoryBadgeClass(category: string): string {
-  return toneBadgeClass(CATEGORY_TONES[category as ReplyCategory] ?? "neutral");
+  const tone = categoryTone(category);
+  if (tone === "positive") return toneBadgeClass("success");
+  if (tone === "negative") return toneBadgeClass("danger");
+  return toneBadgeClass(NEUTRAL_TONES[category] ?? "neutral");
 }
 
 /** Confidence as a whole percent ("82%"), or a dash when the result has none (rule, manual). */

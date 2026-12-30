@@ -13,11 +13,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import CompanyDetailsCard from "@/components/content/CompanyDetailsCard";
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), preview: vi.fn() }));
 
 vi.mock("@/lib/content/api", () => ({
   getCompanyProfileContentCompanyProfileGet: mocks.get,
   updateCompanyProfileContentCompanyProfilePut: mocks.put,
+  previewSignatureSignaturePreviewGet: mocks.preview,
 }));
 
 const ok = (data: unknown) => ({ data, response: { status: 200 } });
@@ -36,6 +37,7 @@ const profile = {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.get.mockResolvedValue(ok(profile));
+  mocks.preview.mockResolvedValue(ok({ html_body: "<p>Ada</p>", text_body: "Ada", own_job_title: "Business Analyst" }));
 });
 
 describe("Company details card", () => {
@@ -155,5 +157,57 @@ describe("Company details card", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByLabelText("Website")).toHaveValue(profile.website);
+  });
+});
+
+describe("the sender's own signature details (T-742)", () => {
+  it("Default job title explains it is only a backup, and shows the user's own title with a link", async () => {
+    render(<CompanyDetailsCard isAdmin />);
+
+    expect(
+      await screen.findByText(
+        "Used only when the sender has no job title in My Profile. If both are empty, this line is left out.",
+      ),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/Your job title: Business Analyst/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "My Profile" })).toHaveAttribute("href", "/profile");
+  });
+
+  it("says so when the user has no job title in My Profile", async () => {
+    mocks.preview.mockResolvedValue(ok({ html_body: "<p>Ada</p>", text_body: "Ada", own_job_title: null }));
+    render(<CompanyDetailsCard isAdmin />);
+
+    expect(await screen.findByText(/You have not added a job title in/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "My Profile" })).toHaveAttribute("href", "/profile");
+  });
+
+  it("the Your signature preview card is read-only, in a sandboxed frame, and only where asked for", async () => {
+    const { unmount } = render(<CompanyDetailsCard isAdmin withSignaturePreview />);
+
+    expect(await screen.findByRole("heading", { name: "Your signature preview" })).toBeInTheDocument();
+    const frame = await screen.findByTitle("Your signature preview");
+    expect(frame).toHaveAttribute("sandbox", "");
+    expect(frame).toHaveAttribute("srcdoc", "<p>Ada</p>");
+    unmount();
+
+    render(<CompanyDetailsCard isAdmin />);
+    await screen.findByText(/Your job title:/);
+    expect(screen.queryByRole("heading", { name: "Your signature preview" })).not.toBeInTheDocument();
+  });
+
+  it("the preview is read again after Save and when the window gets focus again", async () => {
+    mocks.put.mockResolvedValue(ok({ ...profile, tagline: "New", version: 4 }));
+    const user = userEvent.setup();
+    render(<CompanyDetailsCard isAdmin withSignaturePreview />);
+    await screen.findByTitle("Your signature preview");
+    const before = mocks.preview.mock.calls.length;
+
+    await user.type(await screen.findByLabelText("Tagline"), "New");
+    await user.click(screen.getByRole("button", { name: "Save company details" }));
+    await waitFor(() => expect(mocks.preview.mock.calls.length).toBeGreaterThan(before));
+
+    const afterSave = mocks.preview.mock.calls.length;
+    fireEvent.focus(window);
+    await waitFor(() => expect(mocks.preview.mock.calls.length).toBeGreaterThan(afterSave));
   });
 });

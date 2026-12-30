@@ -8,10 +8,13 @@
  * what lets a refresh or a shared link resume it. The history table below the upload form is
  * reloaded when an upload succeeds. It holds no business rules.
  *
- * T-636: after an upload the page stays here: the form shows a success banner and the new history
- * row is highlighted for about 8 seconds (or until the next upload starts). The import itself is
- * opened from its file name link in the history, as before.
+ * T-740: a successful upload opens that file's "Choose columns" page, /leads/import/[importId],
+ * at once, using the id the upload returned (router.push, so Back returns here and nothing is
+ * uploaded or opened again). The import is not started by the upload. A workbook with several
+ * sheets stays here: its sheet picker asks for a sheet and its new history row is highlighted for
+ * about 8 seconds (or until the next upload starts). File name links in the history work as before.
  */
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import ImportHistory from "@/components/import/ImportHistory";
@@ -20,8 +23,9 @@ import UploadWizard from "@/components/import/UploadWizard";
 /** How long the new history row stays highlighted. */
 const HIGHLIGHT_MS = 8000;
 
-/** Renders the upload step and the history; the page stays put after an upload (T-636). */
+/** Renders the upload step and the history; a finished upload opens its Choose columns page. */
 export default function ImportWizard() {
+  const router = useRouter();
   const [historyVersion, setHistoryVersion] = useState(0);
   const [highlightId, setHighlightId] = useState<string | null>(null);
 
@@ -36,7 +40,8 @@ export default function ImportWizard() {
     <>
       <UploadWizard
         onUploadStart={() => setHighlightId(null)}
-        onUploaded={(upload) => {
+        onUploaded={(upload) => router.push(`/leads/import/${upload.id}`)}
+        onSheetNeeded={(upload) => {
           setHistoryVersion((version) => version + 1);
           setHighlightId(upload.id);
         }}

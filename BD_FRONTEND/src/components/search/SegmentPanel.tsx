@@ -15,6 +15,7 @@
 import { useState } from "react";
 
 import SegmentEditorModal from "@/components/search/SegmentEditorModal";
+import SegmentMenu from "@/components/search/SegmentMenu";
 import styles from "@/components/search/search.module.css";
 import Button from "@/components/ui/Button";
 import FilterSection from "@/components/ui/FilterSection";
@@ -98,49 +99,35 @@ function SegmentRow({
         </Button>
         {segment.can_edit && !renaming && !confirmingDelete && (
           // Rename, share and delete live in a "•••" menu so every card keeps one tidy row.
-          <details className={styles.menu}>
-            <summary
-              className={styles.menuButton}
-              aria-label={`More actions for ${segment.name}`}
-            >
-              •••
-            </summary>
-            {/* Any click on an action closes the menu again. */}
-            <div
-              className={styles.menuList}
-              onClick={(event) =>
-                event.currentTarget.closest("details")?.removeAttribute("open")
-              }
-            >
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
+          <SegmentMenu
+            segmentName={segment.name}
+            items={[
+              {
+                key: "rename",
+                label: "Rename",
+                ariaLabel: `Rename segment ${segment.name}`,
+                disabled: busy,
+                onSelect: () => {
                   setDraftName(segment.name);
                   setRenaming(true);
-                }}
-                aria-label={`Rename segment ${segment.name}`}
-              >
-                Rename
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => onToggleShare(segment)}
-                aria-label={`${isShared ? "Make private" : "Share with the team"}: ${segment.name}`}
-              >
-                {isShared ? "Make private" : "Share with the team"}
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setConfirmingDelete(true)}
-                aria-label={`Delete segment ${segment.name}`}
-              >
-                Delete
-              </button>
-            </div>
-          </details>
+                },
+              },
+              {
+                key: "share",
+                label: isShared ? "Make private" : "Share with the team",
+                ariaLabel: `${isShared ? "Make private" : "Share with the team"}: ${segment.name}`,
+                disabled: busy,
+                onSelect: () => onToggleShare(segment),
+              },
+              {
+                key: "delete",
+                label: "Delete",
+                ariaLabel: `Delete segment ${segment.name}`,
+                disabled: busy,
+                onSelect: () => setConfirmingDelete(true),
+              },
+            ]}
+          />
         )}
         {segment.can_edit && confirmingDelete && (
           <span className={styles.confirmDelete}>
@@ -254,6 +241,7 @@ export default function SegmentPanel({
                       type="button"
                       className={styles.groupToggle}
                       aria-expanded={yourOpen}
+                      data-segments-heading=""
                       onClick={() => setYourOpen((current) => !current)}
                     >
                       <span>

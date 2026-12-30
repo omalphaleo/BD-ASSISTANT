@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   role: "admin",
   getVoice: vi.fn(),
   getCompany: vi.fn(), // the Company details card of the Structures page (T-526)
+  preview: vi.fn(), // its "Your signature preview" card (T-742)
   updateVoice: vi.fn(),
   restoreVoice: vi.fn(),
   assist: vi.fn(),
@@ -46,6 +47,7 @@ vi.mock("@/lib/content/api", () => ({
   aiAssistSectionContentAiAssistSectionPost: mocks.assist,
   getVoiceContentVoiceGet: mocks.getVoice,
   getCompanyProfileContentCompanyProfileGet: mocks.getCompany,
+  previewSignatureSignaturePreviewGet: mocks.preview,
   updateVoiceContentVoicePatch: mocks.updateVoice,
   restoreVoiceDefaultContentVoiceRestoreDefaultPost: mocks.restoreVoice,
   getVoiceVersionsContentVoiceVersionsGet: mocks.voiceVersions,
@@ -139,6 +141,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.role = "admin";
   mocks.getVoice.mockResolvedValue(ok(voice));
+  mocks.preview.mockResolvedValue(ok({ html_body: "<p>Ada</p>", text_body: "Ada", own_job_title: null }));
   mocks.getCompany.mockResolvedValue(
     ok({
       website: "https://alphaleo.tech/",

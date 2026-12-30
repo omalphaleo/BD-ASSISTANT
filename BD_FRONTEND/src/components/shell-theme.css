@@ -28,11 +28,46 @@
   border-bottom: 1px solid #b4c3d8;
 }
 
-.app-brand-logo img {
+/* T-748: lion-only image + the typed product name on one row. The mark is an 8000x4500 canvas with
+   the lion in the middle (33.6% to 66.4% across, 20.7% to 79.2% down, about square), so a 32 x 32
+   window shows only the lion at 32 high: the image is scaled to 54.7 high (97.2 wide) and shifted
+   left 32.7 and up 11.3. Sizes are real screen pixels (--u). */
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  min-width: 0;
+}
+
+.sidebar-brand-lion {
+  position: relative;
+  flex: none;
+  width: calc(32 * var(--u));
+  height: calc(32 * var(--u));
+  overflow: hidden;
+}
+
+.sidebar-brand-lion img {
+  position: absolute;
+  top: calc(-11.3 * var(--u));
+  left: calc(-32.7 * var(--u));
   display: block;
-  width: 100%;
-  max-width: 220px;
+  width: calc(97.2 * var(--u));
+  max-width: none;
   height: auto;
+  /* The canvas is white: multiply makes it vanish on the tinted sidebar, keeps the lion. */
+  mix-blend-mode: multiply;
+}
+
+/* Typed exactly "AlphaReach": no text-transform, no letter-spacing, never wrapped or cut. */
+.sidebar-brand-name {
+  font-size: calc(18 * var(--u));
+  font-weight: 600;
+  line-height: 1;
+  color: var(--navbar-fg);
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 
 /* ---- items: one row, icon then label ---- */
@@ -238,6 +273,7 @@
 
 .sidebar-account .nav-dropdown-button:hover,
 .sidebar-account .nav-dropdown-button:focus-visible {
+  font-weight: 700; /* T-728: white and bold on the dark hover */
   color: #ffffff;
   background: #18346b;
 }
@@ -253,7 +289,7 @@
   margin-left: auto;
 }
 
-.sidebar-account .nav-dropdown-button[aria-expanded="true"] svg {
+.sidebar-account .nav-dropdown-button[aria-expanded="true"]:not([data-flyout]) svg {
   transform: rotate(180deg);
 }
 
@@ -396,8 +432,8 @@
     padding: var(--space-5) 12px;
   }
 
-  /* Top: the full logo gives way to the bare mark; the rule under it shrinks to the rail. */
-  .app-shell[data-sidebar="closed"] .app-brand-logo > img {
+  /* Top: the lion + name give way to the bare mark; the rule under it shrinks to the rail. */
+  .app-shell[data-sidebar="closed"] .sidebar-brand {
     display: none;
   }
 
@@ -843,4 +879,63 @@
   .app-shell[data-sidebar="closed"] .app-sidebar .side-link[data-active="true"]:hover::before {
     background: #18346b;
   }
+}
+
+/* ---- T-736: the sidebar account menu as a flyout to the right of the account box ----
+   Rendered in a portal on the page body (NavDropdown, `flyout`), `position: fixed`, so the sidebar's
+   overflow cannot clip it and it floats over the page. Its look is the Leads "Filter by" flyout
+   (search.module.css `.cascadeFlyout` and `.cascadeItem`): same background, border, corners, shadow,
+   text size and hover. The left edge comes from the code (the button's right edge); the 8px gap is
+   the margin; the bottom is the button's bottom, so the list grows upwards. */
+.nav-flyout {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  min-width: calc(180 * var(--u));
+  margin: 0 0 0 calc(8 * var(--u));
+  padding: var(--space-2);
+  overflow-y: auto;
+  list-style: none;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-md);
+}
+
+.nav-flyout li {
+  margin: 0;
+}
+
+.nav-flyout a,
+.nav-flyout .nav-menu-action {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(41px / var(--app-zoom));
+  padding: 8px 12px;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--bg-surface);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+}
+
+.nav-flyout a:hover,
+.nav-flyout .nav-menu-action:hover,
+.nav-flyout a[aria-current="page"] {
+  color: var(--text-primary);
+  background: var(--accent-soft);
+}
+
+.nav-flyout a:focus-visible,
+.nav-flyout .nav-menu-action:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }

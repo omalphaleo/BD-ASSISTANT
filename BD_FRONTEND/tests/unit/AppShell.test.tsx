@@ -50,15 +50,25 @@ function renderShell(user: UserResponse) {
   );
 }
 
-const REP: UserResponse = { id: "1", email: "rep@example.test", role: "rep", must_change_password: false };
-const ADMIN: UserResponse = { id: "2", email: "admin@example.test", role: "admin", must_change_password: false };
+const REP: UserResponse = { id: "1", email: "rep@example.test", role: "rep", must_change_password: false, time_zone: "Asia/Kolkata", date_format: "d_mon_yyyy" };
+const ADMIN: UserResponse = { id: "2", email: "admin@example.test", role: "admin", must_change_password: false, time_zone: "Asia/Kolkata", date_format: "d_mon_yyyy" };
 
 describe("AppShell", () => {
+  it("sidebar brand: the lion-only image (hidden from readers) and the typed text AlphaReach, no full logo", () => {
+    const { container } = renderShell(REP);
+
+    const brand = container.querySelector(".app-sidebar .sidebar-brand") as HTMLElement;
+    expect(brand.querySelector("img")).toHaveAttribute("src", "/brand/alphaleo-mark.png");
+    expect(brand.querySelector("[aria-hidden='true']")).not.toBeNull();
+    expect(brand.querySelector(".sidebar-brand-name")?.textContent).toBe("AlphaReach");
+    expect(container.querySelector('img[src="/brand/alphaleo-logo.png"]')).toBeNull();
+  });
+
   it("rep: shows the title, email and role, the page body and Sign out inside the user menu", async () => {
     renderShell(REP);
 
     // The brand shows in the sidebar and, on narrow screens, in the top strip.
-    expect(screen.getAllByText("Alphaleo BD").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("AlphaReach").length).toBeGreaterThan(0);
     expect(screen.getByText("Page body")).toBeInTheDocument();
     // Phase 4: Sign out lives in the user menu, opened by the button showing email and role.
     expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
