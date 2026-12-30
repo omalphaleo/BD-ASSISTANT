@@ -133,11 +133,12 @@ services:
       context: ./BD_FRONTEND
       args:
         # The API address the browser calls, baked in at build time (rebuild after changing it).
-        # A deployment sets it to the public https address; unset keeps local development.
-        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+        # The default `/api` is forwarded by the frontend server to API_INTERNAL_URL below, so the
+        # same build works locally and deployed, and the api needs no public address.
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-/api}
     environment:
-      # Server-side calls (session check) reach the API by its compose service name; the browser
-      # keeps using NEXT_PUBLIC_API_BASE_URL above.
+      # The frontend server reaches the API by its compose service name, both for the session
+      # check and for forwarding the browser's /api/* requests.
       API_INTERNAL_URL: http://api:8000
     ports:
       - "127.0.0.1:3000:3000"
