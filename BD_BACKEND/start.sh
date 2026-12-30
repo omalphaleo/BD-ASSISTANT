@@ -1,7 +1,7 @@
 #!/bin/sh
 # Starts the whole backend in one container: migrations, background worker and API.
-# Needed because a host such as Speedock runs one command per app, and the API and worker must
-# share the upload folder. The Dockerfile's default command; local compose sets its own commands.
+# Needed for a host that runs one command per app. This is the Dockerfile's default command;
+# local compose sets its own commands and runs the API and worker as two services.
 set -eu
 
 # A failed migration stops here, so the API never serves against an outdated schema.

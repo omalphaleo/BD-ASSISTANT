@@ -203,7 +203,7 @@ def download_campaign_attachment(
     """Download one file as an attachment (never rendered in the browser)."""
     try:
         item = attachments.get_attachment(db, viewer, campaign_id, attachment_id)
-        content = attachments.read_attachment_bytes(item)
+        content = attachments.read_attachment_bytes(db, item)
     except CampaignNotFoundError:
         return _error(status.HTTP_404_NOT_FOUND, CAMPAIGN_NOT_FOUND)
     except AttachmentNotFoundError:

@@ -378,7 +378,7 @@ class KnowledgeSource(TimestampMixin, Base):
     # start URL (website), so "same start URL, not retired" is a duplicate too.
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
-    # Server-generated key under UPLOAD_DIR/knowledge; NULL for pasted text (see text_body).
+    # Server-generated key in stored_files; NULL for pasted text (see text_body).
     storage_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # Pasted text is small, so it lives here instead of in a file; NULL for documents.
     text_body: Mapped[str | None] = mapped_column(Text, nullable=True)

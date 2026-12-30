@@ -917,7 +917,7 @@ Writes or checks `BD_BACKEND/openapi.json` so the frontend has one stable contra
 | File and names | What it does | Why it is used |
 |---|---|---|
 | `errors.py`: `UploadErrorKind`, `UploadRejectedError`, `MappingErrorKind`, `MappingRejectedError` (M2-A2), `ImportNotFoundError`, `StorageError` | One refusal exception with a kind and a fixed client-safe message; a 404 error; an internal storage failure. | The API maps each kind to one 4xx status; messages never contain file contents, names or paths. |
-| `storage.py`: `FileStorage` (protocol), `LocalDiskStorage`, `new_storage_key()`, `get_file_storage()` | Save (atomic rename), open and delete objects in `UPLOAD_DIR` by server-generated key (`<32 hex>.csv/.xlsx`, checked with `fullmatch` on every call). | The api and the worker share one directory; the store is replaceable; no path traversal is possible. |
+| `storage.py`: `FileStorage` (protocol), `DatabaseStorage` (used by the app: rows of `stored_files`, one short transaction per call), `LocalDiskStorage` (tests' stand-in), `new_storage_key()`, `get_file_storage()` | Save, open and delete objects by server-generated key (`<32 hex>.csv/.xlsx`, checked with `fullmatch` on every call). | The api and the worker share one directory; the store is replaceable; no path traversal is possible. |
 | `xlsx_safety.py`: `ZipLimits`, `check_xlsx_archive()` | Reads only the ZIP directory: entry count, per-member and total size, compression ratio (members of 64 KB or more), encrypted members, presence of `xl/workbook.xml`. | Stops decompression bombs and non-workbooks before openpyxl opens the file; nothing is extracted. |
 | `parsers.py`: `FileFormat`, `UploadLimits`, `WorksheetInfo`, `ParsedFile`, `detect_format()`, `parse_upload()`, `count_worksheet()`, `read_worksheet_headers()`, `iter_records()` (M2-A2: non-blank records with sheet row numbers, header first), `limits_from_settings()` | CSV: strict UTF-8 (BOM allowed) then Windows-1252, delimiter comma or semicolon chosen by the header and 20-row consistency, ambiguous or single-column files refused. XLSX: read-only, cached values only, lists every sheet with its non-empty data-row count (stops at limit + 1). Blank rows and the header are never counted. | Enforces D-110 and the agreed format rules. |
 | `multipart.py`: `read_upload()`, `ReceivedUpload` | Reads the multipart body with a byte counter (Content-Length check, then while streaming), finds the `file` part and the `allow_duplicate` field, hashes the file. | FastAPI's normal file parameter buffers everything first, so the 20 MB limit could not be enforced while receiving. |
@@ -2842,3 +2842,15 @@ T-592 follow-up 2: the left block of the login page (`login.module.css`, `LoginS
 |---|---|---|
 | `BD_BACKEND/start.sh` (new), `BD_BACKEND/Dockerfile` (edited) | The image's default command now migrates the database and runs the worker beside the API. | A host that runs one command per app cannot share the upload folder between two apps. |
 | `BD_BACKEND/tests/test_start_script.py` (new) | `_stub_commands` fakes the three programs; tests cover a failed migration, a dead worker and TERM. | A dead worker must not go unnoticed. |
+
+## T-742: Uploaded files are kept in the database
+
+| File | What it does | Why |
+|---|---|---|
+| `BD_BACKEND/app/core/models.py` (edited) | Model `StoredFile` (`stored_files`): `key`, `content`, `created_at`. | One place every process can read. |
+| `BD_BACKEND/app/core/stored_files.py` (new) | `put_file` (save or replace), `get_file` (bytes or None), `delete_file`; none of them commits. | Imports, knowledge and attachments share them. |
+| `BD_BACKEND/migrations/versions/0053_stored_files.py` (new) | Creates `stored_files`; files already on disk are not copied. | Schema for the above. |
+| `BD_BACKEND/app/imports/storage.py` (edited) | `DatabaseStorage` (`save`, `open`, `delete`, one short transaction each) is what `get_file_storage()` returns. | A host may not share a disk between `api` and `worker`. |
+| `BD_BACKEND/app/content/knowledge_sources_api.py`, `app/ai/knowledge_tasks.py` (edited) | Use `get_file_storage()` instead of the `UPLOAD_DIR/knowledge` folder. | Same reason. |
+| `BD_BACKEND/app/campaigns/attachments.py`, `attachments_api.py`, `app/mail/senders.py` (edited) | Attachments are saved and removed in the same transaction as their row; `read_attachment_bytes(db, attachment)` still checks the hash. | Same reason. |
+| `BD_BACKEND/tests/test_database_storage.py` (new), `test_campaign_attachments.py` (edited) | Round trip, delete, refused keys, default store; the tampered file is altered in the table. | One test per rule. |
