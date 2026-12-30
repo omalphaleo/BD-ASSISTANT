@@ -98,6 +98,7 @@ This file explains every database table ("model") that exists in the code today:
 | 68 | [KnowledgeCandidate](#68-knowledgecandidate) | `knowledge_candidates` | `app/content/models.py` |
 | 69 | [KnowledgeSourcePage](#69-knowledgesourcepage) | `knowledge_source_pages` | `app/content/models.py` |
 | 70 | [OutreachMessageOpen](#70-outreachmessageopen) | `outreach_message_opens` | `app/mail/models.py` |
+| 71 | [StoredFile](#71-storedfile) | `stored_files` | `app/core/models.py` |
 
 All paths above are relative to `BD_BACKEND/`. The registry `BD_BACKEND/app/models.py` imports every module's `models.py` so Alembic and the tests see the whole schema.
 
@@ -144,15 +145,15 @@ The compliance tables stand apart on purpose: `opt_outs` is matched to people by
 | `must_change_password` | Boolean, required, default `false` (migration 0039, A7) | `true` while the user holds an admin-issued temporary password. The server then blocks every route except logout, `/auth/me` and change-password (planned, A7 Step 2). Seeded and existing users are `false`. |
 | `temp_password_expires_at` | DateTime (timezone), optional (0039) | When the temporary password stops working (planned: 48 hours after the invite). Only allowed while `must_change_password` is `true` (CHECK `ck_users_temp_expiry_needs_pending_change`); cleared when the user sets their own password. |
 | `invited_by_id` | UUID, optional, foreign key to `users.id` (SET NULL) (0039) | The admin who created or last re-invited this user. Indexed. The temporary password itself is never stored; only its Argon2id hash sits in `password_hash`. |
-| `phone` | String(32), optional (0053, T-720) | The person's phone number from My Profile. Only `+`, digits, spaces and hyphens with 7 to 15 digits (checked by the API). Empty shows as "Not added". |
-| `job_title` | String(100), optional (0053) | Job title from My Profile. Empty shows as "Not added". |
-| `department` | String(100), optional (0053) | Department from My Profile. Empty shows as "Not added". |
-| `last_login_at` | DateTime (timezone), optional (0053) | Set on every successful sign-in from migration 0053 on; empty until the person next signs in (the screen says "Not recorded yet"). Never guessed from old audit rows. |
-| `time_zone` | String(64), required, default `Asia/Kolkata` (0053) | The zone the person wants dates and times shown in. Display only: stored dates stay UTC and the sending schedule never reads it. |
-| `date_format` | String(16), required, default `d_mon_yyyy` (0053) | How dates are written: `d_mon_yyyy` ("28 Dec 2026"), `dd_mm_yyyy`, `mm_dd_yyyy` or `yyyy_mm_dd` (CHECK `ck_users_date_format_valid`). Display only. |
-| `notify_approval_requests` | Boolean, required, default `true` (0053) | Switch "Campaign Approval Requests": off means no NEW bell alerts of the types approval requested, custom settings requested/decided, paused-campaign changes submitted/decided. Old alerts stay. |
-| `notify_send_failures` | Boolean, required, default `true` (0053) | Switch "Email Sending Failures": off stops new alerts of the types failed send, mailbox needs reconnecting and campaign paused automatically. |
-| `notify_system` | Boolean, required, default `true` (0053) | Switch "System Notifications": off stops new alerts of every other type (new reply, draft needs attention, follow-up reminder, mailbox pending approval or decided). The unmatched-unsubscribe alert is always sent. |
+| `phone` | String(32), optional (0054, T-720) | The person's phone number from My Profile. Only `+`, digits, spaces and hyphens with 7 to 15 digits (checked by the API). Empty shows as "Not added". |
+| `job_title` | String(100), optional (0054) | Job title from My Profile. Empty shows as "Not added". |
+| `department` | String(100), optional (0054) | Department from My Profile. Empty shows as "Not added". |
+| `last_login_at` | DateTime (timezone), optional (0054) | Set on every successful sign-in from migration 0054 on; empty until the person next signs in (the screen says "Not recorded yet"). Never guessed from old audit rows. |
+| `time_zone` | String(64), required, default `Asia/Kolkata` (0054) | The zone the person wants dates and times shown in. Display only: stored dates stay UTC and the sending schedule never reads it. |
+| `date_format` | String(16), required, default `d_mon_yyyy` (0054) | How dates are written: `d_mon_yyyy` ("28 Dec 2026"), `dd_mm_yyyy`, `mm_dd_yyyy` or `yyyy_mm_dd` (CHECK `ck_users_date_format_valid`). Display only. |
+| `notify_approval_requests` | Boolean, required, default `true` (0054) | Switch "Campaign Approval Requests": off means no NEW bell alerts of the types approval requested, custom settings requested/decided, paused-campaign changes submitted/decided. Old alerts stay. |
+| `notify_send_failures` | Boolean, required, default `true` (0054) | Switch "Email Sending Failures": off stops new alerts of the types failed send, mailbox needs reconnecting and campaign paused automatically. |
+| `notify_system` | Boolean, required, default `true` (0054) | Switch "System Notifications": off stops new alerts of every other type (new reply, draft needs attention, follow-up reminder, mailbox pending approval or decided). The unmatched-unsubscribe alert is always sent. |
 | `created_at` | DateTime (timezone), required | When the user was created (from `core.clock.now()`). |
 | `updated_at` | DateTime (timezone), required | Last time the row changed; refreshes automatically. |
 
@@ -1347,7 +1348,7 @@ These are not built yet. Most module packages exist only as header-only stubs in
 
 **File Location:** `BD_BACKEND/app/campaigns/models.py` (class `CampaignAttachment`, table `campaign_attachments`; migration 0023).
 
-**Purpose:** Lets a rep or admin attach documents (PDF, DOCX, XLSX, PPTX, PNG, JPG; 5 files, 10 MB in total) that go out with the first email only. The bytes live in file storage; this table keeps metadata. Adding or removing a file clears the admin sign-off on the campaign. Example: `overview.pdf`, 2 MB, not scanned.
+**Purpose:** Lets a rep or admin attach documents (PDF, DOCX, XLSX, PPTX, PNG, JPG; 5 files, 10 MB in total) that go out with the first email only. The bytes live in `stored_files` (model 71); this table keeps metadata. Adding or removing a file clears the admin sign-off on the campaign. Example: `overview.pdf`, 2 MB, not scanned.
 
 | Field Name | Type | Description |
 |---|---|---|
@@ -1545,7 +1546,7 @@ When any of these are added, add their sections here in the same task.
 | `content_hash` | Text (64), required | SHA-256 of the file bytes (document), of the cleaned pasted text, or of the normalised start URL (website, so the same start URL is not added twice). Unique among sources with `retired_at` empty (partial unique index `uq_knowledge_sources_active_content_hash`). |
 | `size_bytes` | Integer, required, at least 0 | Size of the file or the text in bytes (limit `KNOWLEDGE_UPLOAD_MAX_BYTES`, default 10 MB); 0 for a website. |
 | `start_url` | Text, optional | Websites only (migration 0047, T-611): the normalised address the crawl starts from, for example `https://alphaleo.tech/`. Empty for documents and text. |
-| `storage_key` | Text (64), optional | Server-made key of the stored file under `UPLOAD_DIR/knowledge`; empty for pasted text and after retiring. |
+| `storage_key` | Text (64), optional | Server-made key of the file in `stored_files`; empty for pasted text and after retiring. |
 | `text_body` | Text, optional | The pasted text itself; empty for documents. |
 | `status` | Text, required, default `uploaded`, one of `uploaded`, `extracting`, `chunked`, `ready`, `failed` | Pipeline stage (CHECK, `KnowledgeSourceStatus`). |
 | `error_message` | Text, optional | Readable reason for a failure, for example "no text layer, OCR not supported". Fixed wording; never document text. |
@@ -1639,6 +1640,22 @@ When any of these are added, add their sections here in the same task.
 | `outreach_message_id` | UUID, required, foreign key to `outreach_messages.id` (CASCADE) | The sent email whose logo was loaded. Indexed together with `opened_at`. |
 | `opened_at` | DateTime (timezone), required | When the logo was loaded (application clock). |
 | `client_kind` | Text, required, one of `proxy`, `bot`, `other` | What fetched the image (CHECK, `OpenClientKind`). `other` includes real mail clients and anything we cannot tell apart (for example Apple Mail Privacy Protection). |
+
+# Core module: stored files (`app/core/models.py`)
+
+## 71. StoredFile
+
+**Model Overview:** The bytes of one uploaded file.
+
+**File Location:** `BD_BACKEND/app/core/models.py` (class `StoredFile`, table `stored_files`; migration 0053).
+
+**Purpose:** Keeps lead import files, knowledge documents and campaign attachments in PostgreSQL, so the API and the worker can read them on a host that cannot share a disk between services. There are no foreign keys: `import_files`, `knowledge_sources` and `campaign_attachments` keep the key in `storage_key`. Example: a rep uploads `contacts.csv` to the API; the row is saved here and the worker reads it to import the leads.
+
+| Field Name | Type | Description |
+|---|---|---|
+| `key` | Text (64), primary key | Server-made key: 32 hex characters plus an extension (never the user's file name). |
+| `content` | Bytes, required | The whole file. |
+| `created_at` | DateTime (timezone), required | When it was saved (application clock). |
 
 # Keeping this file current
 

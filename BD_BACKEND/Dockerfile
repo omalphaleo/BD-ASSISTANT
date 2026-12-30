@@ -51,5 +51,6 @@ RUN if [ "$INSTALL_DEV" = "true" ]; then pip install -e ".[dev]"; else pip insta
 USER appuser
 EXPOSE 8000
 
-# Default: API. The worker service overrides this command.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Default: migrations, worker and API in one container (start.sh), for hosts that run one command
+# per app. Local compose overrides this with a separate command for each service.
+CMD ["sh", "start.sh"]

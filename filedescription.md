@@ -23,7 +23,7 @@ How to read: each file has a short **Purpose** (what it does and why it exists),
 | `USERPROMPT.md` | Append-only log of development prompts and task summaries; not used by the app. |
 | `Makefile` | Thin `make check` entry point (B5): one target, `check`, that runs `bash scripts/check.sh`. Holds no logic, so the same checks run where make is unavailable or blocked. |
 | `scripts/check.sh` | The "is it green" script (B5), run from the repo root by any path. Steps in order, stopping at the first failure (`set -euo pipefail`): `docker compose up -d --wait db`; `docker compose build api` (the image copies code at build time, so this avoids checking a stale snapshot); `ruff check .` and `pytest` in the api image; then `npm run typecheck`, `npm run lint` and `npm test` in `BD_FRONTEND` (fails with a hint when `node_modules` is missing). `step()` prints a heading per step. Playwright is excluded (needs the full stack and A8). |
-| `docker-compose.yml` | Local-dev stack: `db` (PostgreSQL 17 + pgvector), `api` (runs `alembic upgrade head`, then uvicorn), `worker` (Procrastinate), `frontend` (verified in B5: the compose-built frontend serves `/login` and redirects `/leads` to `/login`; B3 adds `API_INTERNAL_URL=http://api:8000` so the Next.js server can reach the API by service name). Credentials come from `.env`. |
+| `docker-compose.yml` | Local-dev stack: `db` (PostgreSQL 17 + pgvector), `api` (runs `alembic upgrade head`, then uvicorn), `worker` (Procrastinate), `frontend` (verified in B5: the compose-built frontend serves `/login` and redirects `/leads` to `/login`; B3 adds `API_INTERNAL_URL=http://api:8000` so the Next.js server can reach the API by service name; the frontend is built with `NEXT_PUBLIC_API_BASE_URL=/api` unless overridden, so the browser's calls go through the frontend server). Credentials come from `.env`. |
 | `.env.example` | Template for the root `.env` read by compose (`POSTGRES_*`, optional session settings). |
 | `.gitignore` | Keeps secrets (`.env`), the per-developer `.claude/settings.local.json`, Python caches, Node/Next.js build output (`node_modules/`, `.next/`, `next-env.d.ts`, `*.tsbuildinfo`) and local artefacts out of git. |
 
@@ -52,7 +52,8 @@ How to read: each file has a short **Purpose** (what it does and why it exists),
 |---|---|
 | `pyproject.toml` | Package metadata (Python 3.12), runtime dependencies (FastAPI, SQLAlchemy, Alembic, psycopg, Procrastinate, argon2-cffi), dev extras (pytest, httpx, ruff), ruff and pytest settings. |
 | `alembic.ini` | Alembic settings (`script_location = migrations`); the database URL is deliberately not here, `migrations/env.py` supplies it. |
-| `Dockerfile` | Backend image used for both API and worker; installs the package (dev extras when `INSTALL_DEV=true`), runs as a non-root user, default command starts uvicorn on port 8000. |
+| `Dockerfile` | Backend image used for both API and worker; installs the package (dev extras when `INSTALL_DEV=true`), runs as a non-root user, default command runs `start.sh` (API on port 8000). |
+| `start.sh` | Default command for a single-container deployment: runs `alembic upgrade head`, applies the Procrastinate schema, then runs the worker and the API together. `stop_all` stops both on TERM or when either one exits (exit code 1), so the host restarts the container. Local compose does not use it. |
 | `.dockerignore` | Keeps secrets, virtualenvs and caches out of the image. |
 | `.env.example` | Template for a native (non-Docker) `.env`: `DATABASE_URL`, `APP_ENV`, session settings. |
 | `openapi.json` | Generated, committed OpenAPI schema (sorted keys, 2-space indent); the single contract the frontend client is generated from. Never hand-edited: regenerate with `python -m app.export_openapi` after every API change (task A1). |
@@ -916,7 +917,7 @@ Writes or checks `BD_BACKEND/openapi.json` so the frontend has one stable contra
 | File and names | What it does | Why it is used |
 |---|---|---|
 | `errors.py`: `UploadErrorKind`, `UploadRejectedError`, `MappingErrorKind`, `MappingRejectedError` (M2-A2), `ImportNotFoundError`, `StorageError` | One refusal exception with a kind and a fixed client-safe message; a 404 error; an internal storage failure. | The API maps each kind to one 4xx status; messages never contain file contents, names or paths. |
-| `storage.py`: `FileStorage` (protocol), `LocalDiskStorage`, `new_storage_key()`, `get_file_storage()` | Save (atomic rename), open and delete objects in `UPLOAD_DIR` by server-generated key (`<32 hex>.csv/.xlsx`, checked with `fullmatch` on every call). | The api and the worker share one directory; the store is replaceable; no path traversal is possible. |
+| `storage.py`: `FileStorage` (protocol), `DatabaseStorage` (used by the app: rows of `stored_files`, one short transaction per call), `LocalDiskStorage` (tests' stand-in), `new_storage_key()`, `get_file_storage()` | Save, open and delete objects by server-generated key (`<32 hex>.csv/.xlsx`, checked with `fullmatch` on every call). | The api and the worker share one directory; the store is replaceable; no path traversal is possible. |
 | `xlsx_safety.py`: `ZipLimits`, `check_xlsx_archive()` | Reads only the ZIP directory: entry count, per-member and total size, compression ratio (members of 64 KB or more), encrypted members, presence of `xl/workbook.xml`. | Stops decompression bombs and non-workbooks before openpyxl opens the file; nothing is extracted. |
 | `parsers.py`: `FileFormat`, `UploadLimits`, `WorksheetInfo`, `ParsedFile`, `detect_format()`, `parse_upload()`, `count_worksheet()`, `read_worksheet_headers()`, `iter_records()` (M2-A2: non-blank records with sheet row numbers, header first), `limits_from_settings()` | CSV: strict UTF-8 (BOM allowed) then Windows-1252, delimiter comma or semicolon chosen by the header and 20-row consistency, ambiguous or single-column files refused. XLSX: read-only, cached values only, lists every sheet with its non-empty data-row count (stops at limit + 1). Blank rows and the header are never counted. | Enforces D-110 and the agreed format rules. |
 | `multipart.py`: `read_upload()`, `ReceivedUpload` | Reads the multipart body with a byte counter (Content-Length check, then while streaming), finds the `file` part and the `allow_duplicate` field, hashes the file. | FastAPI's normal file parameter buffers everything first, so the 20 MB limit could not be enforced while receiving. |
@@ -2960,7 +2961,7 @@ T-705: "Replies by category" is a donut with all nine categories (`ReplyCategori
 
 | File | What changed and why |
 |---|---|
-| `BD_BACKEND/migrations/versions/0053_user_profile_preferences.py` (new) | One migration after 0052: `users` gains `phone`, `job_title`, `department`, `last_login_at` (all optional), `time_zone` ('Asia/Kolkata'), `date_format` ('d_mon_yyyy', CHECK on the four values) and the three switches `notify_approval_requests`, `notify_send_failures`, `notify_system` (true). Existing users are kept with the defaults. |
+| `BD_BACKEND/migrations/versions/0054_user_profile_preferences.py` (new) | One migration after 0053 (renumbered from 0053 after main added `stored_files` as 0053): `users` gains `phone`, `job_title`, `department`, `last_login_at` (all optional), `time_zone` ('Asia/Kolkata'), `date_format` ('d_mon_yyyy', CHECK on the four values) and the three switches `notify_approval_requests`, `notify_send_failures`, `notify_system` (true). Existing users are kept with the defaults. |
 | `BD_BACKEND/app/core/models.py` | The new `User` columns and the constants `PHONE_MAX_LENGTH`, `PROFILE_TEXT_MAX_LENGTH`, `DEFAULT_TIME_ZONE`, `DEFAULT_DATE_FORMAT`, `DATE_FORMATS`. |
 | `BD_BACKEND/app/core/schemas.py` | `SessionUserResponse` also returns `name`, `time_zone`, `date_format` (the shell needs them on every page); `ProfileResponse` (own profile); `UpdateProfileRequest` (name required, phone shape and 7 to 15 digits, 100-character limits, `extra="forbid"` so role, status, email and id are refused with a 422); `UpdatePreferencesRequest` (time zone must be a real IANA zone). |
 | `BD_BACKEND/app/core/profile_services.py` (new) | `update_own_profile()` and `update_own_preferences()`: change only the caller, audit the field names changed (never values). |
@@ -3230,6 +3231,33 @@ T-705: "Replies by category" is a donut with all nine categories (`ReplyCategori
 | File | What it does | Why |
 |---|---|---|
 | `docker-compose.yml`, `.env.example`, `README.md` (edited) | The frontend build argument `NEXT_PUBLIC_API_BASE_URL` is read from the environment, defaulting to `http://localhost:8000`. | A deployment needs the public backend address. |
+
+## T-717: One hostname for the app and the API
+
+| File | What it does | Why |
+|---|---|---|
+| `BD_FRONTEND/src/app/api/[...path]/route.ts` (new) | `forward` (exported as every HTTP method) sends `/api/*` to `API_INTERNAL_URL` without the prefix, streaming the body and returning status, headers and cookies; 503 when the variable is unset, 502 when the backend is unreachable. | The session cookie is host-only, so the app and API must share a hostname. |
+| `BD_FRONTEND/tests/unit/api-proxy.test.ts` (new) | Path, query, cookie and body pass-through; status and `Set-Cookie`; 503 and 502. | Deployed sign-in depends on it. |
+| `BD_FRONTEND/Dockerfile`, `src/lib/auth-server.ts`, `.env.local.example` (edited) | The image defaults `NEXT_PUBLIC_API_BASE_URL` to `/api`; the server session check needs an absolute address and no longer falls back to `/api`. | The build needs no host-specific value. |
+
+## T-725: Backend start script
+
+| File | What it does | Why |
+|---|---|---|
+| `BD_BACKEND/start.sh` (new), `BD_BACKEND/Dockerfile` (edited) | The image's default command now migrates the database and runs the worker beside the API. | A host that runs one command per app cannot share the upload folder between two apps. |
+| `BD_BACKEND/tests/test_start_script.py` (new) | `_stub_commands` fakes the three programs; tests cover a failed migration, a dead worker and TERM. | A dead worker must not go unnoticed. |
+
+## T-742: Uploaded files are kept in the database
+
+| File | What it does | Why |
+|---|---|---|
+| `BD_BACKEND/app/core/models.py` (edited) | Model `StoredFile` (`stored_files`): `key`, `content`, `created_at`. | One place every process can read. |
+| `BD_BACKEND/app/core/stored_files.py` (new) | `put_file` (save or replace), `get_file` (bytes or None), `delete_file`; none of them commits. | Imports, knowledge and attachments share them. |
+| `BD_BACKEND/migrations/versions/0053_stored_files.py` (new) | Creates `stored_files`; files already on disk are not copied. | Schema for the above. |
+| `BD_BACKEND/app/imports/storage.py` (edited) | `DatabaseStorage` (`save`, `open`, `delete`, one short transaction each) is what `get_file_storage()` returns. | A host may not share a disk between `api` and `worker`. |
+| `BD_BACKEND/app/content/knowledge_sources_api.py`, `app/ai/knowledge_tasks.py` (edited) | Use `get_file_storage()` instead of the `UPLOAD_DIR/knowledge` folder. | Same reason. |
+| `BD_BACKEND/app/campaigns/attachments.py`, `attachments_api.py`, `app/mail/senders.py` (edited) | Attachments are saved and removed in the same transaction as their row; `read_attachment_bytes(db, attachment)` still checks the hash. | Same reason. |
+| `BD_BACKEND/tests/test_database_storage.py` (new), `test_campaign_attachments.py` (edited) | Round trip, delete, refused keys, default store; the tampered file is altered in the table. | One test per rule. |
 
 ### T-754: Test and lint fixes after merging main
 

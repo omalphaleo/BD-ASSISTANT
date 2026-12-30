@@ -121,7 +121,7 @@ class ProfileResponse(UserDetailResponse):
     """The signed-in user's own My Profile data (GET and PATCH /users/me).
 
     Adds the optional personal fields, the stored last login (None until the next sign-in after
-    migration 0053), the display preferences and the three bell-alert switches. Never includes
+    migration 0054), the display preferences and the three bell-alert switches. Never includes
     the password hash.
     """
 
