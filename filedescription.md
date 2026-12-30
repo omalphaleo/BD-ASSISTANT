@@ -23,7 +23,7 @@ How to read: each file has a short **Purpose** (what it does and why it exists),
 | `USERPROMPT.md` | Append-only log of development prompts and task summaries; not used by the app. |
 | `Makefile` | Thin `make check` entry point (B5): one target, `check`, that runs `bash scripts/check.sh`. Holds no logic, so the same checks run where make is unavailable or blocked. |
 | `scripts/check.sh` | The "is it green" script (B5), run from the repo root by any path. Steps in order, stopping at the first failure (`set -euo pipefail`): `docker compose up -d --wait db`; `docker compose build api` (the image copies code at build time, so this avoids checking a stale snapshot); `ruff check .` and `pytest` in the api image; then `npm run typecheck`, `npm run lint` and `npm test` in `BD_FRONTEND` (fails with a hint when `node_modules` is missing). `step()` prints a heading per step. Playwright is excluded (needs the full stack and A8). |
-| `docker-compose.yml` | Local-dev stack: `db` (PostgreSQL 17 + pgvector), `api` (runs `alembic upgrade head`, then uvicorn), `worker` (Procrastinate), optional `frontend` profile (verified in B5: the compose-built frontend serves `/login` and redirects `/leads` to `/login`; B3 adds `API_INTERNAL_URL=http://api:8000` so the Next.js server can reach the API by service name). Credentials come from `.env`. |
+| `docker-compose.yml` | Local-dev stack: `db` (PostgreSQL 17 + pgvector), `api` (runs `alembic upgrade head`, then uvicorn), `worker` (Procrastinate), `frontend` (verified in B5: the compose-built frontend serves `/login` and redirects `/leads` to `/login`; B3 adds `API_INTERNAL_URL=http://api:8000` so the Next.js server can reach the API by service name). Credentials come from `.env`. |
 | `.env.example` | Template for the root `.env` read by compose (`POSTGRES_*`, optional session settings). |
 | `.gitignore` | Keeps secrets (`.env`), the per-developer `.claude/settings.local.json`, Python caches, Node/Next.js build output (`node_modules/`, `.next/`, `next-env.d.ts`, `*.tsbuildinfo`) and local artefacts out of git. |
 
@@ -1488,7 +1488,7 @@ Common helpers repeated in several files: `_alembic_config(url)` (Alembic config
 | `public/.gitkeep` | Keeps the otherwise empty `public/` folder in git; the Dockerfile copies `public/` and fails if it is missing. |
 | `.env.local.example` | Template for the git-ignored `.env.local`: `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8000`, public) and, from B3, an optional commented `API_INTERNAL_URL` (server-side only, for Docker; falls back to the public URL). B4 adds commented `E2E_*` placeholders (base URL and the fake rep and admin test accounts) for Playwright. No real secrets. |
 | `AGENTS.md` | Auto-written by `next dev` (Next.js agent notes). Not part of the B1 scope; keep or delete is pending the owner's decision. |
-| `Dockerfile` | Three-stage Next.js build (deps, build, standalone run). Verified for B1: the image builds and serves the page. Used by the optional `frontend` compose profile. |
+| `Dockerfile` | Three-stage Next.js build (deps, build, standalone run). Verified for B1: the image builds and serves the page. Used by the `frontend` compose service. |
 | `.dockerignore` | Excludes `node_modules`, build output and env files from the frontend image. |
 | `temp.md` | Empty placeholder. |
 
@@ -3188,3 +3188,56 @@ T-705: "Replies by category" is a donut with all nine categories (`ReplyCategori
 |---|---|
 | `BD_FRONTEND/src/lib/login/loginAnimation.ts` | `mountLoginAnimation(host, card, list, footer)` sizes the drawing from the feature rows (zoom cancels out); LOW flight path replaces SHORT; the zoom division was removed. |
 | `BD_FRONTEND/src/components/login/LoginAnimation.tsx` | Passes the feature list (the element before the host) and the footer. |
+
+## Email inference profiles for the local model (T-693)
+
+| File | Purpose | Functions and classes |
+|---|---|---|
+| `BD_BACKEND/app/ai/ollama.py` (edited) | Holds the parameters of the two email tasks on Ollama and builds their requests; tasks without options are unchanged. | `TaskProfile`, `TASK_PROFILES`; `build_profile_body` (`think` and `format` top level, the rest in `options`, optional `/no_think`); `_default_body`; `_messages`. |
+| `BD_BACKEND/app/ai/adapter.py` (edited) | Provider-neutral way to say which task is running. | `GenerationTask`, `GenerationOptions`; `generate` and `generate_structured` take optional `options`. |
+| `BD_BACKEND/app/ai/classify.py`, `drafting.py`, `email_assist.py`, `groq.py`, `fake.py` (edited) | Callers name their task; Groq ignores it. | none new |
+| `BD_BACKEND/app/config.py`, `docker-compose.yml`, `.env.example` files (edited) | Default `OLLAMA_MODEL` is `qwen3.5:9b`. | none |
+| `BD_BACKEND/app/campaigns/review_schemas.py`, `review.py`, `app/ai/contracts.py`, `openapi.json`, `BD_FRONTEND/src/lib/api/types.gen.ts` (edited) | The assist request body accepts `complex_reply` (default false). | `EmailAiAssistRequest`, `EmailAssistRequest`. |
+| `BD_BACKEND/tests/test_ai_llm_profiles.py` (new), `tests/test_kb_pipeline.py` (edited) | Profile values, request payloads, the configured model and classification fallback; a test fake accepts `options`. | none |
+
+## Draft quality for local models (T-697)
+
+| File | Purpose | Functions and classes |
+|---|---|---|
+| `BD_BACKEND/app/ai/lead_cleaning.py` (new) | Cleans CRM values before prompts and greetings. | `clean_title`, `clean_first_name`, `greeting_name`, `display_company`, `role_family`, `clean_lead`; `RoleFamily`, `ROLE_ANGLES`. |
+| `BD_BACKEND/app/ai/draft_rules.py` (new) | Pure code checks of a draft. | `validate_draft`, `Violation`, `DraftLimits`, `word_count`, `sentences`. |
+| `BD_BACKEND/app/ai/draft_retry.py` (new) | Keeps the best of at most three drafts. | `best_of_attempts`, `draft_limits`, `CheckedDraft`. |
+| `BD_BACKEND/app/ai/score_drafts.py` (new) | Scores a file of drafts and exports a review sample. | `score_draft`, `Score`, `write_report`, `safe_cell`, `main`. |
+| `BD_BACKEND/app/campaigns/export_drafts.py` (new) | Writes stored drafts and lead facts to a JSON file; read only. | `drafts_from_db`, `main`. |
+| `BD_BACKEND/app/ai/engine.py`, `drafting.py`, `payloads.py` (edited) | Local models get cleaned facts, one angle, the new prompt, checks and retries. | `_narrow_for_local_model`. |
+| `BD_BACKEND/app/ai/adapter.py`, `contracts.py`, `ollama.py` (edited) | New draft task, profile and error; `DraftedSequence` reports attempts and review flags. | `AiDraftAttemptsExhaustedError`. |
+| `BD_BACKEND/app/ai/fixed_text.py`, `validators.py` (edited) | Greeting and lead-identity check use the same cleaned name. | none new |
+| `BD_BACKEND/app/campaigns/drafting.py` (edited) | No second redraft after engine retries; flagged drafts need attention. | `_with_review_flags`. |
+| `BD_BACKEND/tests/test_ai_draft_quality.py` (new), `test_ai_engine_sequence.py`, `test_ai_llm_profiles.py` (edited) | Cleaning, rules, retry, scoring and the local engine path. | none |
+
+### First admin creation (T-698)
+
+| File | Purpose | Classes and functions (why) |
+|---|---|---|
+| `BD_BACKEND/app/create_admin.py` (new) | One-time command `python -m app.create_admin`: creates the first admin from ADMIN_EMAIL and ADMIN_PASSWORD, so a deployment with no terminal can get its first account. | `main` (reads the variables, maps every failure to a short message and exit 1), `_fail` (prints an error). |
+| `BD_BACKEND/app/core/user_services.py` (edited) | Holds the rule for bootstrapping the first admin. | `create_first_admin` (creates only when no admin exists, never promotes a user, audits `user.admin_seeded`), `InvalidAdminCredentialsError` (bad email or password length). |
+| `BD_BACKEND/migrations/env.py` (edited) | An advisory lock makes concurrent `alembic upgrade` runs (api and create-admin) take turns. | `run_migrations_online` (takes the lock while migrating). |
+| `BD_BACKEND/tests/test_create_admin.py` (new) | Tests of the rules above. | `no_admins` fixture; one test each for create and login, second run, non-admin email, invalid input, missing variable. |
+| `docker-compose.yml`, `.env.example` (edited) | One-time `create-admin` service and its two empty variables. | none |
+
+## T-709: Deployed API address
+
+| File | What it does | Why |
+|---|---|---|
+| `docker-compose.yml`, `.env.example`, `README.md` (edited) | The frontend build argument `NEXT_PUBLIC_API_BASE_URL` is read from the environment, defaulting to `http://localhost:8000`. | A deployment needs the public backend address. |
+
+### T-754: Test and lint fixes after merging main
+
+| File | Change |
+|---|---|
+| `src/components/content/KnowledgePagesDialog.tsx`, `KnowledgeSourcesPanel.tsx` | Loading no longer sets state synchronously in an effect (lint); the page dialog clears its table in `showPage` / `retry`. |
+| `src/components/dashboard/CampaignLeads.tsx` | The typed search text follows the address by comparing with the last shown value during render, not in an effect. |
+| `src/components/profile/profile.module.css` | Two media queries now use the scaled breakpoints (804px, 536px). |
+| `src/components/ui/ui.module.css` | The `.primary` explanation comment moved inside the rule; no style change. |
+| `tests/unit/*` (DashboardReplyLinks, DashboardScreen, ReplyDetail, import-mapping, reply-category-colour, content-config-screens), `BD_BACKEND/tests/test_dashboard_lead_status.py`, `test_search_api.py` | Stale queries, class names, enum pairing and mocks corrected; no assertion removed. |
+

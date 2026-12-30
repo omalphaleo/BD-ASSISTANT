@@ -4918,6 +4918,11 @@
         "additionalProperties": false,
         "description": "Prompt and target fields for refining one email during review.",
         "properties": {
+          "complex_reply": {
+            "default": false,
+            "title": "Complex Reply",
+            "type": "boolean"
+          },
           "current_sections": {
             "maxProperties": 10,
             "patternProperties": {

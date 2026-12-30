@@ -35,9 +35,9 @@ describe("categoryTone", () => {
     expect(categoryTextClass("interested")).toBe("reply-text-positive");
     expect(categoryBadgeClass("interested")).toContain("badge-ok");
     expect(categoryTextClass("not_interested")).toBe("reply-text-negative");
-    expect(categoryBadgeClass("not_interested")).toContain("badge-error");
+    expect(categoryBadgeClass("not_interested")).toContain("badge-danger");
     expect(categoryTextClass("unsubscribe")).toBe("reply-text-negative");
-    expect(categoryBadgeClass("unsubscribe")).toContain("badge-error");
+    expect(categoryBadgeClass("unsubscribe")).toContain("badge-danger");
     for (const neutral of ["out_of_office", "unclear", "unclassified", null, "mystery"]) {
       expect(categoryTextClass(neutral)).toBe("");
     }

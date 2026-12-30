@@ -150,8 +150,15 @@ def test_sent_not_sent_and_failed_add_up_to_the_leads(db_session: Session) -> No
 
     assert (total, sent, not_sent, failed) == (7, 2, 4, 1)
     assert sent + not_sent + failed == total
-    by_filter = (0, sent, failed, not_sent)  # replied, not replied, failed, not sent
-    for status, expected in zip(DashboardLeadStatus, by_filter, strict=True):
+    # Paired by name, so the test does not depend on the order the enum lists its members in.
+    by_filter = {
+        DashboardLeadStatus.REPLIED: 0,
+        DashboardLeadStatus.NOT_REPLIED: sent,
+        DashboardLeadStatus.NOT_SENT: not_sent,
+        DashboardLeadStatus.FAILED: failed,
+    }
+    assert set(by_filter) == set(DashboardLeadStatus)
+    for status, expected in by_filter.items():
         page = dashboard_leads.list_leads(
             db_session, rep, campaign.id, search=None, status=status, limit=50, offset=0
         )

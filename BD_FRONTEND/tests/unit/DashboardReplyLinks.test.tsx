@@ -90,7 +90,7 @@ beforeEach(() => {
   Object.values(mocks).forEach((mock) => mock.mockReset());
   mocks.sendingMode.mockResolvedValue({ data: { real_sending_enabled: true } });
   mocks.funnel.mockResolvedValue({ data: { total: 4, eligible: 2, emailed: 1, replied: 1, interested: 0, test_mode: false, campaigns: [] } });
-  mocks.activity.mockResolvedValue({ data: { period: "weekly", points: [], test_mode: false } });
+  mocks.activity.mockResolvedValue({ data: { period: "day", points: [], test_mode: false } });
   mocks.replies.mockResolvedValue({ data: { items: [], total: 0, category_replies: 0, category_leads: 0 } });
   mocks.dashboard.mockResolvedValue({
     data: {

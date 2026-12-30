@@ -54,12 +54,12 @@
   height: calc(16 * var(--u));
 }
 
-/* One primary action per view: solid navy. T-728: the hover, focus and pressed colours are written
+.primary {
+  /* One primary action per view: solid navy. T-728: the hover, focus and pressed colours are written
    out here (not inherited) because the global `a:hover` rule (specificity 0,1,1) beat the plain
    `.primary` colour (0,1,0) on link buttons, so white text turned navy on a navy hover background.
    These selectors are stronger (0,3,0). The weight is 700 in every state, so the text never changes
    width on hover. */
-.primary {
   font-weight: 700;
   color: var(--accent-fg);
   background: var(--accent-primary);

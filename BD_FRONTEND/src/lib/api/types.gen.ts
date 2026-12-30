@@ -3017,6 +3017,10 @@ export type EmailAddressResponse = {
  */
 export type EmailAiAssistRequest = {
     /**
+     * Complex Reply
+     */
+    complex_reply?: boolean;
+    /**
      * Current Sections
      */
     current_sections?: {

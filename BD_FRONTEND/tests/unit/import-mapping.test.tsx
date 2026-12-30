@@ -181,7 +181,7 @@ describe("MappingStep", () => {
   it("same field on two ticked columns: a message beside both rows and Import is off", async () => {
     const user = userEvent.setup();
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
-    await screen.findByLabelText(/column 3: \(no header\)/);
+    await screen.findByRole("button", { name: /column 3: \(no header\)/ });
 
     await pickField(user, /column 3: \(no header\)/, "email", /^Email/);
 

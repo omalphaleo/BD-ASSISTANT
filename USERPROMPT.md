@@ -12379,6 +12379,211 @@ Summary: Replies by category restyled as a donut with nine rows, a placeholder b
 
 Status update: Completed (2026-12-24), pending the user's visual check.
 
+## T-690: Why is the database not running in Docker (2026-12-24)
+Prompt:
+> WHY DB IS NOT RUNNING IN DOCKER
+
+Status: Needs input
+
+Summary: The `db` container (and api, worker, frontend) is only "Created"; `docker start` on db hangs in the Docker engine, whose VM log shows session healthchecks failing ("only one connection allowed"). No compose, port or disk problem found. Proposed fix: restart Docker Desktop, then `docker compose up -d db api worker` (not run).
+Status update: Needs input (2026-12-24)
+
+## T-691: Fix containers stuck in Created after quitting Docker (2026-12-24)
+Prompt:
+> FIX THIS ISSUE I QUIT AND RE REUN COMMAND STILL SHOW SAME I QUIT FROM WINDOW TASKBAR
+
+Status: Needs input
+
+Summary: Docker had restarted properly, but even a plain network-less test container hangs on start, so the engine (Docker VMM backend) is at fault, not the project. WSL 2 needs "Virtual Machine Platform" enabled (admin + reboot), which the user must do; test containers removed.
+Status update: Needs input (2026-12-24)
+
+## T-692: Docker says Virtual Machine Platform is not enabled (2026-12-24)
+Prompt (pasted Docker Desktop message):
+> Virtual Machine Platform is not enabled
+> WSL requires the Virtual Machine Platform Windows feature. Enable it in administrator PowerShell.
+>
+> Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform
+> This changes a Windows feature. On a managed computer, check with your IT administrator before making changes. Save your work and restart Windows after the change. Restarting only Docker Desktop is not enough. Docker Desktop will not run these commands or restart Windows for you.
+
+Status: Needs input
+
+Summary: Explained that the user needs to run the command in an administrator PowerShell and restart Windows; nothing was changed on the machine.
+Status update: Needs input (2026-12-24)
+
+## T-693: Task-specific LLM inference profiles for qwen3.5:9b on Ollama (2026-12-24)
+
+Prompt (pasted, verbatim):
+> Implement task-specific LLM inference profiles for `qwen3.5:9b` (Ollama CPU-only setup on Intel i5-13420H, 24 GB RAM) in our email backend so that email classification and email composition use separate, configurable parameter profiles.
+>
+> Requirements:
+> 1. Create a centralized inference config/profiles module (e.g., `llmProfiles.ts` / `llm_profiles.py` matching the repo's stack) defining two profiles:
+>    - `EMAIL_CLASSIFICATION`:
+>      - `model`: `"qwen3.5:9b"`
+>      - `think`: `false` (and support appending `/no_think` if the client/runtime requires prompt-level toggle)
+>      - `temperature`: `0.05` (configurable within `0.0`–`0.1`)
+>      - `top_p`: `0.9`
+>      - `repeat_penalty`: `1.0`
+>      - `num_predict`: `120` (configurable within `100`–`150`)
+>      - `format`: `"json"` (or JSON Schema)
+>      - `num_ctx`: `4096`
+>      - `num_thread`: `8`
+>    - `EMAIL_COMPOSITION`:
+>      - `model`: `"qwen3.5:9b"`
+>      - `think`: `false` (allow explicit per-request override to `true` only for complex replies)
+>      - `temperature`: `0.65` (configurable within `0.6`–`0.7`)
+>      - `top_p`: `0.88` (configurable within `0.85`–`0.9`)
+>      - `repeat_penalty`: `1.08` (configurable within `1.05`–`1.1`)
+>      - `num_predict`: `500` (configurable within `400`–`600`)
+>      - `format`: `null` (omit/unset for plain text or Markdown)
+>      - `num_ctx`: `4096`
+>      - `num_thread`: `8`
+> 2. Wire the email classification service/endpoint to always use `EMAIL_CLASSIFICATION` and validate/parse the JSON response (with safe fallback/error handling if parsing fails).
+> 3. Wire the email drafting/composition service/endpoint to use `EMAIL_COMPOSITION`, allowing an optional `complexReply?: boolean` flag to enable `think: true` when explicitly requested.
+> 4. Ensure Ollama request payloads map `think` and `format` at the top level (when set) and `num_ctx`, `num_thread`, `temperature`, `top_p`, `repeat_penalty`, and `num_predict` inside `options`.
+> 5. Keep env-var overrides optional with the exact defaults above, and add unit tests verifying both profiles and payload construction.
+
+Status: Completed
+
+Follow-up (2026-12-24), verbatim (the first part is pasted):
+> OLLAMA_CLASSIFY_MODEL=qwen3.5:9b
+> # OLLAMA_CLASSIFY_TEMPERATURE=0.05
+> # OLLAMA_CLASSIFY_TOP_P=0.9
+> # OLLAMA_CLASSIFY_REPEAT_PENALTY=1.0
+> # OLLAMA_CLASSIFY_NUM_PREDICT=120
+> # OLLAMA_COMPOSE_MODEL=qwen3.5:9b
+> # OLLAMA_COMPOSE_TEMPERATURE=0.65
+> # OLLAMA_COMPOSE_TOP_P=0.88
+> # OLLAMA_COMPOSE_REPEAT_PENALTY=1.08
+> # OLLAMA_COMPOSE_NUM_PREDICT=500
+> # OLLAMA_NUM_CTX=4096
+> # OLLAMA_NUM_THREAD=8
+> # OLLAMA_APPEND_NO_THINK=false
+> " instead of putting in env file put this into ollama connector file because in future there might be chancce we can change our model to different provider or use different model. and also if i use hosted-model so it will work normally without any major changes on give name in env file
+
+Summary: Added task profiles for reply classification and email composition, held in `app/ai/ollama.py` (follow-up: no per-parameter env variables; default `OLLAMA_MODEL` is now `qwen3.5:9b`; Groq unaffected), plus `complex_reply` on the assist endpoints.
+Full backend run: 4847 passed, 1 failure that also happens on the last commit (`test_finalize_refuses_changes_a_rep_made`); not checked against a live `qwen3.5:9b` (no model installed).
+Status update: Completed (2026-12-24)
+
+## T-694: Verify Ollama setup after model pull (2026-12-24)
+
+Prompt (pasted, verbatim):
+> success
+> PS C:\Users\OmSaraswat> ollama serve
+> Error: listen tcp 127.0.0.1:11434: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+> PS C:\Users\OmSaraswat>
+
+Status: Completed
+
+Summary: The port error means Ollama is already running and `qwen3.5:9b` is installed; a live synthetic check returned valid JSON for classification (22 s) and a three-email draft (89 s). The running API still needs `OLLAMA_MODEL=qwen3.5:9b` and a rebuild.
+Status update: Completed (2026-12-24)
+
+## T-695: AI is not working in the app (2026-12-24)
+
+Prompt (verbatim):
+> ai is not working in my app
+
+Status: Needs input
+
+Summary: Cause found: api and worker run with `OLLAMA_MODEL=qwen3:8b`, which is not installed (only `qwen3.5:9b`), so every AI call returns HTTP 404. The user needs to change the root `.env` and recreate both containers.
+Status update: Needs input (2026-12-24)
+
+## T-696: Raise quality of Qwen-generated outreach emails (2026-12-24)
+
+Prompt (pasted, verbatim):
+> Task: raise the quality of Qwen-generated outreach emails
+> Goal
+> Our local Ollama Qwen model writes a three-email cold outreach sequence (subject, opening, relevance, optional proof point, follow-up 1, follow-up 2) from Alphaleo, a Salesforce services company. Current average rating is about 3.75 / 5. Target: average 4.5 or higher, no lead below 4.0, and zero unsupported claims.Get there mainly through code (input cleaning, validation, targeted retry), not only by changing sampling settings.
+> First, read the code and report before editing
+> Find the Ollama client, TASK_PROFILES, the email drafting prompt, and where greeting, call to action and signature are added.
+> Confirm which GenerationTask profile the three-email drafting call really uses, and the real value of OLLAMA_MODEL. Comments mention 8B and 9B models; we believe it may be a 32B model.
+> Check the effective num_ctx. CONTEXT_TOKENS = 8192, but TaskProfile.num_ctx defaults to 4096.
+> Check whether the drafting call passes a JSON schema, since EMAIL_COMPOSITION has response_format=None.
+> Known problems (from 28 generated leads)
+> 26 of 28 first emails were under the minimum AI word count (ai_min, about 72).
+> About 16 leads had statements not in the lead data (regional team, similar clients, "small IT budget").
+> Some emails copied sentences from the example inside the system prompt.
+> Follow-ups often did not name the company, and added their own call to action although the app adds one.
+> Subjects were mostly "<Company> sales visibility".
+> Openings used "you likely" or stated a problem as fact.
+> Raw CRM values leaked: first names "Crm", "A", "Md", "Rs"; titles like "Sales_Manager_AP"; companies in all capitals.
+> A lead was written about in third person ("John leads...").
+> Finance and service delivery leads got a sales pipeline pitch.
+> Changes
+> 1. Clean the lead data before the model sees it
+> Title: replace underscores and drop the trailing region code ("Sales_Manager_AP" -> "Sales Manager"; "CxO_General_Manager_AP" -> "General Manager"). Never expand "AP" into a region.
+> First name: if it is missing, one or two letters, or a placeholder such as "Crm", use a neutral greeting and do not send the value to the model.
+> Company: fix all-capitals names for display, keeping real acronyms (for example DSV).
+> Add a role family (sales, marketing, business development, operations, service delivery, customer success, finance, IT, general management) with one allowed angle for each, and pass only that angle to the model.
+> Pass industry, technologies, location and employee count when the CRM has them. Never guess them.
+> 2. Fix the prompt
+> Resolve the conflict: the step instruction says relevance is "2 to 3 sentences" while the writing rules say "exactly 3 sentences of 18 to 25 words".
+> Remove the full worked example, or replace its sentences with a structural outline the model cannot copy.
+> State: address the lead as "you"; open with a fact or a question; never "likely"; never imply past clients or results; follow-ups name the company, add one new point and contain no request or question.
+> Give the word target per field (opening 25-35 words, relevance 55-70), which a small model follows better than a combined total.
+> 3. Validate every draft in code
+> Write validate_draft(draft, lead) -> list[Violation], a pure function with unit tests:
+> subject is 60 characters or fewer and is not only "<Company> sales visibility" or "Sales visibility for <Company>"
+> opening has at most 2 sentences and names the company
+> opening plus relevance is between ai_min and ai_max
+> relevance has 3 sentences, each 25 words or fewer
+> follow-ups are within their limits, name the company, and have no question or "happy to / glad to / let me know / open to"
+> none of: likely, streamline, seamless, boost, operational efficiency
+> none of: similar firms, similar teams, others in, our recent, we've seen, I've seen
+> no number, client, tool, region, location or system (such as ERP) that is not in the input
+> no sentence that matches text from the system prompt
+> follow-ups do not repeat sentences from the first email
+> 4. Retry with exact feedback
+> If there are violations, call the model again with a short list of them in the existing feedback field (for example "relevance sentence 2 is 31 words, maximum 25").
+> At most 2 retries. Keep the draft with the fewest violations.
+> If an unsupported claim is still there, mark the draft needs_review. Never auto-approve it.
+> Log attempts, violations and seconds per lead.
+> 5. Model settings (test these; do not assume they are better)
+> Starting values for the drafting call:
+> temperature 0.35 (now 0.65 for composition)
+> top_p 0.9
+> repeat_penalty 1.0 (penalties can distort JSON and copied names)
+> num_ctx 8192
+> num_predict 900
+> think false, keep removing <think> blocks
+> send a JSON schema in the format field of /api/chat, with the required keys
+> Compare these with the current values on the same leads. Also try think=true once and report quality against time; it needs a larger num_predict.
+> Do not change the settings used by email classification.
+> Scoring (build this as score_drafts.py)
+> Rate each point from 0 to 5, then take the weighted total.
+> Point    Weight    Full marks when    Deductions
+> Subject    10%    specific, 60 characters or fewer    -1 too long; -1.5 generic
+> Personalisation    20%    uses a real detail: industry, tool, location, size or role-specific angle    only name, title and company: maximum 3.5; -1 raw code or third person; -0.5 presumes a problem; -0.3 name in capitals
+> Relevance    20%    concrete outcomes that fit the role    -1 wrong for the role; -0.4 per sentence over 25 words
+> Accuracy    30%    every statement is supported by the input    -1.5 unsupported; -1.5 more if it claims results or clients
+> Follow-ups    10%    names the company, adds a new point    -1 company not named; -0.5 extra call to action
+> Length and tone    10%    within limits, no filler    -1 under or over; -1 opening over 2 sentences; -0.5 filler; -0.5 follow-up too long
+> Code can check length, banned phrases and naming. Accuracy and role fit also need a human check: export 10 random leads per run for review.
+>
+> Rules
+> Keep existing public interfaces and tests working.
+> Do not send any email or write to the live CRM.
+> No new paid services.
+
+Status: Needs input
+
+Summary: Read-only report before editing: drafting runs `qwen3.5:9b` with the composition profile (num_ctx 4096) and sends a JSON schema; likely causes are the prompt's worked example, the guidance profile text and a sentence-count conflict. No code changed; waiting for approval of the plan and answers.
+Status update: Needs input (2026-12-24)
+
+## T-697: Implement the approved email quality plan, without drafting any job (2026-12-24)
+
+Prompt (verbatim):
+> approved task but dont drraft any job
+
+Status: Completed
+
+Follow-ups (2026-12-24, logged late), verbatim:
+> so can i test ?
+> did you change the system prompt ?
+> continue
+
+Summary: Added lead cleaning, draft checks with up to 3 attempts, the drafting profile, local prompt v2 and the export and scoring scripts; no drafting job or model draft was run. 208 affected tests pass; the full suite was not completed after the last fixes (stopped for low memory).
+Status update: Completed (2026-12-24)
+
 ## T-706: Dashboard: campaign chart on its own row, vertical bars, all campaigns (2026-12-28)
 
 Prompt:
@@ -13470,7 +13675,6 @@ Summary: One From / To range (IST, default All time) now filters every dated Das
 
 Status update: Completed (2026-12-28), pending the user's export, client regeneration, tests and visual check.
 
-
 ## T-720: My Profile page replaces the placeholder, with the backend it needs (2026-12-28)
 
 Prompt:
@@ -13494,7 +13698,6 @@ Summary: Replaced the placeholder with the real My Profile page and its backend:
 
 Status update: Completed (2026-12-28), pending the user's openapi export, client regeneration (the page imports new generated functions), migration, tests and a visual check.
 
-
 ## T-721: Fix 10 type errors in five unit-test files (sample users lack date_format and time_zone) (2026-12-28)
 
 Prompt: Fix the 10 type errors from `npx tsc --noEmit` in BD_FRONTEND/tests/unit (admin-tabs, AppShell, auth-and-logout, MailboxesTab, NavMenus): their sample users lack date_format and time_zone. Clearance to edit those test files. Add both fields with the backend defaults; no optional fields, casts or any; no app or generated code edits; no git writes; do not run tests, build or npm.
@@ -13504,7 +13707,6 @@ Status: Completed
 Summary: Added `time_zone: "Asia/Kolkata"` and `date_format: "d_mon_yyyy"` (the backend defaults) to the sample users in the five test files, on 7 user objects. Nothing run.
 
 Status update: Completed (2026-12-28), pending the user's `tsc` run.
-
 
 ## T-722: Profile page CSS should match the supplied picture (2026-12-28)
 
@@ -13516,7 +13718,6 @@ Summary: Restyled My Profile to the supplied picture: pale-blue summary band wit
 
 Status update: Completed (2026-12-28), pending the user's visual check.
 
-
 ## T-723: My Profile page rebuilt to match profile-reference.html exactly (2026-12-28)
 
 Prompt: TASK: Make the "My Profile" page look exactly like the finished sample page in file:///C:/Users/srustib/Downloads/profile-reference.html. Read the whole file first (exact CSS, HTML structure, icons); if it cannot be opened, stop and tell the user. CLEARANCE: edit the My Profile page, components, style file and existing tests under BD_FRONTEND/src (only needed files). RULES: no git writes; do not run tests/lint/build/docker/alembic/npm; do not touch backend, *.gen.ts, openapi.json, shared components, global styles, sidebar or header; keep all loading, saving, validation, password and preference behaviour; use the sample's exact colours on this page. REQUIRED: 1) replace this page's styles with the sample CSS after "COPY FROM HERE", values unchanged, not the two PREVIEW ONLY lines, check --u works; 2) follow the sample's HTML structure and class names, remove old wrappers; 3) use plain button/input/select with only the sample classes, strengthen selectors if a global rule wins; 4) the sample's SVG icons sized by i18..i36 classes, no width/height on the SVG; 5) switches are button role="switch" with aria-checked and a label, same saved values, no checkboxes; 6) password fields: name as placeholder plus aria-label, eye button "Show password"/"Hide password" with crossed-out eye while hidden and open eye while visible, keep autocomplete; 7) read-only fields grey, white with border after Edit Profile, email always grey, every label connected; 8) role "Administrator"/"Rep", status pill "active" green or "inactive" grey; 9) third card order Time Zone, Language (grey read-only), Date Format, Notification Preferences; 10) real data, existing messages; 11) update tests only where they check old checkboxes, "Show" text or structure. BEFORE FINISHING: check every sample class exists in the style file with the same values and is used. AFTER: update USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md if needed; report overriding styles, remaining differences and files changed.
@@ -13526,7 +13727,6 @@ Status: Completed
 Summary: Rebuilt My Profile on the approved sample: `profile.module.css` is now the sample CSS copied unchanged (all 81 rule lines verified present) plus four extra rules; plain button/input/select with only the sample classes; the sample's SVG icons sized by i18 to i36; switches are `button role="switch"`; password boxes use placeholder, aria-label and an eye button; role "Administrator"/"Rep"; status pill green or grey. Behaviour unchanged. Tests adjusted (eye buttons, switches, Language). Not run or viewed.
 
 Status update: Completed (2026-12-28), pending the user's visual check and test run.
-
 
 ## T-724: Funnel card: rename "From previous" to "From prior stage" (2026-12-29)
 
@@ -13538,7 +13738,6 @@ Summary: The funnel column heading and the tooltip / screen reader line (`From p
 
 Status update: Completed (2026-12-29), pending the user's test run and a visual check of the two-line heading.
 
-
 ## T-725: Own calendar (shared DatePicker) for the Dashboard From / To fields (2026-12-29)
 
 Prompt: Replace the tiny browser calendar on the Dashboard From / To fields with the app's own calendar in a standard, readable size. Clearance: edit the Dashboard date picker and its styles under BD_FRONTEND/src, add one shared date picker component in src/components/ui, update existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no backend, gen.ts, openapi.json or new package; do not change --app-zoom; sizes written with --u; existing tokens, fonts, type scale; do not change how the dates filter the Dashboard, All time or Refresh. First check for an existing calendar component to reuse. Required: fields keep position, size, "dd-mm-yyyy" format and calendar icon, browser calendar must not open; type or pick, click field or icon opens the calendar, a wrong date (31-02-2026) shows "Enter a valid date" and changes nothing; calendar 320px wide, 16px padding, white, 1px border, 8px corners, existing dropdown shadow; header "December 2026" 16px semibold with 36px prev/next buttons (20px icon); click month/year to choose month and year quickly; weekdays Su..Sa 14px muted, Sunday first, day cells 40x36, 16px text; selected navy/white, today 1px navy border, hover existing light colour, other-month muted, days between From and To existing light blue; footer Clear (left, empties only that field) and Today (right), 14px, 36px high; picking a day fills the field, closes and updates the Dashboard; To blocks days before From, From blocks days after To; opens 4px below the field above all cards, never cut off (move left or open upward); one open at a time; outside click or Esc closes (Esc returns focus to field); arrow keys, Page Up/Down, Enter; screen readers hear the full date; plain calendar dates, no time-zone shift; tests for typing, picking, clearing, wrong dates, blocked days; update existing tests that use the browser date input. After: update USERPROMPT.md, filedescription.md, FILE_STRUCTURE.md; report files changed and other pages that still use the browser calendar.
@@ -13548,7 +13747,6 @@ Status: Completed
 Summary: No calendar component existed, so I built the shared `ui/DatePicker` (typed dd-mm-yyyy field, icon, own 320px calendar with month/year chooser, Clear/Today, blocked days, keyboard, Esc, outside click, flip left/up) on pure plain-date helpers (`lib/ui/calendar.ts`) and used it for the Dashboard From / To; All time and Refresh behave as before. Tests added and the existing Dashboard date tests changed from the browser input to typing. Not run or viewed.
 
 Status update: Completed (2026-12-29), pending the user's test run and a visual check.
-
 
 ## T-726: Same request as T-725 sent again (own calendar for the Dashboard From / To fields) (2026-12-29)
 
@@ -13560,7 +13758,6 @@ Summary: Nothing new was built: the work was already done under T-725 (shared `u
 
 Status update: Completed (2026-12-29), no code change.
 
-
 ## T-727: Dashboard From / To range for the whole page (same request as T-719, sent again) (2026-12-29)
 
 Prompt: TASK: Make the From / To date picker at the top of the Dashboard apply to the whole Dashboard page (clearance for Dashboard files under BD_FRONTEND/src and BD_BACKEND/app/notifications; no git writes, no tests/lint/build/docker/alembic/npm, no hand edits of *.gen.ts or openapi.json, no migration; existing tokens; no schema removal or renames, no permission, card order or size changes; replaces the earlier rule that the four total cards ignore the dates). 27 numbered points: All time on open, an All time button, one shared range and backend date filter for every card (From only = until today, To only = everything until that day, both days included in IST, From after To message, Refresh and Back keep the dates), per-card meanings (Total Campaigns/Leads/Emails/Replies, test sends, To do now ignoring dates, Campaign Status, Email Activity with ranged day/week/month/year grouping and label/dot rules, Funnel, Industry-wise, Company Size, Campaign-wise, Replies by category), subtitles with the range, dimmed stale numbers, last-chosen dates win, "No data for these dates", database counting, tests for both end days, empty range, From only, To only and All time; report every card with its date, unchanged cards and files.
@@ -13570,7 +13767,6 @@ Status: Completed
 Summary: Nothing new was built: this is the T-719 request again, and T-719 already implemented it (`dashboard_range.py`, the range on every dated card, `DateRangeFields` with All time, range subtitles, dimming, tests). Told the user and asked what they still see.
 
 Status update: Completed (2026-12-29), no code change.
-
 
 ## T-728: Buttons whose text disappears on hover: white bold text on dark hover backgrounds, app-wide (2026-12-29)
 
@@ -13582,7 +13778,6 @@ Summary: Cause: the global `a:hover` colour (specificity 0,1,1) beat the plain `
 
 Status update: Completed (2026-12-29), pending the user's test run and a visual check.
 
-
 ## T-729: My Profile: fields always editable, every control proven to work (2026-12-29)
 
 Prompt: TASK: On the "My Profile" page, make the personal fields editable directly for reps and admins, and prove that every control on the page really works. Clearance: My Profile page, components, style file and API helpers under BD_FRONTEND/src; profile, password and preference code under BD_BACKEND/app; BD_BACKEND/app/notifications; tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no hand edits of *.gen.ts or openapi.json; no new migration (stop and say why if one is needed); keep the look except the listed points; do not change roles, other permissions, shared styles or the sending schedule. Problems: fields locked until Edit Profile and "Not added" looks like real text; unsure preferences and switches do anything; both dropdowns show two arrows; a pale box behind the title. Required: Full Name, Phone, Job Title, Department always editable (white, same light border as the password fields, own account only, rep and admin); "Not added" a grey placeholder never saved, empty optional fields save empty; Edit Profile stays and scrolls to Personal Details with the cursor in Full Name; Save Changes and Cancel enabled as soon as something changes, Cancel restores, success message, name and initials update in page, sidebar and header; Email, role, status, dates, user ID, Language read-only; check a REP can save own profile, preferences and password and is refused email, role, status and other users. Follow every control (four fields, Time Zone, Date Format, three switches, Change Password, copy user ID, Last Login) from screen to API, database and where the value is used; for each switch find every place that creates bell alerts and confirm it checks the user's choice (off = no new alert for this user only; opt-out and unsubscribe alerts always sent); Time Zone and Date Format change dates across the app, Dashboard daily counts stay IST; connect values nothing uses unless it needs a migration or large change (report); values persist after refresh and new sign-in; one arrow per dropdown; remove the pale box behind the title on this page only; add tests (rep saves own profile, "Not added" never saved, each switch on and off, one user's switch does not affect another). After: update USERPROMPT.md and docs; report a table per control (works before/now, what it changes, file using it), each switch's alert types and recipients, whether the API changed, files changed, anything left out.
@@ -13592,7 +13787,6 @@ Status: Completed
 Summary: Full Name, Phone, Job Title and Department are now always editable (white, light border; "Not added" is a grey placeholder and the client and server both turn it into empty); Edit Profile scrolls to the card and focuses Full Name; Save and Cancel follow changes; one arrow per dropdown (a global select background image was the second arrow); the shell's sticky first-heading background (the pale box) is removed on this page only. Audit: every bell alert goes through `notify()` (checked), three displays that ignored the date preferences (Import progress, Leads import filter, Resume message) now use the shared helper. No API shape change, no migration. Tests added, not run.
 
 Status update: Completed (2026-12-29), pending the user's test run and a visual check.
-
 
 ## T-730: Remove "My mailboxes" from the account menu for all users (2026-12-29)
 
@@ -13604,7 +13798,6 @@ Summary: `lib/nav-menu.ts` no longer puts "/mailboxes" in `userMenu`, so the sid
 
 Status update: Completed (2026-12-29), pending the user's test run.
 
-
 ## T-731: Dashboard: keep the overall totals when dates are chosen, and explain the chosen dates in plain words (2026-12-29)
 
 Prompt: TASK: On the Dashboard, keep the overall totals when dates are chosen, and explain in plain words what happened in the chosen dates. Clearance: Dashboard files under BD_FRONTEND/src (components/dashboard, lib/dashboard), Dashboard endpoints, queries and schemas under BD_BACKEND/app/notifications, existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no hand edits of *.gen.ts or openapi.json; no migration; do not remove or rename schemas; no change to permissions, card order, colours or the date picker; this replaces the earlier rule that the four total cards and the campaign donut count only the chosen dates. Problem: with From = 29-12-2026 the cards show Total Campaigns 0 and Total Leads 0. Required: (1-5) the four total cards always show the overall all-time total and its existing small line; with dates add one sentence below (14px, normal text colour): "3 new campaigns created <dates>" / "No new campaigns created <dates>", "120 new leads added <dates>" / "No new leads added <dates>", "2 emails sent <dates>" / "No emails sent <dates>", "1 reply received <dates>" / "No replies received <dates>"; none with All time; equal card height, may use two lines. (6) <dates> from one shared function: different days "from 1 Dec 2026 to 29 Dec 2026"; same day "on 29 Dec 2026"; only From "from 1 Dec 2026 until today"; only From = today "on 29 Dec 2026"; only To "up to 29 Dec 2026"; correct singular and plural. (7) Overall Campaign Status always shows all campaigns with today's status, centre number equals Total Campaigns, subtitle "All campaigns · Now", with dates the same sentence as Total Campaigns below the list. (8-11) Other graphs keep showing only the chosen dates, subtitle with the same <dates> wording; when empty replace the graph with a centred sentence ("No emails sent, failed or replied to <dates>", "No new leads added <dates>" or "...added to this campaign <dates>", "No emails sent <dates>", "No leads emailed <dates>", "No new campaigns created <dates>", "No replies received <dates>", same pattern elsewhere) and under it a small link-style "Show all time" button doing what the top All time button does; in-card controls stay visible; a graph with data shows no sentence. (12) To do now and waiting-now cards unchanged. (13) The API returns both numbers (all-time total and chosen-dates count) for the four cards, counted in the database with the existing shared date filter. (14) Tests for the wording (five date forms, 0, 1, many) and totals staying the same when dates change. After: update USERPROMPT.md and docs; report files changed, whether the API changed, any card where the wording did not fit and why.
@@ -13614,7 +13807,6 @@ Status: Completed
 Summary: `GET /notifications/dashboard` now returns the overall (all time) numbers in the existing total fields and the donut groups, and adds `new_campaigns` and `new_leads` (the chosen days; `emails_sent` and `replies_received` already were). The four top cards keep the overall number and small line and add one sentence about the chosen days (`datesPhrase`, `newInDates`, `emptyInDates` in `lib/dashboard/dashboard.ts` are the one wording); the donut is always all campaigns; the dated graphs say "No ... <dates>" with a "Show all time" button when empty. Tests added or updated. Not run. The OpenAPI export and client regeneration are needed for the two new fields.
 
 Status update: Completed (2026-12-29), pending the user's export, client regeneration, tests and visual check.
-
 
 ## T-732: Fix 14 TS2304 errors in dashboard-helpers.test.ts (datesPhrase, newInDates, emptyInDates not found) (2026-12-29)
 
@@ -13626,7 +13818,6 @@ Summary: The three helpers already exist in `lib/dashboard/dashboard.ts` and are
 
 Status update: Completed (2026-12-29), pending the user's `tsc` run.
 
-
 ## T-733: Leads page: Industry, Company size and Technology columns by default, and a Columns button (2026-12-29)
 
 Prompt: TASK: On the Leads page, show Industry, Company size and Technology by default, and add a "Columns" button to choose which columns are visible. Clearance: Leads page, table, styles and helpers under BD_FRONTEND/src, the leads list API under BD_BACKEND/app, tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no hand edits of *.gen.ts or openapi.json; no migration; existing components and colour tokens; do not change filters, tabs, selection, permissions, Export CSV or other pages; shared Table changes only through an optional prop. Problem: the table shows Name, Title, Company, Location, Email, Owner, Last contacted and Action; Industry, Technology and Company size are not visible. First check and report: where industry, technologies and company size are stored and whether the list API returns them; which other lead or company fields could be columns. Required: default order Name, Title, Company, Industry, Company size, Technology, Location, Email, Owner, Last contacted, Action; add missing API fields without one query per lead (100-row pages stay fast); company size shows employee count or stored range, technology shows first 2 names and "+N" with full list on hover and keyboard focus, empty or "Unknown" shows "—", long text cut with "..." and full on hover; Name and Action fixed at the sides, sideways scroll as now, keep sorting, no sort icon on columns the server cannot sort; a "Columns" button beside Export CSV in the same style opening a panel with one checkbox per column; offer default columns plus other useful stored fields unticked (Country, State, City, Funding stage, Annual revenue, Status...) only if they really exist and following who may see them; Name and Action ticked and locked; changes show at once; "Reset to default"; remember the choice per user after refresh and sign-in (existing saved user preferences if no migration is needed, otherwise browser storage keyed by user ID and tell the user); ignore saved columns that no longer exist; hiding a column does not clear its filter, change selected leads or the export; panel works by keyboard, closes with Esc or outside click, scrolls if taller than the screen; tests (default columns, hide/show, reset, choice kept after reload, separate choices for two users, empty values). After: update USERPROMPT.md and docs; report answers to the checks, columns offered, where the choice is saved, whether the API changed, files changed, anything left out; give one read-only PowerShell command (no single quotes inside sh -c "...") counting all leads and how many have an industry, a company size and at least one technology.
@@ -13636,7 +13827,6 @@ Status: Completed
 Summary: The leads list API already returned industry, employee count and the company's place; `CompanySummary` now also carries `technologies`, `funding_stage` and `annual_revenue` from the company row the search already loads (no extra query, no migration). The table has Industry, Company size and Technology columns by default (Technology: first two names plus "+N" with the full list on hover and focus), a "Columns" button beside Export CSV with one checkbox per column (Name and Action locked, Reset to default, Esc and outside click close it), and the choice is saved per user in the browser's localStorage. Status and Active campaign stay on by default because they hold the cooling-off, opted-out and campaign badges. Tests added; not run. Export CSV, filters, tabs and selection are untouched.
 
 Status update: Completed (2026-12-29), pending the user's openapi export, client regeneration, tests and a visual check.
-
 
 ## T-734: Leads > Import: a "Choose columns" step to select which file columns to import (2026-12-29)
 
@@ -13648,7 +13838,6 @@ Summary: The existing mapping step became the "Choose columns" step (no second m
 
 Status update: Completed (2026-12-29), pending the user's export, client regeneration, tests and a visual check.
 
-
 ## T-735: New campaign review page: Enter does the same as "Submit for drafting" (2026-12-29)
 
 Prompt: TASK: On the "New campaign: review" page, pressing Enter does the same as clicking "Submit for drafting". Clearance: the campaign review page component(s) under BD_FRONTEND/src and existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no gen.ts or openapi.json; no backend; no change to text, colours, sizes, layout or other pages. Problem: clicking works; Enter does nothing unless the button has focus. Required: (1) with the page open and no focus, one Enter press runs the same handler (same checks, loading state, messages, next page); (2) works right after the page opens; (3) submit only once, ignore Enter while a submit runs or succeeded and held-down Enter (event.repeat), with a guard effective immediately (not after a re-render) that also covers clicks; (4) the Enter press that opened the page from the previous step must not also submit; (5) button disabled or hidden (no eligible leads, no permission): Enter does nothing; (6) focus on another control (sidebar link, bell, profile menu, input, dropdown): only that control's action; focus on the Submit button: submits once, not twice; (7) ignore Enter when a dialog or menu is open, with Ctrl/Alt/Shift/Meta, during IME composition, or if already handled; (8) a failed submit shows the existing error and Enter or a click can retry; (9) remove the key listener on leaving the page; (10) tests: Enter submits once, held or repeated Enter once, Enter on another control does not submit, disabled button does nothing, Enter works again after a failure. After: update USERPROMPT.md and docs; report files changed and anything left alone.
@@ -13658,7 +13847,6 @@ Status: Completed
 Summary: In `CampaignWizard.tsx` the review step ("New campaign: review") now listens for a separate plain Enter press (hook `useEnterToSubmit`) and calls the same `submit()` as the button. An immediate `useRef` guard covers clicks and Enter and stays set after a success; a failure clears it so Enter or a click can retry. Enter is ignored for repeat, modifiers, IME composition, handled events, a focused control (the Submit button submits through its own click), an open dialog, menu or alerts panel, a disabled button, and an Enter still held from the previous step. The listener exists only while the review step is shown. Tests added; not run.
 
 Status update: Completed (2026-12-29), pending the user's test run.
-
 
 ## T-736: Sidebar account menu opens to the RIGHT of the account box, like the Leads "Filter by" flyout (2026-12-29)
 
@@ -13670,7 +13858,6 @@ Summary: `NavDropdown` gained a `flyout` option (used only by the sidebar accoun
 
 Status update: Completed (2026-12-29), pending the user's test run and a visual check.
 
-
 ## T-737: Overall Email Activity: add "Leads approached" and "Follow-ups" lines (2026-12-29)
 
 Prompt: TASK: In the Dashboard card "Overall Email Activity", add two lines: "Leads approached" and "Follow-ups". Clearance: the email activity card under BD_FRONTEND/src (components/dashboard, lib/dashboard), its endpoint, query and schemas under BD_BACKEND/app/notifications, tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no hand edits of *.gen.ts or openapi.json; no migration; in schemas.py change only the email activity schemas, no removals or renames; existing colour tokens; do not change other cards, the meaning of Sent, Failed and Replies, the date picker or the four buttons. First check the data: how a sent or failed email links to its lead; how the app knows an email is a follow-up (a step number?); if not reliably stored, leave out Follow-ups and report; do not guess from dates. Required: (1-4) Leads approached = different leads with at least one email sent or failed in the period, once per period even with several emails, a retry, or both a sent and a failed; for week, month, year count different leads over the whole period, not the sum of daily numbers; Follow-ups = sent emails that are not the first email, still included in Sent, first emails + follow-ups = Sent; same test-send rule, access scope, time zone and date range as Sent; count in the database. (5-9) Legend and tooltip order: Leads approached, Sent, Follow-ups, Failed, Replies; Leads approached 2px solid line in the existing grey "Not started" token; Follow-ups 2px dashed line in Sent's green; legend shows the line style and wraps without covering the buttons; clicking a legend name hides or shows that line, at least one always visible, all visible on open, keyboard and screen-reader state; Leads approached drawn at the back; left axis fits the highest visible line. (10-12) Tooltip: date, Leads approached: N, Sent: N (X first emails, Y follow-ups) (only "Sent: 0" when zero), Failed, Replies, correct plurals, hidden lines still in tooltip; not cut off and not covering title, legend or buttons; a small info icon by "Leads approached" in the legend with the hover and focus text "Each lead is counted once per period, whether the email was sent or failed." (13) Tests: one lead with two emails in a day, a failed email that is then sent, a lead emailed on two days of one week, first emails plus follow-ups equal Sent. After: update USERPROMPT.md and docs; report how a follow-up is recognised, how a retried email is counted, files changed, and for 28 and 29 Dec 2026 where in the app the sent emails can be seen.
@@ -13680,7 +13867,6 @@ Status: Completed
 Summary: The activity endpoint now also returns `leads_approached` (different leads with at least one sent or failed email in the whole period, counted by `COUNT(DISTINCT person_id)` per period, never summed from smaller ones) and `follow_ups` (sent emails whose draft step is not `first_email`), using the same owner scope, test-send rule, IST periods and date range as Sent. The card shows five lines in the order Leads approached, Sent, Follow-ups, Failed, Replies (grey solid at the back; green dashed), a legend whose names hide or show lines (one always stays), the new tooltip text and an info icon. No migration. Backend and frontend tests added or updated; not run. The OpenAPI export and client regeneration are needed for the two new fields.
 
 Status update: Completed (2026-12-29), pending the user's export, client regeneration, tests and a visual check.
-
 
 ## T-738: Campaign details: show which emails each lead received (first email, follow-ups, reply) (2026-12-29)
 
@@ -13692,7 +13878,6 @@ Summary: New `notifications/dashboard_progress.py`: one query (`step_states`) pu
 
 Status update: Completed (2026-12-29), pending the user's export, client regeneration, tests and a visual check.
 
-
 ## T-739: "Choose columns" table: narrow Import column, File column beside it (layout only) (2026-12-29)
 
 Prompt: TASK: In the "Choose columns" table on Leads > Import, make the Import (checkbox) column narrow so File column sits right beside it. Layout only. Clearance: the "Choose columns" component and its style file under BD_FRONTEND/src. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no backend, gen.ts, openapi.json or other pages (shared Table only through an optional prop); do not change text, colours, font sizes, row heights, default ticks or import behaviour. Problem: all four columns are about 430px, the checkbox column leaves a large gap. Required: widths with N x --u: Import 80px fixed (does not grow), File column 22% of the table, Sample values all the remaining width, Import as 26%; 12px left and right padding in every header and body cell, no extra margin, gap or minimum width; the checkbox lines up with the left edge of the "IMPORT" header text and the first line of the File column text; "IMPORT" header on one line, not cut off; header and body stay lined up while scrolling, table fills the full width with no sideways scrollbar on a normal laptop screen; long names and samples wrap inside their cell, dropdowns fully visible. After: update USERPROMPT.md and docs; report what caused the equal widths and files changed.
@@ -13702,7 +13887,6 @@ Status: Completed
 Summary: Cause: the T-734 rewrite of the step dropped the table's `<colgroup>`, but `.mapping-table` is `table-layout: fixed; width: 100%`, so its four columns shared the width equally (about 430px each). Added the colgroup (`col-import` 80 x --u, `col-file` 22%, the sample column the rest, `col-import-as` 26%), 12 x --u side padding in every cell, a nowrap header that is never clipped, and a small wrapper that puts the checkbox at the cell's left edge, centred on the first text line. Not run or viewed.
 
 Status update: Completed (2026-12-29), pending the user's visual check.
-
 
 ## T-740: Leads > Import: after a successful upload go straight to "Choose columns" (2026-12-29)
 
@@ -13714,7 +13898,6 @@ Summary: `UploadWizard` no longer shows the "Upload complete... Next: open it wi
 
 Status update: Completed (2026-12-29), pending the user's test run.
 
-
 ## T-741: Colour the lead's reply text by its category (green positive, red negative, normal otherwise) (2026-12-29)
 
 Prompt: TASK: Colour the lead's reply text by its category: green for positive, red for negative, normal colour for everything else. Clearance: reply components, helpers and styles under BD_FRONTEND/src, the reply classification prompt or rules in BD_BACKEND (only if step 3 needs it), existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no gen.ts or openapi.json; no migration; do not add, rename or remove categories; do not change stored replies, opt-out, follow-up or notification rules; existing colour tokens. Problem: in Inbox > open a reply, the card "Their reply" shows "Intreseted" in red; a positive reply must be green. First find the cause (fixed colour, the category, or a word check), list every category and its badge colour now, check how a reply gets its category and whether spelling mistakes are handled; if not, make the smallest change so "Intreseted", "intrested", "yes intersted" are Interested and "not intrested", "no intrest" are Not interested; if unclear keep the unclear category. Required: (1) green for Interested and other clearly positive categories (e.g. meeting request); (2) red for Not interested, unsubscribe/opt-out and other clearly negative ones; (3) normal colour for everything else (out of office, question, unclear, unclassified, unknown), never red by default; (4) colour only from the stored category, no word search in the frontend; (5) a user's category change changes the colour; (6) one shared category-to-colour function used for reply text and category badge everywhere they appear (reply page, Inbox list, lead page, campaign page, Dashboard lists), badge and text never disagree, charts unchanged; (7) colour only the lead's new text, not our emails, quoted text, subject, date or the "This reply" badge; text stays bold and the card light blue with navy left border; (8) several replies in a conversation each use their own category, if only one category is stored for the conversation colour only the reply it belongs to; (9) never colour alone: next to "This reply" show the category name with a small icon (check positive, cross negative, none otherwise), reuse the badge, not twice in the same card; (10) contrast at least 4.5:1 on the light blue card; (11) tests: interested, not interested, opt-out, out of office, unclear, no category, unknown category, plus the misspelled examples if classification changed. After: update USERPROMPT.md and docs; report why it was red, categories with new colour, whether classification changed, whether a user can correct a category and where, files changed.
@@ -13724,7 +13907,6 @@ Status: Completed
 Summary: Cause: the lead's new reply text used one fixed colour for every reply, `--reply-text` (orange-red, T-672); no category or word check was involved. New shared `categoryTone()` / `categoryTextClass()` in `lib/replies/replies.ts` (positive: interested; negative: not_interested and unsubscribe; everything else, a missing and an unknown category included, neutral) now drives the category badge (new `CategoryBadge` with a check or cross) and the text colour (`reply-text-positive` in `--ok`, `reply-text-negative` in `--danger`) on the reply page, the Inbox list and the Dashboard reply panel. In the conversation only the selected reply is coloured and gets the badge beside "This reply". Classification: REPLY_CLASSIFY v2 adds one rule to ignore spelling mistakes (the examples are in the prompt); PROMPT.md has the new version. No migration. Tests added; not run.
 
 Status update: Completed (2026-12-29), pending the user's test run and a visual check.
-
 
 ## T-742: Use My Profile phone, job title and department in the sender's email signature (2026-12-29)
 
@@ -13736,7 +13918,6 @@ Summary: The signature was already built at send time (and in the recipient prev
 
 Status update: Completed (2026-12-29), pending the user's export, client regeneration, tests and a visual check.
 
-
 ## T-743: Saved segment "..." menu opens to the RIGHT of the button, like the "Filter by" flyout (2026-12-29)
 
 Prompt: TASK: On the Leads page, open the "..." menu of a saved segment to the RIGHT of the button, like the "Filter by" flyout on the same page. Attached screenshot of the menu now (it opens above the button and covers the Saved Segments panel). Clearance: the Saved Segments panel, its "..." menu and styles under BD_FRONTEND/src, existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no backend, gen.ts, openapi.json; do not change what Rename, Share with the team, Delete or Apply do or who sees each item; if the menu is a shared component add an optional placement setting used only here; existing colour tokens, sizes with --u. Required: (1) the menu opens to the right of the button, starting 8px outside the right edge of the Saved Segments card so it covers no part of the card; (2) its top lines up with the button's top, moving up just enough to stay on screen; (3) it floats over the leads table, no push or resize, not clipped by the filter panel's scroll area or hidden behind the table or sticky header (render outside the panel like the Filter by flyout or the sidebar account menu); (4) same background, border, corners, shadow, text size and hover as the Filter by flyout, one line per item; (5) same items in the same order; (6) one menu open at a time, "..." again, outside click, Escape or choosing an item closes it, Escape returns focus to "..."; (7) if the panel or page scrolls it closes or stays beside its button; (8) Enter or Space opens and focuses the first item, Up and Down move, correct aria-expanded and menu roles; (9) works for every segment including the last; on narrow screens with no room on the right it opens where it does now; (10) update tests only where they check the old position. After: update USERPROMPT.md and docs; report what was reused, how clipping is avoided, files changed, anything left out.
@@ -13746,7 +13927,6 @@ Status: Completed
 Summary: The segment "..." menu is now its own component (SegmentMenu) drawn in a portal on the page body with fixed position, reusing the "Filter by" flyout's look and placement maths (`place`, app zoom): 8px right of the Saved Segments card, top aligned with the button, kept on screen, following its button on scroll or resize. Keyboard, Escape/outside-click closing and menu roles added; with no room on the right it opens above the button as before. Rename, Share, Delete and who sees them are unchanged. Tests updated for the open-menu step and new tests added; not run.
 
 Status update: Completed (2026-12-29), pending the user's test run and visual check.
-
 
 ## T-744: Rename the product to "AlphaReach" in the frontend (2026-12-29)
 
@@ -13758,7 +13938,6 @@ Summary: Added `src/lib/brand.ts` (`PRODUCT_NAME = "AlphaReach"`) and used it fo
 
 Status update: Completed (2026-12-29), pending the user's test run.
 
-
 ## T-745: Signature tagline in bold navy capitals (2026-12-29)
 
 Prompt: TASK: In the email signature, show the tagline ("Alphaleo is a Salesforce Partner") in bold, navy blue (#102D71) and CAPITAL letters. Clearance: signature and rendering code under BD_BACKEND/app/{mail,content}, the frontend preview/Email structures files only if they style the line themselves, and tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no gen.ts/openapi.json; no migration; change ONLY the tagline line. Required: bold 700 navy, no grey or opacity, same size, position and quotes; always capitals, made on the letters when the email is built (not CSS text-transform), capitals first then HTML-escape ("&" stays correct); inline styles; plain text also capitals; done in the one shared signature function so first emails, follow-ups, test sends, "Preview as recipient" and "Your signature preview" match; saved text unchanged; Tagline help text "Shown in capital letters in the signature. If empty, this line is left out."; empty tagline leaves the line out; applies to unsent emails only; tests for lower case, "&", empty, bold navy style. After: update docs; report where built, which emails and previews use it, files changed, anything left alone.
@@ -13768,7 +13947,6 @@ Status: Completed
 Summary: In `mail/signature.py::build_signature` the tagline is upper-cased on the letters before escaping and styled bold 700 #102D71 (grey colour removed); plain text gets the same capitals. Tagline help text changed in the frontend field list. Existing tests updated to the capitals; three tests added. Saved text, migrations and everything else untouched. Not run.
 
 Status update: Completed (2026-12-29), pending the user's test run.
-
 
 ## T-746: Signature tagline in bold navy capitals (repeat of T-745) (2026-12-29)
 
@@ -13780,7 +13958,6 @@ Summary: Nothing new to build: T-745 already did all of it. Re-checked that the 
 
 Status update: Completed (2026-12-29), no changes.
 
-
 ## T-747: Raise the saved segment "..." menu so it is fully visible, no scrollbars (2026-12-29)
 
 Prompt: TASK: Raise the saved segment "..." menu so it is fully visible, with no scrollbars. Screenshot: it opens to the right but too low; Delete is cut off, with vertical and horizontal scrollbars. Clearance: the Saved Segments panel, its menu and styles under BD_FRONTEND/src and existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no backend, gen.ts, openapi.json; change only how the menu is used here (Filter by flyout and the sidebar account menu stay); items and actions unchanged. First find the cause (why it did not move up, what adds the two scrollbars, zoom vs --u). Required: first segment's menu top lines up with the "Your segments" heading; later segments start the same distance above their own button; all three items fully visible, no scrollbars, as wide and tall as needed, one line each; at least 8px inside the window (move up further, never shrink or scroll); still right of the card; holds at 80/100/125% zoom, after panel scroll and resize; closing/keyboard/focus unchanged; update tests only for the old position. Report the causes, whether the sidebar account menu could have the same problem, files changed.
@@ -13790,7 +13967,6 @@ Status: Completed
 Summary: Cause: the menu reused the "Filter by" `place()` helper, which keeps the top no lower than window height minus 160px and sets max-height to the remainder, and the flyout class has overflow-y:auto, so a menu starting low was squeezed and scrolled (and overflow-y:auto also turns on overflow-x, plus the width:100% items overflowed next to the vertical scrollbar). SegmentMenu now computes its own position (heading offset above its own button; real 8px gap and edge in screen pixels), measures its real height and moves up to fit, and uses a `.segmentFlyout` class (max-content width, no max-height, overflow visible, nowrap). FilterCascade is back to as it was. Not run.
 
 Status update: Completed (2026-12-29), pending the user's visual check at 80/100/125% zoom.
-
 
 ## T-748: Sidebar logo = lion-only image + typed text "AlphaReach" (2026-12-29)
 
@@ -13802,7 +13978,6 @@ Summary: The mark is at public/brand/alphaleo-mark.png (not public/alphaleo-mark
 
 Status update: Completed (2026-12-29), pending the user's visual check.
 
-
 ## T-749: Separate the two clear buttons; rename "Uses Salesforce" to "Prospects uses Salesforce" (2026-12-29)
 
 Prompt: TASK: In the Filters box on the Leads page, separate the two clear buttons and rename "Uses Salesforce" to "Prospects uses Salesforce". Clearance: Leads filter components, styles, helpers and tests under BD_FRONTEND/src. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no backend, gen.ts, openapi.json; no API change; UTF-8 without BOM, no PowerShell file writes. Required: "Clear all" clears only the "Filter by" filters (applied and not applied) and refreshes the list, leaving the Salesforce choice, Uploaded file, Search by sentence, sorting and saved segments; a new full-width "Clear" button directly below the Salesforce button (same style and height as Clear all), always visible, disabled with no choice, removing only the Yes/No choice and keeping applied and unapplied Filter by choices; clicking the chosen row again still removes it; both go to page 1 and update total, URL, chips, and handle selection like Apply; the label "Prospects uses Salesforce[: Yes|No]" everywhere the filter's name shows, wrapping to two lines in the button without widening the panel; visible text only (no URL param, API field or variable renames); leave any "Clear all filters" link and say what it clears; tests. After: update docs; report files, every place the name changed, what the link clears, what was left out.
@@ -13812,7 +13987,6 @@ Status: Completed
 Summary: FilterPanel's Clear all now calls a new `clearFilterBy` in SearchScreen (keeps tab, Salesforce, uploaded file); a new "Clear" button under the Salesforce button calls the existing `applySalesforce(null)`. The label comes from `salesforceFilterLabel` in lib/search/filters.ts (also used for the chip); the button can wrap to two lines. The "Clear all filters" chips link and the empty-state "Clear all" keep the old behaviour. Tests updated and added; not run.
 
 Status update: Completed (2026-12-29), pending the user's test run and visual check.
-
 
 ## T-750: Separate the two clear buttons; rename "Uses Salesforce" (repeat of T-749) (2026-12-29)
 
@@ -13824,7 +13998,6 @@ Summary: Nothing new to build: T-749 already did all of it. Re-checked that the 
 
 Status update: Completed (2026-12-29), no changes.
 
-
 ## T-751: Dashboard campaign details: make "Replied" clickable to read the reply (2026-12-29)
 
 Prompt: TASK: In the campaign details on the Dashboard, make "Replied" clickable so I can read what the lead replied. Clearance: the campaign details view under BD_FRONTEND/src (components/dashboard, lib/dashboard), the Inbox/Replies page only as far as needed to open one reply from a link, the campaign lead endpoint, query and schema under BD_BACKEND/app/notifications, and existing tests. Rules: no git writes; do not run tests/lint/build/docker/alembic/npm; no hand edits of *.gen.ts or openapi.json; no migration; do not change permissions, reply categories or handled status; opening a reply here must do nothing the Inbox does not do; existing tokens and styles; no layout change. First check how the Inbox opens one reply (reuse its link or add one to the existing page; no second reply screen) and whether the lead data has the reply id (else add it to the existing endpoint). Required: (1) the navy Replied circle and the "Replied"/"Replied (test)" badge open that lead's reply in the Inbox with the conversation; (2) newest reply of this campaign only; (3) opens even if handled or hidden by Inbox filters; (4) Failed, Sent, Waiting, Stopped stay not clickable, the lead name keeps its link; (5) the top "Replied" card and the "Replied" row in Email Progress set the Leads List status filter to Replied, page 1, scroll to the list, including test replies; (6) "All status" shows all again; (7) 0 replies = not clickable; (8) hand cursor, existing hover, badge underline on hover, circle tooltip "Replied 28 Dec 2026, 11:43 AM IST. Click to read"; (9) Tab and Enter, screen reader "Read reply from <name>", 32px click area; (10) real links, Ctrl+click opens a new tab; (11) Back (and the reply page's own back button) returns to the campaign with the same dates, status filter, search, page and scroll; (12) keep access rules, read-only users see no action buttons, no access = plain text; (13) a missing reply shows the Inbox's not-found message; (14) tests for one reply, two replies, handled, no access, the campaign filter, going back. After: update docs; report the link, API change, files, anything left alone.
@@ -13834,7 +14007,6 @@ Status: Completed
 Summary: The Inbox already opens one reply at `/replies/{reply_id}` with its whole conversation, so no second screen was built; that page now also accepts `?from=<dashboard address>` for its back link. The lead list did not carry the reply id, so `reply_id` (the newest real reply of this campaign, by the dashboard's own "real reply" rule) was added to `DashboardLeadItem` and filled in `attach_progress`; the reply circle's time now belongs to that reply. The navy circle and the Replied badge are links (not for other states, or without access); the Replied card and the Email Progress row link to the same campaign with the list filtered to Replied, page 1, scrolled to the list. The list's status, search and page now live in the address (replace, not push) and the scroll position is saved while a reply is open, so Back restores the view. New backend test and `DashboardReplyLinks.test.tsx`; nothing run. OpenAPI export and client regeneration are needed (new `reply_id` field).
 
 Status update: Completed (2026-12-29), pending the user's export, client regeneration, test run and visual check.
-
 
 ## T-752: Login page: approved envelope-to-paper-plane animation (2026-12-29)
 
@@ -13846,7 +14018,6 @@ Summary: The static plane (`PaperPlaneIllustration`, used only by the login page
 
 Status update: Completed (2026-12-29), pending the user's review of the screenshots.
 
-
 ## T-753: Login animation: fix size, position and flight (2026-12-29)
 
 Prompt: (from the file C:\Users\srustib\Downloads\claude-code-size-fix-prompt.md) The login animation works but is too small and sits too high compared with the approved preview, because the page runs at a browser zoom of about 0.6 while the drawing has fixed pixel sizes. Update the existing code, do not rebuild: change `mountLoginAnimation` to `(host, card, list, footer)` (list = the element wrapping exactly the three feature bullets; footer = the "Secure & Trusted" line or null; both passed from `LoginAnimation.tsx`); remove the earlier division of the measured width by the page zoom; replace the SHORT path with the new LOW path (rename SHORT/SHORT_END to LOW/LOW_END, keep 7.4); replace everything from `let mode=''` to the end of `update` with the supplied sizing code (typed, same behaviour); make the ResizeObserver also observe list and footer; keep the host where it is with its height, make sure nothing cuts the larger drawing off or adds a scrollbar. Do not change the drawing, colours, folding, timing, full path, login card, fields, sign-in logic, text, footer or page zoom. Check at 1912x840 (envelope about 1.04 x the bullets' height wide, about 136px; top about 1.07 x below the last bullet; plane loops right of the last bullet then climbs between text and card), then 1920x900, 1440x900, 1366x650, 768x1024, 390x844 (nothing covered, card still, no scrollbars, reduced motion still, typing/show-password/Sign In work). Run lint and login tests; report the measured envelope width and a screenshot at 1912x840 with the plane climbing. Do not commit or deploy. If the Docker app on port 3000 still serves old code, tell the exact rebuild/restart command and do not run it.
@@ -13856,3 +14027,225 @@ Status: Completed
 Summary: `mountLoginAnimation(host, card, list, footer)` now sizes the drawing from the three feature rows (list = the element before the host, footer = the page's footer) with getBoundingClientRect, so zoom cancels out; the earlier zoom division is gone, SHORT became LOW (new path, LOW_END 7.4), the supplied update code is in with types, and the observer also watches list and footer. Measured at 1912x840: bullets 88px tall, envelope 91px wide (1.03x) and 93.6px below the last bullet (1.06x). Card never moves, no scrollbars, one animation after Back. Lint and tsc clean. Nothing committed.
 
 Status update: Completed (2026-12-29), pending the user's review.
+
+## T-698: Safe first-admin creation for production (2026-12-29)
+
+Prompt (verbatim):
+
+```
+Add a safe way to create the first admin user in production. Only do this task and do not change unrelated code.
+
+CONTEXT
+- bd_backend is the backend. The database runs in Docker.
+- The app will be deployed on Speedock from a Docker Compose file, with no interactive terminal, so this must run without any typed input.
+
+FIRST, INSPECT
+Find the user model, required user fields, password-hashing function, how admin is represented, the database connection and the migration tool. Use what the code shows and do not guess.
+
+IMPLEMENT
+1. Add a create-admin script in bd_backend, in the backend's own language.
+   - Read ADMIN_EMAIL and ADMIN_PASSWORD from environment variables.
+   - Reuse the app's existing user model, database connection and password-hashing function.
+   - Treat the email the same way as sign-up does.
+   - If an admin already exists, change nothing and exit successfully.
+   - If the email belongs to a non-admin user, change nothing and exit with a clear error.
+   - If a variable is missing, exit with a clear error.
+   - Never print or log the password.
+
+2. Add a one-time create-admin service to the existing Docker Compose file.
+   - Use the same build and database settings as the backend.
+   - Wait for the database to be ready, run migrations if the project has them, then run the script.
+   - Set restart: "no".
+   - If there is no Compose file, show me the service definition instead of creating a full setup.
+
+3. Add ADMIN_EMAIL and ADMIN_PASSWORD to .env.example with placeholders only. Make sure .env is in .gitignore.
+
+RULES
+- No public endpoint or page for creating admins.
+- No hard-coded or default password.
+- Do not delete or reset any existing data.
+- Do not commit, push or deploy.
+
+VERIFY
+Use a separate Compose project name and a test database, then confirm:
+- The first run creates the admin, and that admin can log in.
+- The second run changes nothing.
+- A missing variable gives a clear error.
+If something cannot be tested, say so.
+
+FINISH WITH
+The files changed, the exact command to run it locally, the variables to enter in Speedock, and how to remove the service and ADMIN_PASSWORD after the first login.
+```
+
+Status: Blocked
+
+Summary: Added `python -m app.create_admin`, a one-time `create-admin` Compose service, an advisory lock for concurrent migrations, tests and docs. Verified: lint, missing-variable and unreachable-database errors, Compose config.
+Not verified: create, login, second run and DB tests, because Docker's image store returns input/output errors (disk 99% full). The Compose file is still a local-development setup.
+
+Status update: Blocked (end-to-end verification), 2026-12-29
+
+## T-699: Run all test cases (2026-12-29)
+
+Prompt (verbatim):
+
+```
+do all test case
+```
+
+Status: Blocked
+
+Summary: Frontend: tsc passed, Vitest 1301 passed + 1 expected fail, ESLint 2 errors in files not touched by T-698. Backend: ruff passed, pytest 1519 passed, 2 skipped, 1 xfail, 3416 errors, all from having no PostgreSQL (Docker broken). Playwright not run. Found uv.lock out of date.
+
+Status update: Blocked (database and browser tests), 2026-12-29
+
+## T-700: Rerun tests after freeing disk space (2026-12-29)
+
+Prompt (verbatim):
+
+```
+do again i make an spavce
+```
+
+Status: Completed
+
+## T-701: Read the Speedock deploy page (2026-12-29)
+
+Prompt (verbatim):
+
+~~~
+i am deploying my website with speedock can you read it's content https://speedock.com/#deploy
+~~~
+
+Status: Completed
+
+Summary: Read the Speedock landing page (deploy flow, Compose, managed Postgres with pgvector, network limits, billing) and reported it. No code changed.
+
+Status update: Completed (2026-12-29)
+
+## T-702: Frontend not showing after Speedock deploy (2026-12-29)
+
+Prompt (verbatim):
+
+~~~
+actually i choose topology as backend and it not show me my frontend after deploying what is the root cause
+~~~
+
+Status: Needs input
+
+Summary: Likely cause is the frontend compose service being behind the "frontend" profile and/or the public hostname pointing at the backend; API URL is also built as localhost. No code changed.
+
+Status update: Needs input (2026-12-29)
+
+## T-703: Is the frontend compose profile mandatory (2026-12-29)
+
+Prompt (verbatim):
+
+~~~
+is it mandatory to use  profile[frontend] can i remove it for production???
+~~~
+
+Status: Needs input
+
+Summary: The profile is optional and safe to remove; offered to remove it and update the docs. No code changed.
+
+Status update: Needs input (2026-12-29)
+
+## T-704: Remove the frontend compose profile (2026-12-29)
+
+Prompt (verbatim):
+
+~~~
+okay remove it from here i redeploy it and check is it working or not
+~~~
+
+Status: Completed
+
+Summary: Removed the frontend compose profile and updated README, FILE_STRUCTURE.md and filedescription.md. User to commit, push and redeploy.
+
+Status update: Completed (2026-12-29)
+
+## T-705: Run all backend and frontend tests (2026-12-29)
+Prompt: run all backend and frontend test cases
+Status: Completed
+
+Summary: Ran backend pytest (4931 passed, 2 failed, 4 skipped, 1 xfail) and Vitest (1301 passed, 1 expected fail; in a Node 22 container because local Node 22.13.1 is below >=22.18). Failures: one stale admin-finalize test, one intermittent privacy test (random UUID contains "415"). Playwright e2e not run; no code changed.
+Status update: Completed (2026-12-29)
+
+## T-706: Fix the two failing backend tests (2026-12-29)
+Prompt: fix these two failures
+Status: Completed
+
+Summary: Fixed two tests (no app code): admin-finalize now checks the pending rep edit from the rep view, and the privacy test uses a fixed item id so a random UUID cannot contain "415". ruff clean; backend pytest 4933 passed, 4 skipped, 1 xfail.
+Status update: Completed (2026-12-29)
+
+## T-707: Admin account not created after deploy (2026-12-29)
+Prompt: after deploy it doesnot run why ?
+Follow-up: after deploy it doesnot execute admin account why ?
+Status: Needs input
+
+Summary: create-admin works locally on a fresh throwaway database (creates once, then "nothing changed"), so the likely cause is on the deploy host; asked for its log. No code changed.
+Status update: Needs input (2026-12-29)
+
+## T-708: Check API base URL and frontend origin before adding the deploy (2026-12-29)
+Prompt (pasted): Two things to check when you add it: NEXT_PUBLIC_API_BASE_URL: Next.js puts this into the browser code at build time, so it has to be the backend public https address, not the http://localhost:8000 from your compose file. FRONTEND_ORIGIN: on bd-assistant, this needs to be the frontend new public address, or the browser requests will be blocked (CORS).
+Status: Needs input
+
+Summary: Confirmed both points in the code. Also found that the session cookie is host-only, so a frontend on a different hostname from the API cannot keep users signed in. No code changed.
+Status update: Needs input (2026-12-29)
+
+## T-709: Read Speedock deploy page, pick a hosting option and fix the API URL (2026-12-29)
+Prompt: once read https://speedock/#deploy i hosting it here so check which option is great and fix that url thing
+Status: Needs input
+
+Summary: The Speedock page could not be read (host `speedock` does not resolve here). Made the frontend API URL configurable in docker-compose.yml and documented it; compose config validates. Hosting option not yet chosen.
+Status update: Needs input (2026-12-29)
+
+Summary (for T-700): In Docker: ruff passed, pytest 4932 passed, 4 skipped, 1 xfail, 1 failed (also failed without T-698 changes; the later edited tests pass, 50/50 in the 3 files run). create-admin first run, login, second run, non-admin email and missing variable all behaved. tsc and Vitest passed, ESLint 2 errors. Playwright: tests out of date with the UI; M5-M7 not completed.
+
+Status update (T-700): Completed, with the failures above, 2026-12-29
+
+## T-710: Read the Speedock deploy page (2026-12-29)
+Prompt: https://speedock/#deploy
+Status: Needs input
+
+Summary: Could not read the Speedock page: the host does not resolve from the terminal and no browser tools are in use. Asked for the page text or a screenshot.
+Status update: Needs input (2026-12-29)
+
+## T-711: Choose the Speedock hosting option from the pasted product page (2026-12-29)
+Prompt: [pasted text of the Speedock landing page: compose file becomes one environment with managed Postgres, jobs and one hostname in front; read-only root; outbound network closed until hostnames are named; pricing]
+Status: Needs input
+
+Summary: Recommended one hostname on Speedock with the frontend forwarding /api to the backend (the page does not confirm gateway path routing). Listed pre-deploy settings. No code changed.
+Status update: Needs input (2026-12-29)
+
+## T-712: Speedock creates a frontend app although backend topology was chosen (2026-12-29)
+Prompt: and it ask for choose topology i choose backend so still it make frontend app
+Status: Completed
+
+Summary: Likely because docker-compose.yml lists a frontend service with no profile, and Speedock builds an environment from the compose file (inferred; topology screen not seen). Advised keeping the frontend.
+Status update: Completed (2026-12-29)
+
+## T-705: Run all backend and frontend tests (2026-12-29)
+
+Prompt (verbatim):
+
+~~~
+run al backend and frontend test cases
+~~~
+
+Status: Completed
+
+Summary: pytest 4933 passed (4 skipped, 1 xfail); Vitest 1301 passed (1 expected fail) in a Node 22 container; tsc passed; ESLint has 2 errors; ruff result in chat. Host Node 22.13.1 is older than required. No code changed.
+
+Status update: Completed (2026-12-29)
+
+
+## T-754: Find which test failures are new after the merge, then fix them and the 3 lint errors (2026-12-30)
+
+Prompt: "Do not push. Run the failing tests on my last commit before the merge, in a temporary worktree, to see which failures are new. Then show me the errors and fix them, along with the 3 lint errors. Run the frontend build and backend tests too. Don't change tests just to make them pass."
+
+Status: Needs input
+
+Summary: Ran the failing frontend tests on the pre-merge commit in a temporary worktree: all failures already existed there, none came from the merge. Fixed the 3 lint errors, 14 frontend failures (code: profile breakpoints, `.primary` comment placement, mock data; tests: stale queries/class names) and 2 backend tests. Frontend: 1510 tests pass, lint 0 errors, tsc and build pass. Backend: 4 tests still fail (import industry mapping x3, notifications->mail.detection import guard, anonymous PATCH 403 vs 401) and need a decision.
+
+Status update: Needs input (2026-12-30); nothing pushed, the merge is not committed.

@@ -254,7 +254,7 @@ def test_search_rows_carry_the_company_columns_of_the_leads_table(
     )
     make_person(db_session, company_id=company.id)
     make_person(db_session)  # a lead with no company: no company object at all
-    client = _client(db_session, app, make_user(db_session, UserRole.REP))
+    client = _client(db_session, app, make_user(db_session, role=UserRole.REP))
 
     items = client.post(SEARCH_URL, json={}).json()["items"]
 

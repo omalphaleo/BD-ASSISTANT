@@ -46,10 +46,10 @@ export default function KnowledgePagesDialog({
     };
   }, []);
 
+  // Fetches one page. Clearing the old table and error is done by `showPage` / Retry, not here, so
+  // the effect below never sets state synchronously.
   const load = useCallback(
     async (pageNumber: number) => {
-      setError(null);
-      setData(null);
       const result = await listKnowledgeSourcePagesKnowledgeSourcesSourceIdPagesGet({
         path: { source_id: sourceId },
         query: { limit: PAGE_LIST_SIZE, offset: (pageNumber - 1) * PAGE_LIST_SIZE },
@@ -62,8 +62,25 @@ export default function KnowledgePagesDialog({
   );
 
   useEffect(() => {
-    void load(page);
+    // Run from an inner async function: the fetch only sets state after its await.
+    const run = async () => {
+      await load(page);
+    };
+    void run();
   }, [load, page]);
+
+  /** Shows the loading state for a new page, then lets the effect above fetch it. */
+  const showPage = (next: number) => {
+    setError(null);
+    setData(null);
+    setPage(next);
+  };
+
+  const retry = () => {
+    setError(null);
+    setData(null);
+    void load(page);
+  };
 
   const columns: readonly Column<PageResponse>[] = [
     {
@@ -103,7 +120,7 @@ export default function KnowledgePagesDialog({
       }
     >
       {error ? (
-        <ErrorState message={error} onRetry={() => void load(page)} />
+        <ErrorState message={error} onRetry={retry} />
       ) : (
         <DataTable
           caption="Website pages"
@@ -116,7 +133,7 @@ export default function KnowledgePagesDialog({
             page,
             pageSize: PAGE_LIST_SIZE,
             total: data?.total ?? 0,
-            onPageChange: setPage,
+            onPageChange: showPage,
             variant: "numbered",
           }}
           empty={

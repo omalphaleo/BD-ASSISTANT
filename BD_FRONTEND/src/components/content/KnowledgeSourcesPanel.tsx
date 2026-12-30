@@ -87,9 +87,10 @@ export default function KnowledgeSourcesPanel({
     };
   }, []);
 
-  /** Loads the list. A quiet (polling) load never shows the loading state or hides the table. */
+  /** Loads the list. A quiet (polling) load never shows the loading state or hides the table.
+   * An earlier error is cleared when the load succeeds (not before the call, so the effect below
+   * never sets state synchronously). */
   const load = useCallback(async (quiet: boolean) => {
-    if (!quiet) setError(null);
     const result = await listKnowledgeSourcesKnowledgeSourcesGet();
     if (!mounted.current) return;
     if (result.data) {
@@ -101,8 +102,11 @@ export default function KnowledgeSourcesPanel({
   }, []);
 
   useEffect(() => {
-    // The setter runs after the awaited call, not synchronously inside the effect.
-    void load(false);
+    // Run from an inner async function: the fetch only sets state after its await.
+    const run = async () => {
+      await load(false);
+    };
+    void run();
   }, [load, refreshKey]);
 
   // Names for the "Uploaded by" column; a failure just leaves the dash.

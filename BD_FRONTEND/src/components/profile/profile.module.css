@@ -85,8 +85,8 @@
 .page .primary:hover:enabled, .page .navy:hover:enabled { background:#0c2358; }
 .page .button:disabled { opacity:.92; cursor:not-allowed; }
 .page :is(button,input,select):focus-visible { outline:calc(2*var(--u)) solid var(--p-focus); outline-offset:calc(2*var(--u)); }
-@media (max-width:1200px) { .page .cards { grid-template-columns:repeat(2,minmax(0,1fr)); } .page .facts { padding-left:0; border-left:0; } }
-@media (max-width:800px) { .page .cards { grid-template-columns:minmax(0,1fr); } .page .editButton { margin-left:0; } }
+@media (max-width:804px) { .page .cards { grid-template-columns:repeat(2,minmax(0,1fr)); } .page .facts { padding-left:0; border-left:0; } }
+@media (max-width:536px) { .page .cards { grid-template-columns:minmax(0,1fr); } .page .editButton { margin-left:0; } }
 
 /* ===== Extra rules (not in the sample; needed for behaviour the sample does not show) ===== */
 /* T-728: the dark buttons are bold in every state, so their hover never changes the width. */

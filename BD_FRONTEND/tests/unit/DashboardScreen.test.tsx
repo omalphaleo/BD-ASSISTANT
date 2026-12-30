@@ -411,7 +411,8 @@ describe("Dashboard", () => {
 
     expect(await screen.findByText("Test send only")).toBeInTheDocument();
     expect(await screen.findByText("Initial email")).toBeInTheDocument();
-    expect(screen.getByText("Follow-up 1")).toBeInTheDocument();
+    // "Follow-up 1" is also a row of the Email progress card; this is the lead's own step list.
+    expect(screen.getByText("Follow-up 1", { selector: "strong" })).toBeInTheDocument();
     expect(screen.getByText("No retries left")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Back to all campaigns" }));
     expect(mocks.push).toHaveBeenCalledWith("/dashboard", { scroll: false });
@@ -504,7 +505,8 @@ describe("Dashboard", () => {
     const card = (await screen.findByRole("heading", { name: "Overall Email Activity" })).closest("section")!;
     const plot = await within(card).findByRole("group", { name: /Email activity per day/ });
     expect(card.querySelectorAll("polyline")).toHaveLength(5);
-    expect(card.querySelectorAll("circle")).toHaveLength(6);
+    // Only the plot's dots (the card also has an info icon drawn with a circle).
+    expect(card.querySelectorAll("circle[data-line]")).toHaveLength(6);
     // Leads approached is the first (the back-most) line.
     expect(card.querySelector("polyline")).toHaveAttribute("data-line", "leads_approached");
     expect([...card.querySelectorAll(".dash-activity-date")].map((label) => label.textContent)).toEqual(
@@ -682,7 +684,10 @@ describe("Dashboard", () => {
     });
     render(<Dashboard from="2031-03-01" to="2031-03-31" />);
 
-    expect(await screen.findByText("1 new campaign created from 1 Mar 2031 to 31 Mar 2031")).toBeInTheDocument();
+    // The sentence shows under both the campaigns tile and the status donut; check the donut's.
+    expect(
+      await screen.findByText("1 new campaign created from 1 Mar 2031 to 31 Mar 2031", { selector: ".dash-in-dates" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("No new leads added from 1 Mar 2031 to 31 Mar 2031")).toBeInTheDocument();
     expect(screen.getByText("2 emails sent from 1 Mar 2031 to 31 Mar 2031")).toBeInTheDocument();
     // The big numbers are the overall ones, and the status donut says "All campaigns · Now".

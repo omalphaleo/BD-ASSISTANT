@@ -68,13 +68,15 @@ export default function CampaignLeads({
   const search = list.search ?? "";
   const page = list.page ?? 1;
   const [typed, setTyped] = useState(search);
+  const [shownSearch, setShownSearch] = useState(search);
   const card = useRef<HTMLDivElement>(null);
 
   // The typed text goes to the address after a short pause; a change of the address from outside
   // (the Replied card, Back) shows in the box.
-  useEffect(() => {
+  if (shownSearch !== search) {
+    setShownSearch(search);
     setTyped(search);
-  }, [search]);
+  }
   useEffect(() => {
     const timer = setTimeout(() => {
       const next = typed.trim();
