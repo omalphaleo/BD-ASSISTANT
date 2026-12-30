@@ -3269,3 +3269,12 @@ T-705: "Replies by category" is a donut with all nine categories (`ReplyCategori
 | `src/components/ui/ui.module.css` | The `.primary` explanation comment moved inside the rule; no style change. |
 | `tests/unit/*` (DashboardReplyLinks, DashboardScreen, ReplyDetail, import-mapping, reply-category-colour, content-config-screens), `BD_BACKEND/tests/test_dashboard_lead_status.py`, `test_search_api.py` | Stale queries, class names, enum pairing and mocks corrected; no assertion removed. |
 
+## T-749: Open tracking on the frontend address
+
+| File | What it does | Why |
+|---|---|---|
+| `BD_FRONTEND/src/lib/backend-proxy.ts` (new) | `forwardToBackend(request, path)` sends the request to `API_INTERNAL_URL` + path and returns the answer unchanged; 503 when unset, 502 when unreachable. | Both forwarding routes share it. |
+| `BD_FRONTEND/src/app/api/[...path]/route.ts` (edited) | `forward` now only removes the `/api` prefix and calls `forwardToBackend`. | No duplicate logic. |
+| `BD_FRONTEND/src/app/t/o/[file]/route.ts` (new) | `GET` forwards the tracking image request, path unchanged. | A recipient's mail client can reach only the frontend. |
+| `BD_FRONTEND/tests/unit/open-tracking-proxy.test.ts` (new) | Path, User-Agent and image headers pass through. | Opens are recorded only if they do. |
+| `docker-compose.yml`, `.env.example` (edited) | `OPEN_TRACKING_ENABLED`, `OPEN_TRACKING_BASE_URL`, `OPEN_TRACKING_SECRET` reach `api` and `worker`; off by default. | Compose did not pass them. |

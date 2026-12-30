@@ -154,6 +154,8 @@ BD_FRONTEND/
 │       ├── campaigns/         # api.ts, campaigns.ts and use-campaign.ts: calls, wording and the data hook for the campaign screens; mailbox-hint.ts (M7-B7, exists): the wizard's "no approved mailbox" hint text and link (M4-B2)
 │       ├── csrf.ts            # in-memory CSRF token and the fetch that sends X-CSRF-Token (B12)
 │       ├── ../app/api/[...path]/route.ts  # exists: forwards /api/* to the backend for one-hostname deployments; test tests/unit/api-proxy.test.ts
+│       ├── ../app/t/o/[file]/route.ts     # exists: forwards the open-tracking image /t/o/*.png to the backend (T-749); test tests/unit/open-tracking-proxy.test.ts
+│       ├── backend-proxy.ts               # exists: the one forwarding function both routes above use (T-749)
 │       ├── auth-server.ts     # server-only session lookup (cookie forwarded per request)
 │       ├── auth-context.tsx   # AuthProvider and useCurrentUser() for client components
 │       ├── nav-items.ts       # menu entries and the roles that see them (cosmetic)
