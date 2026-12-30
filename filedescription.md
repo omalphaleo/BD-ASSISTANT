@@ -23,7 +23,7 @@ How to read: each file has a short **Purpose** (what it does and why it exists),
 | `USERPROMPT.md` | Append-only log of development prompts and task summaries; not used by the app. |
 | `Makefile` | Thin `make check` entry point (B5): one target, `check`, that runs `bash scripts/check.sh`. Holds no logic, so the same checks run where make is unavailable or blocked. |
 | `scripts/check.sh` | The "is it green" script (B5), run from the repo root by any path. Steps in order, stopping at the first failure (`set -euo pipefail`): `docker compose up -d --wait db`; `docker compose build api` (the image copies code at build time, so this avoids checking a stale snapshot); `ruff check .` and `pytest` in the api image; then `npm run typecheck`, `npm run lint` and `npm test` in `BD_FRONTEND` (fails with a hint when `node_modules` is missing). `step()` prints a heading per step. Playwright is excluded (needs the full stack and A8). |
-| `docker-compose.yml` | Local-dev stack: `db` (PostgreSQL 17 + pgvector), `api` (runs `alembic upgrade head`, then uvicorn), `worker` (Procrastinate), `frontend` (verified in B5: the compose-built frontend serves `/login` and redirects `/leads` to `/login`; B3 adds `API_INTERNAL_URL=http://api:8000` so the Next.js server can reach the API by service name). Credentials come from `.env`. |
+| `docker-compose.yml` | Local-dev stack: `db` (PostgreSQL 17 + pgvector), `api` (runs `alembic upgrade head`, then uvicorn), `worker` (Procrastinate), `frontend` (verified in B5: the compose-built frontend serves `/login` and redirects `/leads` to `/login`; B3 adds `API_INTERNAL_URL=http://api:8000` so the Next.js server can reach the API by service name; the frontend is built with `NEXT_PUBLIC_API_BASE_URL=/api` unless overridden, so the browser's calls go through the frontend server). Credentials come from `.env`. |
 | `.env.example` | Template for the root `.env` read by compose (`POSTGRES_*`, optional session settings). |
 | `.gitignore` | Keeps secrets (`.env`), the per-developer `.claude/settings.local.json`, Python caches, Node/Next.js build output (`node_modules/`, `.next/`, `next-env.d.ts`, `*.tsbuildinfo`) and local artefacts out of git. |
 
@@ -52,7 +52,8 @@ How to read: each file has a short **Purpose** (what it does and why it exists),
 |---|---|
 | `pyproject.toml` | Package metadata (Python 3.12), runtime dependencies (FastAPI, SQLAlchemy, Alembic, psycopg, Procrastinate, argon2-cffi), dev extras (pytest, httpx, ruff), ruff and pytest settings. |
 | `alembic.ini` | Alembic settings (`script_location = migrations`); the database URL is deliberately not here, `migrations/env.py` supplies it. |
-| `Dockerfile` | Backend image used for both API and worker; installs the package (dev extras when `INSTALL_DEV=true`), runs as a non-root user, default command starts uvicorn on port 8000. |
+| `Dockerfile` | Backend image used for both API and worker; installs the package (dev extras when `INSTALL_DEV=true`), runs as a non-root user, default command runs `start.sh` (API on port 8000). |
+| `start.sh` | Default command for a single-container deployment: runs `alembic upgrade head`, applies the Procrastinate schema, then runs the worker and the API together. `stop_all` stops both on TERM or when either one exits (exit code 1), so the host restarts the container. Local compose does not use it. |
 | `.dockerignore` | Keeps secrets, virtualenvs and caches out of the image. |
 | `.env.example` | Template for a native (non-Docker) `.env`: `DATABASE_URL`, `APP_ENV`, session settings. |
 | `openapi.json` | Generated, committed OpenAPI schema (sorted keys, 2-space indent); the single contract the frontend client is generated from. Never hand-edited: regenerate with `python -m app.export_openapi` after every API change (task A1). |
@@ -2826,3 +2827,18 @@ T-592 follow-up 2: the left block of the login page (`login.module.css`, `LoginS
 | File | What it does | Why |
 |---|---|---|
 | `docker-compose.yml`, `.env.example`, `README.md` (edited) | The frontend build argument `NEXT_PUBLIC_API_BASE_URL` is read from the environment, defaulting to `http://localhost:8000`. | A deployment needs the public backend address. |
+
+## T-717: One hostname for the app and the API
+
+| File | What it does | Why |
+|---|---|---|
+| `BD_FRONTEND/src/app/api/[...path]/route.ts` (new) | `forward` (exported as every HTTP method) sends `/api/*` to `API_INTERNAL_URL` without the prefix, streaming the body and returning status, headers and cookies; 503 when the variable is unset, 502 when the backend is unreachable. | The session cookie is host-only, so the app and API must share a hostname. |
+| `BD_FRONTEND/tests/unit/api-proxy.test.ts` (new) | Path, query, cookie and body pass-through; status and `Set-Cookie`; 503 and 502. | Deployed sign-in depends on it. |
+| `BD_FRONTEND/Dockerfile`, `src/lib/auth-server.ts`, `.env.local.example` (edited) | The image defaults `NEXT_PUBLIC_API_BASE_URL` to `/api`; the server session check needs an absolute address and no longer falls back to `/api`. | The build needs no host-specific value. |
+
+## T-725: Backend start script
+
+| File | What it does | Why |
+|---|---|---|
+| `BD_BACKEND/start.sh` (new), `BD_BACKEND/Dockerfile` (edited) | The image's default command now migrates the database and runs the worker beside the API. | A host that runs one command per app cannot share the upload folder between two apps. |
+| `BD_BACKEND/tests/test_start_script.py` (new) | `_stub_commands` fakes the three programs; tests cover a failed migration, a dead worker and TERM. | A dead worker must not go unnoticed. |

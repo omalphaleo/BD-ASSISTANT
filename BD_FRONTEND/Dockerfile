@@ -10,7 +10,9 @@ RUN npm ci
 
 FROM node:22-slim AS build
 WORKDIR /app
-ARG NEXT_PUBLIC_API_BASE_URL
+# The browser's API address. The default `/api` is forwarded by the frontend server to
+# API_INTERNAL_URL (a runtime variable), so a deployment needs no build argument. Compose overrides it.
+ARG NEXT_PUBLIC_API_BASE_URL=/api
 ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
