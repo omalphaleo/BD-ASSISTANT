@@ -261,6 +261,93 @@ describe("Dashboard", () => {
     expect(screen.getByText("1 failed · 2 not sent yet")).toBeInTheDocument();
   });
 
+  describe("opened emails in the campaign details (T-769)", () => {
+    it("shows five cards with Opened between Leads sent and Replied; it filters the list and is not a link at 0", async () => {
+      mocks.campaign.mockResolvedValue({ data: { ...campaign, opened: 2 } });
+      const { unmount } = render(<Dashboard campaign="c1" />);
+
+      await screen.findByText("Leads sent");
+      const cards = [...document.querySelectorAll(".dash-grid-five > *")];
+      expect(cards).toHaveLength(5);
+      expect(cards.map((card) => card.textContent?.replace(/[\d,]+.*$/, "").trim())).toEqual([
+        "Total leads",
+        "Leads sent",
+        "Opened",
+        "Replied",
+        "Not replied",
+      ]);
+      expect(cards[2]).toHaveAttribute("href", "/dashboard?campaign=c1&leadStatus=opened#campaign-leads-list");
+      unmount();
+
+      mocks.campaign.mockResolvedValue({ data: { ...campaign, opened: 0 } });
+      render(<Dashboard campaign="c1" />);
+      await screen.findByText("Leads sent");
+      expect(document.querySelectorAll(".dash-grid-five > a[href*='leadStatus=opened']")).toHaveLength(0);
+    });
+
+    it("Email Progress adds an indented Opened row, out of the emails sent, only for steps with a sent email", async () => {
+      mocks.progress.mockResolvedValue({
+        data: {
+          total_leads: 4,
+          with_emails: 4,
+          replied: 1,
+          opened: 1,
+          steps: [
+            { step: "first_email", leads: 4, sent: 2, failed: 1, waiting: 0, stopped: 1, opened: 1 },
+            { step: "follow_up_1", leads: 3, sent: 0, failed: 0, waiting: 2, stopped: 1, opened: 0 },
+          ],
+        },
+      });
+      render(<Dashboard campaign="c1" />);
+
+      expect(await screen.findByText("1 of 2 opened")).toBeInTheDocument();
+      expect(screen.getAllByText(/ opened$/)).toHaveLength(1); // none under Follow-up 1 (nothing sent)
+      expect(screen.getByRole("img", { name: "First email opened: 1 of 2 sent" })).toBeInTheDocument();
+    });
+
+    it("an opened email is an amber circle with the sent and opened times for screen readers", async () => {
+      mocks.leads.mockResolvedValue({
+        data: {
+          items: [
+            {
+              person_id: "p1",
+              name: "Ada Lovelace",
+              company_name: "Acme",
+              status: "not_replied",
+              reason: null,
+              test_send: false,
+              last_activity: null,
+              progress: [
+                { step: "first_email", state: "sent", at: "2026-12-31T05:14:00Z", reason: null, opened_at: "2026-12-31T05:32:00Z" },
+                { step: "follow_up_1", state: "sent", at: "2026-12-31T05:20:00Z", reason: null, opened_at: null },
+              ],
+            },
+          ],
+          total: 1,
+          test_mode: false,
+        },
+      });
+      render(<Dashboard campaign="c1" />);
+
+      const circles = within(await screen.findByRole("list", { name: "Email progress" })).getAllByRole("img");
+      expect(circles.map((circle) => circle.getAttribute("data-state"))).toEqual(["opened", "sent"]);
+      expect(circles[0].getAttribute("aria-label")).toBe(
+        "First email: sent 31 Dec 2026, 10:44 AM IST, opened 31 Dec 2026, 11:02 AM IST",
+      );
+    });
+
+    it("the Email status filter has Opened; chosen, it asks for opened leads, not a status", async () => {
+      render(<Dashboard campaign="c1" leadStatus="opened" />);
+      await screen.findByRole("columnheader", { name: "Email progress" });
+
+      expect(screen.getByRole("option", { name: "Opened" })).toBeInTheDocument();
+      expect((screen.getByRole("combobox", { name: "Email status" }) as HTMLSelectElement).value).toBe("opened");
+      const query = mocks.leads.mock.calls.at(-1)?.[0].query;
+      expect(query.opened).toBe(true);
+      expect(query.status).toBeUndefined();
+    });
+  });
+
   it("says no emails are prepared yet when no lead has a sequence", async () => {
     mocks.progress.mockResolvedValue({ data: { total_leads: 4, with_emails: 0, replied: 0, steps: [] } });
     render(<Dashboard campaign="c1" />);
@@ -283,6 +370,7 @@ describe("Dashboard", () => {
     const legend = screen.getByRole("list", { name: "What the circles mean" });
     expect(within(legend).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Sent",
+      "Opened",
       "Failed",
       "Waiting",
       "Stopped",
@@ -493,20 +581,22 @@ describe("Dashboard", () => {
       sent: index === 6 ? 4 : 0,
       follow_ups: index === 6 ? 1 : 0,
       failed: index === 5 ? 1 : 0,
+      // T-769: opened on the last day (it can be higher than that day's sent).
+      opened: index === 6 ? 2 : 0,
       replies: index === 5 ? 2 : 0,
     }));
   }
 
-  it("draws the five activity lines with dots and reads a day with the arrow keys", async () => {
+  it("draws the six activity lines with dots and reads a day with the arrow keys", async () => {
     const points = activityPoints();
     mocks.activity.mockResolvedValue({ data: { period: "day", points, test_mode: false } });
     render(<Dashboard />);
 
     const card = (await screen.findByRole("heading", { name: "Overall Email Activity" })).closest("section")!;
     const plot = await within(card).findByRole("group", { name: /Email activity per day/ });
-    expect(card.querySelectorAll("polyline")).toHaveLength(5);
-    // Only the plot's dots (the card also has an info icon drawn with a circle).
-    expect(card.querySelectorAll("circle[data-line]")).toHaveLength(6);
+    expect(card.querySelectorAll("polyline")).toHaveLength(6);
+    // Only the plot's dots (the card also has info icons drawn with a circle).
+    expect(card.querySelectorAll("circle[data-line]")).toHaveLength(7);
     // Leads approached is the first (the back-most) line.
     expect(card.querySelector("polyline")).toHaveAttribute("data-line", "leads_approached");
     expect([...card.querySelectorAll(".dash-activity-date")].map((label) => label.textContent)).toEqual(
@@ -514,15 +604,15 @@ describe("Dashboard", () => {
     );
     plot.focus();
     expect((await within(card).findByRole("tooltip")).textContent).toBe(
-      "30 Mar 2031\nLeads approached: 3\nSent: 4 (3 first emails, 1 follow-up)\nFailed: 0\nReplies: 0",
+      "30 Mar 2031\nLeads approached: 3\nSent: 4 (3 first emails, 1 follow-up)\nFailed: 0\nOpened: 2\nReplies: 0",
     );
     await userEvent.keyboard("{ArrowLeft}");
     expect(within(card).getByRole("tooltip").textContent).toBe(
-      "29 Mar 2031\nLeads approached: 1\nSent: 0\nFailed: 1\nReplies: 2",
+      "29 Mar 2031\nLeads approached: 1\nSent: 0\nFailed: 1\nOpened: 0\nReplies: 2",
     );
   });
 
-  it("the legend lists the five lines in order, and a name hides or shows its line", async () => {
+  it("the legend lists the six lines in order, and a name hides or shows its line", async () => {
     mocks.activity.mockResolvedValue({ data: { period: "day", points: activityPoints(), test_mode: false } });
     render(<Dashboard />);
     const card = (await screen.findByRole("heading", { name: "Overall Email Activity" })).closest("section")!;
@@ -534,16 +624,22 @@ describe("Dashboard", () => {
       "Sent",
       "Follow-ups",
       "Failed",
+      "Opened",
       "Replies",
     ]);
     await userEvent.click(within(card).getByRole("button", { name: "Follow-ups" }));
     expect(within(card).getByRole("button", { name: "Follow-ups" })).toHaveAttribute("aria-pressed", "false");
-    expect(card.querySelectorAll("polyline")).toHaveLength(4);
+    expect(card.querySelectorAll("polyline")).toHaveLength(5);
     // A hidden line still appears in the tooltip.
     within(card).getByRole("group", { name: /Email activity per day/ }).focus();
     expect((await within(card).findByRole("tooltip")).textContent).toContain("1 follow-up");
     await userEvent.click(within(card).getByRole("button", { name: "Follow-ups" }));
-    expect(card.querySelectorAll("polyline")).toHaveLength(5);
+    expect(card.querySelectorAll("polyline")).toHaveLength(6);
+    // T-769: Opened hides and shows like the others.
+    await userEvent.click(within(card).getByRole("button", { name: "Opened" }));
+    expect(card.querySelector('polyline[data-line="opened"]')).toBeNull();
+    await userEvent.click(within(card).getByRole("button", { name: "Opened" }));
+    expect(card.querySelector('polyline[data-line="opened"]')).not.toBeNull();
   });
 
   it("the last visible line cannot be hidden", async () => {
@@ -552,7 +648,7 @@ describe("Dashboard", () => {
     const card = (await screen.findByRole("heading", { name: "Overall Email Activity" })).closest("section")!;
     await within(card).findByRole("group", { name: /Email activity per day/ });
 
-    for (const name of ["Leads approached", "Sent", "Follow-ups", "Failed"]) {
+    for (const name of ["Leads approached", "Sent", "Follow-ups", "Failed", "Opened"]) {
       await userEvent.click(within(card).getByRole("button", { name }));
     }
     await userEvent.click(within(card).getByRole("button", { name: "Replies" }));
@@ -571,6 +667,19 @@ describe("Dashboard", () => {
 
     expect(await within(card).findByRole("tooltip")).toHaveTextContent(
       "Each lead is counted once per period, whether the email was sent or failed.",
+    );
+  });
+
+  it("an info icon next to Opened explains that it counts first opens and that some cannot be detected (T-769)", async () => {
+    mocks.activity.mockResolvedValue({ data: { period: "day", points: activityPoints(), test_mode: false } });
+    render(<Dashboard />);
+    const card = (await screen.findByRole("heading", { name: "Overall Email Activity" })).closest("section")!;
+
+    const info = await within(card).findByRole("button", { name: "About Opened" });
+    info.focus();
+
+    expect(await within(card).findByRole("tooltip")).toHaveTextContent(
+      "Emails opened for the first time in this period. Some opens cannot be detected.",
     );
   });
 

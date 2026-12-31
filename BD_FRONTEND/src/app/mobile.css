@@ -69,7 +69,8 @@
 
   /* Dashboard: one card per row instead of two. */
   .dash-grid,
-  .dash-grid.dash-grid-four {
+  .dash-grid.dash-grid-four,
+  .dash-grid.dash-grid-five {
     grid-template-columns: minmax(0, 1fr);
   }
 

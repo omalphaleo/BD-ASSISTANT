@@ -220,6 +220,21 @@ export const LEAD_STATUS_LABELS: Record<DashboardLeadStatus, string> = {
   not_sent: "Not sent yet",
 };
 
+/**
+ * What the lead list's "Email status" filter offers: the four statuses plus "Opened" (T-769), the
+ * leads with at least one opened email, replied or not. "Opened" is a filter only, never a status.
+ */
+export type LeadFilter = DashboardLeadStatus | "opened";
+
+/** The filter's names, in the order of its menu (Opened sits after the two sent statuses). */
+export const LEAD_FILTER_LABELS: Record<LeadFilter, string> = {
+  replied: "Replied",
+  not_replied: "Not replied",
+  opened: "Opened",
+  failed: "Failed",
+  not_sent: "Not sent yet",
+};
+
 /** The status of one email step. */
 export const STEP_STATUS_LABELS: Record<DashboardStepStatus, string> = {
   sent: "Sent",
@@ -358,11 +373,18 @@ export function periodHeading(period: Period, start: string, current: boolean): 
 /**
  * The counts of one point of the email activity chart, one string per line, after the heading
  * (T-737): leads approached, then sent with its split into first emails and follow-ups (only
- * "Sent: 0" when nothing was sent), failed and replies. Every line is here whichever lines the
+ * "Sent: 0" when nothing was sent), failed, opened and replies. Every line is here whichever lines the
  * legend has hidden.
  */
 export function activityTipLines(
-  point: Readonly<{ leads_approached: number; sent: number; follow_ups: number; failed: number; replies: number }>,
+  point: Readonly<{
+    leads_approached: number;
+    sent: number;
+    follow_ups: number;
+    failed: number;
+    opened?: number;
+    replies: number;
+  }>,
 ): string[] {
   const n = (count: number) => count.toLocaleString("en-US");
   const firstEmails = point.sent - point.follow_ups;
@@ -374,6 +396,8 @@ export function activityTipLines(
     `Leads approached: ${n(point.leads_approached)}`,
     `Sent: ${n(point.sent)}${split}`,
     `Failed: ${n(point.failed)}`,
+    // T-769: emails first opened in this period; it may be higher than Sent.
+    `Opened: ${n(point.opened ?? 0)}`,
     `Replies: ${n(point.replies)}`,
   ];
 }
@@ -417,9 +441,10 @@ export function industryRows(
   return { rows, total };
 }
 
-/** The five states of the campaign details, named in the legend. */
+/** The states of the campaign details, named in the legend ("opened" is a sent email that was opened, T-769). */
 export const EMAIL_STATE_LABELS = {
   sent: "Sent",
+  opened: "Opened",
   failed: "Failed",
   waiting: "Waiting",
   stopped: "Stopped",
@@ -445,13 +470,22 @@ function lowerFirst(text: string): string {
  * Dates follow the user's time zone and date format (the shared date helper).
  */
 export function progressText(
-  step: Readonly<{ step: string; state: string; at?: string | null; reason?: string | null }>,
+  step: Readonly<{
+    step: string;
+    state: string;
+    at?: string | null;
+    reason?: string | null;
+    opened_at?: string | null;
+  }>,
 ): string {
   const name = progressStepName(step.step);
   const reason = step.reason ? lowerFirst(step.reason) : null;
   switch (step.state) {
-    case "sent":
-      return `${name}: sent ${step.at ? formatDateTimeIST(step.at) : ""}`.trim();
+    case "sent": {
+      const sent = `${name}: sent ${step.at ? formatDateTimeIST(step.at) : ""}`.trim();
+      // T-769: "First email: sent 31 Dec 2026, 10:44 AM IST, opened 31 Dec 2026, 11:02 AM IST".
+      return step.opened_at ? `${sent}, opened ${formatDateTimeIST(step.opened_at)}` : sent;
+    }
     case "replied":
       return step.at ? `${name}: received ${formatDateTimeIST(step.at)}` : `${name}: received`;
     case "failed":
@@ -463,6 +497,11 @@ export function progressText(
       return reason ? `${name}: ${when} (${reason})` : `${name}: ${when}`;
     }
   }
+}
+
+/** "1 of 2 opened": the opened share of the emails SENT in one step (T-769). */
+export function openedText(opened: number, sent: number): string {
+  return `${opened.toLocaleString("en-US")} of ${sent.toLocaleString("en-US")} opened`;
 }
 
 /** The "other counts" line under an email bar: "3 failed, 1 waiting, 2 stopped" (only counts above 0). */
@@ -498,7 +537,7 @@ export type DashboardLocation = Readonly<{
   replyLead?: string;
   // T-751: the open campaign's Leads List (status filter, search text, page) lives in the address
   // too, so coming Back from a reply restores it. Written only while a campaign is open.
-  leadStatus?: DashboardLeadStatus;
+  leadStatus?: LeadFilter;
   leadSearch?: string;
   leadPage?: number;
 }>;
@@ -536,6 +575,11 @@ export const LEADS_LIST_ID = "campaign-leads-list";
  */
 export function repliedListHref(location: DashboardLocation): string {
   return `${dashboardHref({ ...location, lead: undefined, leadStatus: "replied", leadPage: 1 })}#${LEADS_LIST_ID}`;
+}
+
+/** The same for the Opened card: the Leads List filtered to leads with an opened email (T-769). */
+export function openedListHref(location: DashboardLocation): string {
+  return `${dashboardHref({ ...location, lead: undefined, leadStatus: "opened", leadPage: 1 })}#${LEADS_LIST_ID}`;
 }
 
 /**

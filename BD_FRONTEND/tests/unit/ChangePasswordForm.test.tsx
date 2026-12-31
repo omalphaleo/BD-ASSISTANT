@@ -52,7 +52,7 @@ describe("ChangePasswordForm", () => {
     expect(changeMock).not.toHaveBeenCalled();
   });
 
-  it("success: sends current and new password, then enters the app", async () => {
+  it("success: sends current and new password, then opens the Dashboard (login after the forced change)", async () => {
     changeMock.mockResolvedValue({ response: { ok: true, status: 204 } });
     await fillAndSubmit(NEW);
     await waitFor(() =>
@@ -60,7 +60,8 @@ describe("ChangePasswordForm", () => {
         body: { current_password: TEMP, new_password: NEW },
       }),
     );
-    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/leads"));
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/dashboard"));
+    expect(replaceMock).not.toHaveBeenCalledWith("/leads");
     expect(refreshMock).toHaveBeenCalled();
   });
 

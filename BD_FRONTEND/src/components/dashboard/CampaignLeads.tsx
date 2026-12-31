@@ -24,7 +24,9 @@ import {
 import {
   EMAIL_STATE_LABELS,
   LEADS_LIST_ID,
+  LEAD_FILTER_LABELS,
   LEAD_STATUS_LABELS,
+  type LeadFilter,
   readReplyLabel,
   replyHref,
 } from "@/lib/dashboard/dashboard";
@@ -37,7 +39,7 @@ const SEARCH_DELAY_MS = 300;
 const TONES = { replied: "success", not_replied: "info", failed: "danger", not_sent: "warning" } as const;
 
 /** The list's own state, kept in the address by the parent (T-751) so Back restores it. */
-export type LeadListState = Readonly<{ status?: DashboardLeadStatus; search?: string; page?: number }>;
+export type LeadListState = Readonly<{ status?: LeadFilter; search?: string; page?: number }>;
 
 /**
  * Renders search, filter and the table; `version` changes when Refresh is pressed.
@@ -64,7 +66,7 @@ export default function CampaignLeads({
   backHref: string;
   canOpenReplies: boolean;
 }>) {
-  const status: DashboardLeadStatus | "" = list.status ?? "";
+  const status: LeadFilter | "" = list.status ?? "";
   const search = list.search ?? "";
   const page = list.page ?? 1;
   const [typed, setTyped] = useState(search);
@@ -93,7 +95,9 @@ export default function CampaignLeads({
         path: { campaign_id: campaignId },
         query: {
           search: search || undefined,
-          status: status || undefined,
+          // "Opened" is not a status: it asks for leads with an opened email, replied or not (T-769).
+          status: status && status !== "opened" ? (status as DashboardLeadStatus) : undefined,
+          opened: status === "opened" ? true : undefined,
           limit: PAGE_SIZE,
           offset: (page - 1) * PAGE_SIZE,
         },
@@ -192,13 +196,13 @@ export default function CampaignLeads({
             hideLabel
             value={status}
             onChange={(event) =>
-              onList({ status: (event.target.value as DashboardLeadStatus | "") || undefined, search: list.search, page: 1 })
+              onList({ status: (event.target.value as LeadFilter | "") || undefined, search: list.search, page: 1 })
             }
           >
             <option value="">All status</option>
-            {(Object.keys(LEAD_STATUS_LABELS) as DashboardLeadStatus[]).map((key) => (
+            {(Object.keys(LEAD_FILTER_LABELS) as LeadFilter[]).map((key) => (
               <option key={key} value={key}>
-                {LEAD_STATUS_LABELS[key]}
+                {LEAD_FILTER_LABELS[key]}
               </option>
             ))}
           </Select>

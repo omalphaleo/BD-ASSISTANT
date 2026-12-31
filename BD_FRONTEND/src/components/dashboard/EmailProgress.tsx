@@ -5,7 +5,9 @@
  *
  * Needed so someone sees how far the campaign's leads have got: one row per email step (First
  * email, Follow-up 1, ...) with "N of M sent" and a bar for the sent share of all leads, a muted
- * line with the failed, waiting and stopped counts under it, and a Replied row. The server counts
+ * line with the failed, waiting and stopped counts under it, an indented "Opened" row (T-769: "1 of
+ * 2 opened" and a thin amber bar, out of the emails SENT in that step, only for a step with sent
+ * emails), and a Replied row. The server counts
  * every lead of the campaign in the database, not only the page of the table; sent, failed,
  * waiting and stopped add up to the leads that have the step ("of M"). Display only.
  */
@@ -14,7 +16,7 @@ import Link from "next/link";
 import ErrorState from "@/components/ui/ErrorState";
 import Skeleton from "@/components/ui/Skeleton";
 import { getDashboardProgressNotificationsDashboardCampaignsCampaignIdProgressGet } from "@/lib/dashboard/api";
-import { leadCount, otherCounts, progressStepName } from "@/lib/dashboard/dashboard";
+import { leadCount, openedText, otherCounts, progressStepName } from "@/lib/dashboard/dashboard";
 import { useDashboardLoaded } from "@/lib/dashboard/use-dashboard";
 
 /** Width of a bar as a percentage of all leads. */
@@ -65,6 +67,21 @@ export default function EmailProgress({
                     <span data-kind="sent" style={{ width: share(row.sent, data.total_leads) }} />
                   </div>
                   {others && <p className="dash-bar-note">{others}</p>}
+                  {row.sent > 0 && (
+                    <div className="dash-opened-row">
+                      <div className="dash-step-line">
+                        <span>Opened</span>
+                        <span>{openedText(row.opened ?? 0, row.sent)}</span>
+                      </div>
+                      <div
+                        className="dash-bar dash-bar-thin"
+                        role="img"
+                        aria-label={`${name} opened: ${row.opened ?? 0} of ${row.sent} sent`}
+                      >
+                        <span data-kind="opened" style={{ width: share(row.opened ?? 0, row.sent) }} />
+                      </div>
+                    </div>
+                  )}
                 </li>
               );
             })}

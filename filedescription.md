@@ -3348,3 +3348,52 @@ T-705: "Replies by category" is a donut with all nine categories (`ReplyCategori
 |---|---|
 | `BD_FRONTEND/src/app/globals.css` | `--check-size` 16px -> 12px on screen (exact 10px / 16px click-area pad), line 1.5px, corner radius 3px; the tick scales with the box (percentage size). |
 | `BD_FRONTEND/src/app/mobile.css` | Comment updated to the 12px box. |
+
+### T-766: "Leads uses Salesforce" filter
+
+| File | Change |
+|---|---|
+| `BD_FRONTEND/src/lib/search/filters.ts` | `SALESFORCE_FILTER_NAME` is now "Leads uses Salesforce" (button, filter chips and saved-segment summaries all read it); keys unchanged. |
+| `BD_FRONTEND/src/components/search/FilterPanel.tsx` | Section aria-label "Lead filters"; comments updated. |
+| `BD_FRONTEND/src/components/search/search.module.css` | `.salesforceBox .cascadeTrigger`: one line, 85% font, -0.01em spacing, 6px side padding, 4px gap; the two-line wrapping rules are gone. |
+| `BD_FRONTEND/tests/unit/search-screen.test.tsx`, `search-logic.test.ts` | Expect the new name and "Lead filters". |
+
+### T-767: Cut-off tooltips in the Leads table
+
+| File | Change |
+|---|---|
+| `BD_FRONTEND/src/components/ui/CutOffTooltip.tsx` | New. `cutOffText(cell)` measures a heading or cell (full width against visible width; `data-tip-force` / `data-full-text` for Technology "+N"; skips "—" and cells with their own `title`); `useCutOffTooltip()` gives the table's delegated hover/focus handlers (300 ms hover delay, instant on focus; closes on leave, blur, Escape, scroll, resize) and the bubble, drawn in a portal, placed above (or below) the cell and kept inside the window; `CutOffTooltipContext` tells cell parts the table draws the tooltip. |
+| `BD_FRONTEND/src/components/ui/DataTable.tsx` | New optional prop `cutOffTooltips` (off by default); wires the hook, the bubble and the context into the scroll box. |
+| `BD_FRONTEND/src/components/ui/TruncatedText.tsx`, `src/components/search/TechnologyCell.tsx` | Inside such a table they no longer draw their own tooltip (Technology marks the whole list instead), so two never show together. |
+| `BD_FRONTEND/src/components/search/ResultsTable.tsx` | Turns `cutOffTooltips` on; the other-rep owner badge's browser `title` became `data-full-text`. |
+| `BD_FRONTEND/src/components/ui/ui.module.css` | `.cutOffTip`: fixed, 360px-on-screen max width, above the pinned columns, ignores the pointer. |
+| `BD_FRONTEND/tests/unit/cut-off-tooltip.test.tsx` | New: cut heading, cut cell, visible text and "—", Technology with and without hidden names. |
+
+### T-768: Login opens the Dashboard
+
+| File | Change |
+|---|---|
+| `BD_FRONTEND/src/lib/default-page.ts` | New: `DEFAULT_PAGE = "/dashboard"`, the one page every "enter the app" redirect reads. |
+| `BD_FRONTEND/src/components/LoginForm.tsx` | After login goes to `DEFAULT_PAGE`, or straight to `/change-password` when the answer says a change is pending. |
+| `BD_FRONTEND/src/components/ChangePasswordForm.tsx` | After the forced change goes to `DEFAULT_PAGE`. |
+| `BD_FRONTEND/src/app/page.tsx`, `src/app/login/page.tsx`, `src/app/change-password/page.tsx` | Their redirects into the app use `DEFAULT_PAGE` (temporary redirects, no loops). |
+| `BD_FRONTEND/tests/unit/LoginForm.test.tsx`, `ChangePasswordForm.test.tsx`, `auth-and-logout.test.tsx`, `entry-redirects.test.tsx` (new), `tests/e2e/login.spec.ts`, `journey-helpers.ts` | Expect the Dashboard; new tests for admin, rep, a stale Leads address, forced password change, sign-out and the three entry pages. |
+
+### T-769: Opened emails on the Dashboard
+
+| File | Change |
+|---|---|
+| `BD_BACKEND/app/mail/models.py` | New `first_human_open_subquery()`: the one "opened" rule (first non-bot open of a sent email); the Inbox and the Dashboard both use it. |
+| `BD_BACKEND/app/mail/inbox.py` | Uses that function instead of its own copy of the subquery (same rule, no behaviour change). |
+| `BD_BACKEND/app/notifications/schemas.py` | New fields with defaults: `DashboardActivityPoint.opened`, `DashboardCampaignItem.opened`, `DashboardProgressStep.opened_at`, `DashboardProgressCount.opened`, `DashboardProgressResponse.opened`. |
+| `BD_BACKEND/app/notifications/dashboard.py` | New "opened" event in `_activity_events` (the first open's time, same sent rule, scope and date window); `get_activity` fills `opened`. |
+| `BD_BACKEND/app/notifications/dashboard_leads.py` | `has_opened_email`, `count_opened_leads`; `_status_counts` fills `opened`; `list_leads(opened_only=...)` keeps leads with an opened email. |
+| `BD_BACKEND/app/notifications/dashboard_progress.py` | `step_states` carries `opened_at`; the lead list steps and the step counts (`opened`, per step and per campaign) read it. |
+| `BD_BACKEND/app/notifications/notifications_api.py` | New query parameter `opened` on the campaign's lead list. |
+| `BD_BACKEND/tests/test_dashboard_opens.py` | New: no open, one open, several opens, a later-day open, opened and replied, replied without an open, a user without access. |
+| `BD_FRONTEND/src/components/dashboard/EmailActivity.tsx`, `src/lib/dashboard/dashboard.ts`, `src/app/globals.css` | "Opened" line (amber, `--warn-border`), legend entry with info icon, tooltip line "Opened: n". |
+| `BD_FRONTEND/src/components/dashboard/CampaignDetails.tsx`, `DashboardIcons.tsx` | Fifth card "Opened" (eye icon, "Now"), a link to the Opened filter when above 0. |
+| `BD_FRONTEND/src/components/dashboard/EmailProgress.tsx` | Indented "Opened" row with "n of m opened" and a thin amber bar per step with sent emails. |
+| `BD_FRONTEND/src/components/dashboard/EmailProgressDots.tsx`, `CampaignLeads.tsx` | Amber eye circle for an opened email, "Opened" in the legend and in the Email status filter. |
+| `BD_FRONTEND/src/app/(app)/dashboard/page.tsx`, `src/app/mobile.css` | The address accepts `leadStatus=opened`; five cards stack on phones. |
+| `BD_FRONTEND/tests/unit/DashboardScreen.test.tsx`, `dashboard-helpers.test.ts` | Updated for the sixth line and legend entry; new Opened tests. |

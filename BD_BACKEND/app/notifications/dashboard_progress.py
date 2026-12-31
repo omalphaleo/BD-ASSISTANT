@@ -43,11 +43,13 @@ from app.mail.models import (
     InboundMessage,
     MailThread,
     ReplyClassification,
+    first_human_open_subquery,
 )
 from app.notifications.dashboard_leads import (
     TEST_ONLY_REASON,
     SendMode,
     _load_visible,
+    count_opened_leads,
     counts_as_sent,
     is_real_reply,
     read_send_mode,
@@ -76,7 +78,8 @@ def step_states(mode: SendMode, campaign: Campaign) -> Subquery:
 
     Columns: person_id, step, state (`DashboardEmailState` value), at (when it was sent, or the
     time it is planned for), plus what the wording of a reason needs: has_message, message_status,
-    defer_reason, bounced, test_only, excluded_reason, sequence_status, replied.
+    defer_reason, bounced, test_only, excluded_reason, sequence_status, replied, and `opened_at`
+    (the first open of a sent email by the shared Inbox rule; empty when not sent or not opened).
     """
     bounced = exists().where(
         BounceRecord.outreach_message_id == OutreachMessage.id,
@@ -92,6 +95,7 @@ def step_states(mode: SendMode, campaign: Campaign) -> Subquery:
         replied,
         campaign.status == CampaignStatus.CANCELLED,
     )
+    first_open = first_human_open_subquery()
     state = case(
         (and_(has_message, bounced), DashboardEmailState.FAILED.value),
         (sent_ok, DashboardEmailState.SENT.value),
@@ -121,11 +125,13 @@ def step_states(mode: SendMode, campaign: Campaign) -> Subquery:
             CampaignLead.exclusion_reason.label("excluded_reason"),
             EmailSequence.status.label("sequence_status"),
             replied.label("replied"),
+            case((sent_ok, first_open.c.first_open), else_=None).label("opened_at"),
         )
         .select_from(CampaignLead)
         .join(EmailSequence, EmailSequence.campaign_lead_id == CampaignLead.id)
         .join(EmailDraft, EmailDraft.sequence_id == EmailSequence.id)
         .outerjoin(OutreachMessage, OutreachMessage.draft_id == EmailDraft.id)
+        .outerjoin(first_open, first_open.c.message_id == OutreachMessage.id)
         .where(CampaignLead.campaign_id == campaign.id)
         .subquery()
     )
@@ -213,6 +219,7 @@ def attach_progress(
                 state=DashboardEmailState(row.state),
                 at=row.at,
                 reason=_reason(row, campaign),
+                opened_at=row.opened_at,
             )
         )
     newest_replies = _newest_real_replies(db, mode, campaign.id, ids)
@@ -254,6 +261,13 @@ def get_progress(
     campaign = _load_visible(db, actor, campaign_id)
     mode = read_send_mode(db)
     states = step_states(mode, campaign)
+    opened_by_step = dict(
+        db.execute(
+            select(states.c.step, func.count())
+            .where(states.c.opened_at.is_not(None))
+            .group_by(states.c.step)
+        ).all()
+    )
     counted = {
         (step, state): count
         for step, state, count in db.execute(
@@ -295,9 +309,14 @@ def get_progress(
                 failed=per_state["failed"],
                 waiting=per_state["waiting"],
                 stopped=per_state["stopped"],
+                opened=opened_by_step.get(step, 0),
             )
         )
     return DashboardProgressResponse(
-        total_leads=total_leads, with_emails=with_emails, replied=replied, steps=rows
+        total_leads=total_leads,
+        with_emails=with_emails,
+        replied=replied,
+        steps=rows,
+        opened=count_opened_leads(db, mode, [campaign.id])[campaign.id],
     )
 

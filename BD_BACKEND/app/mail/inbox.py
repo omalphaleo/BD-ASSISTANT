@@ -26,9 +26,8 @@ from app.mail import replies
 from app.mail.models import (
     BounceRecord,
     InboundMessage,
-    OpenClientKind,
     OutboxMessage,
-    OutreachMessageOpen,
+    first_human_open_subquery,
 )
 from app.mail.replies import ReplyFilters
 from app.mail.reply_schemas import InboxItem, InboxListResponse
@@ -58,20 +57,8 @@ class InboxFilters:
         return r.category is None and r.handled is None and r.needs_attention is None
 
 
-def _build_first_human_open() -> Any:
-    """Per sent email, the time of its first open that is not a bot (proxy loads count)."""
-    return (
-        select(
-            OutreachMessageOpen.outreach_message_id.label("message_id"),
-            func.min(OutreachMessageOpen.opened_at).label("first_open"),
-        )
-        .where(OutreachMessageOpen.client_kind != OpenClientKind.BOT)
-        .group_by(OutreachMessageOpen.outreach_message_id)
-        .subquery()
-    )
-
-
-_FIRST_OPEN = _build_first_human_open()
+# The shared "opened" rule (mail.models.first_human_open_subquery), also read by the Dashboard.
+_FIRST_OPEN = first_human_open_subquery()
 
 
 def _opened_query(actor: User, campaign_id: uuid.UUID | None) -> Select[Any]:

@@ -299,7 +299,10 @@ export default function ResultsTable({
         if (!row.owner) return <span className={styles.dim}>Unassigned</span>;
         const name = <TruncatedText text={row.owner.name} className={styles.noClip} />;
         return showOtherOwnerCue && currentUser && isOwnedByAnotherRep(row.owner, currentUser) ? (
-          <span className={styles.ownerOtherBadge} title="Assigned to another rep">
+          <span
+            className={styles.ownerOtherBadge}
+            data-full-text={`${row.owner.name} (assigned to another rep)`}
+          >
             {name}
           </span>
         ) : (
@@ -401,6 +404,7 @@ export default function ResultsTable({
         noun={["lead", "leads"]}
         hideCount
         fill
+        cutOffTooltips
         pagination={pagination}
         empty={empty}
       />

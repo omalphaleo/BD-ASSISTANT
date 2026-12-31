@@ -16,8 +16,9 @@ import { useState, type FormEvent } from "react";
 import { ArrowRightIcon, LockIcon } from "@/components/login/LoginIcons";
 import styles from "@/components/login/login.module.css";
 import { changePasswordAuthChangePasswordPost } from "@/lib/api-client";
+import { DEFAULT_PAGE } from "@/lib/default-page";
 
-const AFTER_CHANGE_PATH = "/leads";
+const AFTER_CHANGE_PATH = DEFAULT_PAGE;
 const MIN_PASSWORD_LENGTH = 12; // mirrors the server rule (D8) for the hint only; the server decides
 const MESSAGE_MISMATCH = "Passwords do not match.";
 const MESSAGE_UNREACHABLE = "Cannot reach the server. Please try again later.";

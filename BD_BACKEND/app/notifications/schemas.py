@@ -78,6 +78,9 @@ class DashboardActivityPoint(BaseModel):
     # follow-ups (every sent email whose draft is not the first email of its sequence).
     leads_approached: int
     follow_ups: int
+    # T-769: sent emails whose FIRST open (not a bot) falls in this period, counted once per email.
+    # An email can be opened on a later day than it was sent, so this may exceed `sent`.
+    opened: int = 0
     # The first and last day this point counts, when the chosen dates cut the period.
     first_day: date
     last_day: date
@@ -220,6 +223,8 @@ class DashboardProgressStep(BaseModel):
     # When it was sent (or replied), or when it is planned for; empty when not known.
     at: datetime | None
     reason: str | None
+    # T-769: the first open of a sent email (the Inbox rule); empty when it was not opened.
+    opened_at: datetime | None = None
 
 
 class DashboardProgressCount(BaseModel):
@@ -231,6 +236,8 @@ class DashboardProgressCount(BaseModel):
     failed: int
     waiting: int
     stopped: int
+    # T-769: how many of the `sent` emails of this step were opened at least once.
+    opened: int = 0
 
 
 class DashboardProgressResponse(BaseModel):
@@ -241,6 +248,8 @@ class DashboardProgressResponse(BaseModel):
     with_emails: int
     replied: int
     steps: list[DashboardProgressCount]
+    # T-769: leads who opened at least one email of this campaign (replied or not).
+    opened: int = 0
 
 
 class DashboardCampaignItem(BaseModel):
@@ -257,6 +266,8 @@ class DashboardCampaignItem(BaseModel):
     failed: int
     # Part of `sent` that only had test sends.
     test_sends: int
+    # T-769: leads who opened at least one email of this campaign, whether or not they replied.
+    opened: int = 0
 
 
 class DashboardCampaignListResponse(BaseModel):

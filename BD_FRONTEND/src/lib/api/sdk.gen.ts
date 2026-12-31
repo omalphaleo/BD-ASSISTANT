@@ -1449,7 +1449,7 @@ export const getDashboardCampaignNotificationsDashboardCampaignsCampaignIdGet = 
 /**
  * List Dashboard Leads
  *
- * One page of a campaign's leads with their email status.
+ * One page of a campaign's leads with their email status; `opened` keeps leads who opened.
  */
 export const listDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGet = <ThrowOnError extends boolean = false>(options: Options<ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetData, ThrowOnError>): RequestResult<ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetResponses, ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetErrors, ThrowOnError> => (options.client ?? client).get<ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetResponses, ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetErrors, ThrowOnError>({ url: '/notifications/dashboard/campaigns/{campaign_id}/leads', ...options });
 

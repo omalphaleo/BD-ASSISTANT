@@ -305,3 +305,8 @@ Names inside `BD_BACKEND/app/` and `BD_FRONTEND/src/` are proposals from the pla
 - `BD_BACKEND/tests/test_mail_inbox.py` (exists, T-758): tests of `GET /replies/inbox`.
 - `BD_BACKEND/app/clear_app_data.py` (exists, T-760): `python -m app.clear_app_data` deletes leads, campaigns, opt-outs and dependents but keeps users and settings; dry run by default, `--confirm` deletes.
 - `BD_BACKEND/tests/test_clear_app_data.py` (exists, T-760): tests of the clear command (all tables classified, users kept).
+- `BD_FRONTEND/src/components/ui/CutOffTooltip.tsx` (exists, T-767): the table's cut-off tooltip (measures cells, draws one bubble in a portal).
+- `BD_FRONTEND/tests/unit/cut-off-tooltip.test.tsx` (exists, T-767): tests of the cut-off tooltip.
+- `BD_FRONTEND/src/lib/default-page.ts` (exists, T-768): the default landing page constant (the Dashboard).
+- `BD_FRONTEND/tests/unit/entry-redirects.test.tsx` (exists, T-768): tests of the redirects of "/", the login page and the change-password page.
+- `BD_BACKEND/tests/test_dashboard_opens.py` (exists, T-769): tests of the opened-email figures of the Dashboard.

@@ -7961,6 +7961,17 @@ section[aria-label="All Mailboxes"] > h2 {
   }
 }
 
+/* T-769: the campaign details have five cards (Opened joined the four), equal in width. */
+.dash-grid.dash-grid-five {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 603px) {
+  .dash-grid.dash-grid-five {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
 /* Stat cards: the icon on the left; label, number and small text stacked to its right. */
 .dash-page .dash-grid > * {
   display: grid;
@@ -8326,10 +8337,13 @@ section[aria-label="All Mailboxes"] > h2 {
 .dash-card circle[data-line="sent"] { fill: var(--ok-border); stroke: none; }
 .dash-card circle[data-line="failed"] { fill: var(--danger-border); stroke: none; }
 .dash-card circle[data-line="replies"] { fill: var(--accent-primary); stroke: none; }
+/* T-769: Opened is a solid 2px line in the amber of the "Paused" slice. */
+.dash-card circle[data-line="opened"] { fill: var(--warn-border); stroke: none; }
 
 .dash-card [data-line="sent"] { background: var(--ok-border); stroke: var(--ok-border); }
 .dash-card [data-line="failed"] { background: var(--danger-border); stroke: var(--danger-border); }
 .dash-card [data-line="replies"] { background: var(--accent-primary); stroke: var(--accent-primary); }
+.dash-card [data-line="opened"] { background: var(--warn-border); stroke: var(--warn-border); }
 
 /* T-737: Leads approached is a solid grey line (the "Not started" grey) drawn at the back; Follow-ups is
    a dashed line in the green of Sent, because it is part of Sent. SVG lengths are view box units. */
@@ -9986,6 +10000,8 @@ button.dash-reply-row:hover {
 .dash-circle[data-state="failed"] { background: var(--danger); border-color: var(--danger); }
 .dash-circle[data-state="waiting"] { background: var(--bg-surface); border-color: var(--neutral-border); }
 .dash-circle[data-state="stopped"] { color: var(--bg-surface); background: var(--neutral-border); border-color: var(--neutral-border); }
+/* T-769: an opened email is amber (the "Paused" amber) with an eye inside, in place of the green check. */
+.dash-circle[data-state="opened"] { color: var(--text-primary); background: var(--warn-border); border-color: var(--warn-border); }
 .dash-circle[data-state="replied"] { background: var(--accent-primary); border-color: var(--accent-primary); }
 
 /* T-751: the Replied circle and badge are links to the reply. The circle's click area is 32 screen
@@ -10102,6 +10118,17 @@ button.dash-reply-row:hover {
 
 .dash-bar span[data-kind="sent"] { background: var(--ok-border); }
 .dash-bar span[data-kind="replied"] { background: var(--accent-primary); }
+.dash-bar span[data-kind="opened"] { background: var(--warn-border); }
+
+/* T-769: the Opened row sits under its step, indented, with its own thin bar (never stacked on the green one). */
+.dash-opened-row {
+  margin-top: var(--space-2);
+  padding-left: var(--space-3);
+}
+
+.dash-bar.dash-bar-thin {
+  height: calc(6 * var(--u));
+}
 
 .dash-bar-note {
   margin: var(--space-1) 0 0;

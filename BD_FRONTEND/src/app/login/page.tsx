@@ -10,13 +10,14 @@ import { redirect } from "next/navigation";
 import LoginForm from "@/components/LoginForm";
 import LoginShell from "@/components/login/LoginShell";
 import { getSessionState } from "@/lib/auth-server";
+import { DEFAULT_PAGE } from "@/lib/default-page";
 
-/** Redirects signed-in visitors into the app (or change-password); otherwise renders the form. */
+/** Redirects signed-in visitors into the default page, the Dashboard (or change-password); otherwise renders the form. */
 export default async function LoginPage() {
   const session = await getSessionState();
   if (session.status === "signed-in") {
-    // A pending first-login reset goes to the change-password page (A7), not the app.
-    redirect(session.user.must_change_password ? "/change-password" : "/leads");
+    // A pending first-login reset goes to the change-password page (A7), not the Dashboard.
+    redirect(session.user.must_change_password ? "/change-password" : DEFAULT_PAGE);
   }
 
   return (

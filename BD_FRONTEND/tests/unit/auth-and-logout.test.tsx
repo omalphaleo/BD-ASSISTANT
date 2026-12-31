@@ -89,6 +89,16 @@ describe("LogoutButton", () => {
     expect(getCsrfToken()).toBeNull();
   });
 
+  it("sign-out goes to exactly /login: no return address (?next=) is put in the URL (T-768)", async () => {
+    logoutMock.mockResolvedValue({ response: { ok: true } });
+    render(<LogoutButton />);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Sign out" }));
+
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/login"));
+    expect(replaceMock).toHaveBeenCalledTimes(1);
+  });
+
   it("failed sign-out (for example a CSRF rejection): keeps the token and shows the error", async () => {
     setCsrfToken("session-token");
     logoutMock.mockResolvedValue({ error: {}, response: { ok: false, status: 403 } });

@@ -8,8 +8,9 @@
  * focusable only when the text is really cut off, so it adds no useless tab stops.
  */
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState, type Ref } from "react";
+import { useContext, useLayoutEffect, useRef, useState, type Ref } from "react";
 
+import { CutOffTooltipContext } from "@/components/ui/CutOffTooltip";
 import Tooltip from "@/components/ui/Tooltip";
 import styles from "@/components/ui/ui.module.css";
 
@@ -24,6 +25,8 @@ export default function TruncatedText({
 }: Readonly<{ text: string; href?: string; className?: string }>) {
   const ref = useRef<HTMLElement>(null);
   const [truncated, setTruncated] = useState(false);
+  // Inside a table with the cut-off tooltip, the table draws the one tooltip (CutOffTooltip.tsx).
+  const tableDrawsTooltip = useContext(CutOffTooltipContext);
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -39,7 +42,7 @@ export default function TruncatedText({
 
   const classes = `${styles.truncated} ${className ?? ""}`.trim();
   return (
-    <Tooltip text={text} disabled={!truncated}>
+    <Tooltip text={text} disabled={!truncated || tableDrawsTooltip}>
       {href ? (
         <Link ref={ref as Ref<HTMLAnchorElement>} href={href} className={classes}>
           {text}

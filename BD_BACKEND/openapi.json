@@ -3513,6 +3513,11 @@
             "title": "Leads Approached",
             "type": "integer"
           },
+          "opened": {
+            "default": 0,
+            "title": "Opened",
+            "type": "integer"
+          },
           "partial": {
             "title": "Partial",
             "type": "boolean"
@@ -3594,6 +3599,11 @@
           },
           "not_sent": {
             "title": "Not Sent",
+            "type": "integer"
+          },
+          "opened": {
+            "default": 0,
+            "title": "Opened",
             "type": "integer"
           },
           "replied": {
@@ -3982,6 +3992,11 @@
             "title": "Leads",
             "type": "integer"
           },
+          "opened": {
+            "default": 0,
+            "title": "Opened",
+            "type": "integer"
+          },
           "sent": {
             "title": "Sent",
             "type": "integer"
@@ -4013,6 +4028,11 @@
       "DashboardProgressResponse": {
         "description": "The \"Email Progress\" card: every email step of the campaign and the replies.",
         "properties": {
+          "opened": {
+            "default": 0,
+            "title": "Opened",
+            "type": "integer"
+          },
           "replied": {
             "title": "Replied",
             "type": "integer"
@@ -4056,6 +4076,18 @@
               }
             ],
             "title": "At"
+          },
+          "opened_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At"
           },
           "reason": {
             "anyOf": [
@@ -26576,7 +26608,7 @@
     },
     "/notifications/dashboard/campaigns/{campaign_id}/leads": {
       "get": {
-        "description": "One page of a campaign's leads with their email status.",
+        "description": "One page of a campaign's leads with their email status; `opened` keeps leads who opened.",
         "operationId": "list_dashboard_leads_notifications_dashboard_campaigns__campaign_id__leads_get",
         "parameters": [
           {
@@ -26620,6 +26652,16 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "opened",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Opened",
+              "type": "boolean"
             }
           },
           {

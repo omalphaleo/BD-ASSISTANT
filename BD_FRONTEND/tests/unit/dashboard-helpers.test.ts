@@ -243,15 +243,21 @@ describe("describeDashboardFailure", () => {
 });
 
 describe("activityTipLines (the email activity tooltip, T-737)", () => {
-  const point = { leads_approached: 20, sent: 10, follow_ups: 2, failed: 10, replies: 0 };
+  const point = { leads_approached: 20, sent: 10, follow_ups: 2, failed: 10, opened: 0, replies: 0 };
 
   it("lists the counts in order, with the first emails and follow-ups inside Sent", () => {
     expect(activityTipLines(point)).toEqual([
       "Leads approached: 20",
       "Sent: 10 (8 first emails, 2 follow-ups)",
       "Failed: 10",
+      "Opened: 0",
       "Replies: 0",
     ]);
+  });
+
+  it("shows Opened between Failed and Replies, even when it is higher than Sent (T-769)", () => {
+    const lines = activityTipLines({ ...point, sent: 0, follow_ups: 0, opened: 2 });
+    expect(lines.slice(1)).toEqual(["Sent: 0", "Failed: 10", "Opened: 2", "Replies: 0"]);
   });
 
   it("uses singular words, and shows only Sent: 0 when nothing was sent", () => {
@@ -271,6 +277,10 @@ describe("the campaign email progress wording (T-738)", () => {
   it("words each state with its date, scheduled time or reason", () => {
     const at = "2026-12-28T06:10:00Z";
     expect(progressText({ step: "first_email", state: "sent", at })).toBe("First email: sent 28 Dec 2026, 11:40 AM IST");
+    // T-769: an opened email names both times.
+    expect(
+      progressText({ step: "first_email", state: "sent", at: "2026-12-31T05:14:00Z", opened_at: "2026-12-31T05:32:00Z" }),
+    ).toBe("First email: sent 31 Dec 2026, 10:44 AM IST, opened 31 Dec 2026, 11:02 AM IST");
     expect(progressText({ step: "follow_up_1", state: "waiting", at: "2026-12-31T06:10:00Z" })).toBe(
       "Follow-up 1: scheduled for 31 Dec 2026",
     );
