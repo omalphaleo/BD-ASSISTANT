@@ -92,6 +92,19 @@ describe("MappingStep", () => {
     expect(screen.getByText(/No header: choose a field to import it/)).toBeInTheDocument();
   });
 
+  it("a disabled box of a Not matched column explains what unlocks it; others have no tooltip", async () => {
+    render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
+
+    const notMatched = await screen.findByLabelText("Import column 3: (no header)");
+    expect(notMatched.closest(".mapping-check")).toHaveAttribute(
+      "title",
+      "Choose a field under Import as first",
+    );
+    // A locked required column and a free one carry no tooltip.
+    expect(screen.getByLabelText("Import column 1: First Name").closest(".mapping-check")).not.toHaveAttribute("title");
+    expect(screen.getByLabelText("Import column 4: Seniority").closest(".mapping-check")).not.toHaveAttribute("title");
+  });
+
   it("required fields are ticked and locked", async () => {
     render(<MappingStep importId={IMPORT_ID} onDone={vi.fn()} />);
 

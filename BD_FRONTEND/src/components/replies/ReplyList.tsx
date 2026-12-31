@@ -25,8 +25,8 @@ import {
   CATEGORY_OPTIONS,
   categoryLabel,
   formatWhen,
+  inboxState,
   queryString,
-  replyState,
   REPLIES_PAGE_SIZE,
   type HandledFilter,
   type ReplyFilters,
@@ -71,7 +71,7 @@ export default function ReplyList({ filters }: Readonly<{ filters: ReplyFilters 
     <section className="ui-page">
       <PageHeader
         title="Inbox"
-        description="Prospect replies to your emails. Answer in Outlook, then mark the reply handled here."
+        description="Prospect replies to your emails, and emails they opened without replying. Answer in Outlook, then mark the reply handled here."
       />
 
       <form className="toolbar outbox-toolbar" aria-label="Filter replies" onSubmit={(event) => event.preventDefault()}>
@@ -116,6 +116,7 @@ export default function ReplyList({ filters }: Readonly<{ filters: ReplyFilters 
             <option value="">All</option>
             <option value="open">Not handled</option>
             <option value="handled">Handled</option>
+            <option value="opened">Opened</option>
           </select>
         </label>
         <Checkbox
@@ -164,22 +165,28 @@ export default function ReplyList({ filters }: Readonly<{ filters: ReplyFilters 
               </thead>
               <tbody>
                 {items.map((item) => {
-                  const state = replyState(item);
+                  const state = inboxState(item);
+                  // An opened-only email has no reply page: its row is not a link.
+                  const replyId = item.reply_id;
                   return (
                     <tr
-                      key={item.reply_id}
-                      className="reply-row"
-                      onClick={(event) => openFromRow(event, item.reply_id)}
+                      key={replyId ?? item.message_id}
+                      className={replyId ? "reply-row" : undefined}
+                      onClick={replyId ? (event) => openFromRow(event, replyId) : undefined}
                     >
                       <td className="outbox-recipient-cell">
                         {item.lead_name}
                         <br />
-                        <small className="ui-cell-muted">{item.from_address}</small>
+                        <small className="ui-cell-muted">{item.lead_email}</small>
                       </td>
                       <td>
-                        <Link className="campaign-table-link" href={replyHref(item.reply_id)}>
-                          {item.subject || "(no subject)"}
-                        </Link>
+                        {replyId ? (
+                          <Link className="campaign-table-link" href={replyHref(replyId)}>
+                            {item.subject || "(no subject)"}
+                          </Link>
+                        ) : (
+                          (item.subject || "(no subject)")
+                        )}
                         {item.is_simulated && (
                           <>
                             {" "}
@@ -188,9 +195,7 @@ export default function ReplyList({ filters }: Readonly<{ filters: ReplyFilters 
                         )}
                       </td>
                       <td>{item.campaign_name}</td>
-                      <td>
-                        <CategoryBadge category={item.category} />
-                      </td>
+                      <td>{item.category && <CategoryBadge category={item.category} />}</td>
                       <td className="ui-nowrap ui-cell-muted">{formatWhen(item.received_at)}</td>
                       <td>
                         <span className={state.badgeClass}>{state.label}</span>

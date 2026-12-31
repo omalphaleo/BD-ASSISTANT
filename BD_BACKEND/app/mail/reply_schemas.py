@@ -48,6 +48,42 @@ class ReplyListResponse(BaseModel):
     offset: int
 
 
+class InboxItem(BaseModel):
+    """One row of the Inbox: a reply, or a sent email the lead opened without replying (T-758)."""
+
+    kind: Literal["reply", "opened"]
+    reply_id: uuid.UUID | None = Field(
+        description="The stored inbound message id; empty for opened."
+    )
+    message_id: uuid.UUID | None = Field(description="The sent queue row; empty for a reply.")
+    campaign_id: uuid.UUID
+    campaign_name: str
+    lead_name: str
+    lead_email: str = Field(description="The reply's sender, or the address the email went to.")
+    subject: str = Field(description="The reply's subject, or the exact subject we sent.")
+    category: ReplyCategory | None = Field(description="Empty for an opened email (no reply).")
+    method: str = Field(description="rule, ai, manual or none; none for an opened email.")
+    confidence: float | None
+    received_at: datetime | None = Field(description="When the reply arrived; empty for opened.")
+    opened_at: datetime | None = Field(description="First human-looking open; empty for a reply.")
+    handled_at: datetime | None
+    needs_attention: bool
+    is_simulated: bool
+    auto_opted_out: bool
+    unsubscribed: bool = Field(
+        description="Opened email whose lead has opted out: shown as Unsubscribed, not Opened."
+    )
+
+
+class InboxListResponse(BaseModel):
+    """One page of the Inbox and the total number of matching rows."""
+
+    items: list[InboxItem]
+    total: int
+    limit: int
+    offset: int
+
+
 class ThreadEntry(BaseModel):
     """One email of the conversation, ours or the prospect's, as plain text."""
 

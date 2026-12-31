@@ -6460,6 +6460,204 @@
         "title": "ImportStatus",
         "type": "string"
       },
+      "InboxItem": {
+        "description": "One row of the Inbox: a reply, or a sent email the lead opened without replying (T-758).",
+        "properties": {
+          "auto_opted_out": {
+            "title": "Auto Opted Out",
+            "type": "boolean"
+          },
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "campaign_name": {
+            "title": "Campaign Name",
+            "type": "string"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplyCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty for an opened email (no reply)."
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "handled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handled At"
+          },
+          "is_simulated": {
+            "title": "Is Simulated",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "reply",
+              "opened"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lead_email": {
+            "description": "The reply's sender, or the address the email went to.",
+            "title": "Lead Email",
+            "type": "string"
+          },
+          "lead_name": {
+            "title": "Lead Name",
+            "type": "string"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sent queue row; empty for a reply.",
+            "title": "Message Id"
+          },
+          "method": {
+            "description": "rule, ai, manual or none; none for an opened email.",
+            "title": "Method",
+            "type": "string"
+          },
+          "needs_attention": {
+            "title": "Needs Attention",
+            "type": "boolean"
+          },
+          "opened_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First human-looking open; empty for a reply.",
+            "title": "Opened At"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the reply arrived; empty for opened.",
+            "title": "Received At"
+          },
+          "reply_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stored inbound message id; empty for opened.",
+            "title": "Reply Id"
+          },
+          "subject": {
+            "description": "The reply's subject, or the exact subject we sent.",
+            "title": "Subject",
+            "type": "string"
+          },
+          "unsubscribed": {
+            "description": "Opened email whose lead has opted out: shown as Unsubscribed, not Opened.",
+            "title": "Unsubscribed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "reply_id",
+          "message_id",
+          "campaign_id",
+          "campaign_name",
+          "lead_name",
+          "lead_email",
+          "subject",
+          "category",
+          "method",
+          "confidence",
+          "received_at",
+          "opened_at",
+          "handled_at",
+          "needs_attention",
+          "is_simulated",
+          "auto_opted_out",
+          "unsubscribed"
+        ],
+        "title": "InboxItem",
+        "type": "object"
+      },
+      "InboxListResponse": {
+        "description": "One page of the Inbox and the total number of matching rows.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "InboxListResponse",
+        "type": "object"
+      },
       "IndustryMappingListResponse": {
         "description": "One page of industry mappings.",
         "properties": {
@@ -29720,6 +29918,168 @@
           }
         },
         "summary": "List Replies",
+        "tags": [
+          "replies"
+        ]
+      }
+    },
+    "/replies/inbox": {
+      "get": {
+        "description": "The Inbox: replies plus opened-but-unanswered emails, newest first, same visibility.",
+        "operationId": "list_inbox_replies_inbox_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "campaign_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReplyCategory"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "handled",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Handled"
+            }
+          },
+          {
+            "description": "True: unclear or unclassified replies only.",
+            "in": "query",
+            "name": "needs_attention",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "True: unclear or unclassified replies only.",
+              "title": "Needs Attention"
+            }
+          },
+          {
+            "description": "True: only sent emails the lead opened and has not replied to.",
+            "in": "query",
+            "name": "opened",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "True: only sent emails the lead opened and has not replied to.",
+              "title": "Opened"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not permitted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        },
+        "summary": "List Inbox",
         "tags": [
           "replies"
         ]

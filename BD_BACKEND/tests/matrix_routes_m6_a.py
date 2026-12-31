@@ -9,6 +9,7 @@ covered by test_mail_replies_api.py.
 
 M6_A_EXPECTED_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/replies"): "view_replies",
+    ("GET", "/replies/inbox"): "view_replies",  # T-758
     ("GET", "/replies/{reply_id}"): "view_replies",
     ("POST", "/replies/{reply_id}/handled"): "handle_reply",
     ("POST", "/replies/{reply_id}/label"): "handle_reply",

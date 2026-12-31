@@ -3909,6 +3909,126 @@ export type ImportReportResponse = {
 export type ImportStatus = 'uploaded' | 'mapping' | 'processing' | 'completed' | 'failed';
 
 /**
+ * InboxItem
+ *
+ * One row of the Inbox: a reply, or a sent email the lead opened without replying (T-758).
+ */
+export type InboxItem = {
+    /**
+     * Auto Opted Out
+     */
+    auto_opted_out: boolean;
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Campaign Name
+     */
+    campaign_name: string;
+    /**
+     * Empty for an opened email (no reply).
+     */
+    category: ReplyCategory | null;
+    /**
+     * Confidence
+     */
+    confidence: number | null;
+    /**
+     * Handled At
+     */
+    handled_at: string | null;
+    /**
+     * Is Simulated
+     */
+    is_simulated: boolean;
+    /**
+     * Kind
+     */
+    kind: 'reply' | 'opened';
+    /**
+     * Lead Email
+     *
+     * The reply's sender, or the address the email went to.
+     */
+    lead_email: string;
+    /**
+     * Lead Name
+     */
+    lead_name: string;
+    /**
+     * Message Id
+     *
+     * The sent queue row; empty for a reply.
+     */
+    message_id: string | null;
+    /**
+     * Method
+     *
+     * rule, ai, manual or none; none for an opened email.
+     */
+    method: string;
+    /**
+     * Needs Attention
+     */
+    needs_attention: boolean;
+    /**
+     * Opened At
+     *
+     * First human-looking open; empty for a reply.
+     */
+    opened_at: string | null;
+    /**
+     * Received At
+     *
+     * When the reply arrived; empty for opened.
+     */
+    received_at: string | null;
+    /**
+     * Reply Id
+     *
+     * The stored inbound message id; empty for opened.
+     */
+    reply_id: string | null;
+    /**
+     * Subject
+     *
+     * The reply's subject, or the exact subject we sent.
+     */
+    subject: string;
+    /**
+     * Unsubscribed
+     *
+     * Opened email whose lead has opted out: shown as Unsubscribed, not Opened.
+     */
+    unsubscribed: boolean;
+};
+
+/**
+ * InboxListResponse
+ *
+ * One page of the Inbox and the total number of matching rows.
+ */
+export type InboxListResponse = {
+    /**
+     * Items
+     */
+    items: Array<InboxItem>;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
  * IndustryMappingListResponse
  *
  * One page of industry mappings.
@@ -17167,6 +17287,72 @@ export type ListRepliesRepliesGetResponses = {
 };
 
 export type ListRepliesRepliesGetResponse = ListRepliesRepliesGetResponses[keyof ListRepliesRepliesGetResponses];
+
+export type ListInboxRepliesInboxGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Campaign Id
+         */
+        campaign_id?: string | null;
+        /**
+         * Category
+         */
+        category?: ReplyCategory | null;
+        /**
+         * Handled
+         */
+        handled?: boolean | null;
+        /**
+         * Needs Attention
+         *
+         * True: unclear or unclassified replies only.
+         */
+        needs_attention?: boolean | null;
+        /**
+         * Opened
+         *
+         * True: only sent emails the lead opened and has not replied to.
+         */
+        opened?: boolean | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/replies/inbox';
+};
+
+export type ListInboxRepliesInboxGetErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Not permitted
+     */
+    403: ErrorResponse;
+    /**
+     * Validation error
+     */
+    422: ValidationErrorResponse;
+};
+
+export type ListInboxRepliesInboxGetError = ListInboxRepliesInboxGetErrors[keyof ListInboxRepliesInboxGetErrors];
+
+export type ListInboxRepliesInboxGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: InboxListResponse;
+};
+
+export type ListInboxRepliesInboxGetResponse = ListInboxRepliesInboxGetResponses[keyof ListInboxRepliesInboxGetResponses];
 
 export type SimulateReplyRepliesSimulatePostData = {
     body: SimulateRequest;

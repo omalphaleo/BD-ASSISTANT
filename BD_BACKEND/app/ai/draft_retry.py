@@ -1,3 +1,4 @@
+
 """Draft, check and redraft: keep the best of at most three tries (T-697).
 
 Needed so a local model's broken rules are sent back to it, with a fixed upper cost per lead.

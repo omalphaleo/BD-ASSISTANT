@@ -290,6 +290,13 @@
   outline: 3px solid var(--login-blue);
   outline-offset: 1px;
 }
+/* T-757: the small "At least N characters" line under a field of the change-password card. */
+.hint {
+  display: block;
+  margin-top: calc(6 * var(--u));
+  font-size: var(--text-small);
+  color: var(--login-slate);
+}
 .error {
   margin: 23px 0 0;
   padding: 13px 18px;

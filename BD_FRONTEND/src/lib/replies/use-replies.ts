@@ -14,15 +14,15 @@ import {
   getReplyRepliesReplyIdGet,
   labelReplyRepliesReplyIdLabelPost,
   listOutboxOutboxGet,
-  listRepliesRepliesGet,
+  listInboxRepliesInboxGet,
   markReplyHandledRepliesReplyIdHandledPost,
   simulateReplyRepliesSimulatePost,
   type CampaignListResponse,
   type HandleRequest,
+  type InboxListResponse,
   type OutboxListResponse,
   type ReplyCategory,
   type ReplyDetail,
-  type ReplyListResponse,
   type ReplyProblemResponse,
   type SimulateAccepted,
 } from "@/lib/replies/api";
@@ -32,15 +32,20 @@ import { describeActionFailure, REPLIES_PAGE_SIZE, type ReplyFilters } from "@/l
 /** The result of a reply action: the updated reply, or the text to show. */
 export type ActionResult = Readonly<{ reply: ReplyDetail; error: null } | { reply: null; error: string }>;
 
-/** One page of replies for the filters. */
-export function useReplyList(filters: ReplyFilters): OutboxView<ReplyListResponse> {
+/** One page of the Inbox (replies and opened-but-unanswered emails, T-758) for the filters. */
+export function useReplyList(filters: ReplyFilters): OutboxView<InboxListResponse> {
   return useLoaded(JSON.stringify(filters), () =>
-    listRepliesRepliesGet({
+    listInboxRepliesInboxGet({
       query: {
         campaign_id: filters.campaign,
         category: filters.category,
-        // "open" and "handled" map onto the API's boolean; no value means every reply.
-        handled: filters.status === undefined ? undefined : filters.status === "handled",
+        // "open" and "handled" map onto the API's boolean; "opened" asks for opened emails only;
+        // no value means every row.
+        handled:
+          filters.status === "open" || filters.status === "handled"
+            ? filters.status === "handled"
+            : undefined,
+        opened: filters.status === "opened" ? true : undefined,
         needs_attention: filters.needsLabel ? true : undefined,
         limit: REPLIES_PAGE_SIZE,
         offset: filters.page * REPLIES_PAGE_SIZE,

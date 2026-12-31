@@ -4445,3 +4445,124 @@ Status: Completed
 Summary: Added a /t/o forwarding route (sharing the /api proxy logic) and passed the three OPEN_TRACKING settings to api and worker. Type check, Vitest (1306 passed, 1 expected fail) and build pass; lint still has the 2 earlier errors. Not committed or deployed.
 
 Status update: Completed (2026-12-30)
+
+## T-756: Make AlphaReach responsive on mobile, 360px to 430px (2026-12-30)
+
+Prompt: "Make AlphaReach responsive on mobile (360px to 430px wide) across login, dashboard, leads, prospects and campaigns. No sideways page scrolling. Collapse the sidebar into a menu, stack cards and charts in one column, wrap filters and buttons, show wide tables as cards or let only the table scroll, fit dialogs to the screen, and keep tap targets at least 44px. Keep the desktop layout unchanged. Check each page in a browser at 360px, 390px and desktop width, and show me screenshots. Don't commit or push."
+
+Status: Completed
+
+Summary: Added `app/mobile.css` (phone-only, max-width 482px): 44px touch targets, one dashboard card per row, wider campaign name column. The app already had a hamburger drawer, no page-level sideways scroll and scrolling tables. Checked login, dashboard, leads, import, campaigns and new campaign at 360, 390 and 1440 px with a mock API: no sideways page scroll, desktop unchanged. Check boxes in tables are only 24px.
+
+Status update: Completed (2026-12-30); not committed or pushed.
+
+## T-757: Restyle the "Choose a new password" page like the login page (2026-12-30)
+
+Prompt: "Restyle the "Choose a new password" page to match our login page: same background, branding, animation, card style, colours, fonts and button. Use the same card width as the login card (about 420px on desktop, full width with 16px margins on mobile), so the title sits on one line and the instructions on two. Reuse the login components and styles, don't duplicate them. Keep the fields, validation and behaviour unchanged. Show me screenshots at desktop and 390px width. Don't commit or push."
+
+Status: Completed
+
+Summary: The change-password page now uses LoginShell and the login card styles; fields, validation and behaviour are unchanged. Card is the same width as the login card; title on one line, instructions on two; checked at 1920, 1440, 390 and 360 px.
+
+Status update: Completed (2026-12-30); not committed or pushed.
+
+## T-758: Show opened emails in the Inbox (2026-12-30)
+
+Prompt: "Our backend records email opens, but the Inbox doesn't show them. Data: table outreach_message_opens (outreach_message_id, client_kind, opened_at). Ignore rows where client_kind = 'bot'. Do this: 1. Check why the Inbox lists only replies, and whether link clicks are stored anywhere. 2. Show opened emails in the Inbox even when the lead hasn't replied: lead name and email, the sent email's exact subject, campaign, and time in IST. 3. Status: "Opened <first open time>", one row per email. If the lead replied or unsubscribed, show that status instead. Use "Clicked" only if click events are actually stored; don't add click tracking without asking me. 4. Add "Opened" to the status filter and keep the current table styling. Show Category as blank for rows with no reply. 5. Respect the existing rules on which users can see which leads. 6. Add tests, run backend and frontend tests, and show me a screenshot. Don't commit or push."
+
+Status: Completed
+
+Summary: Added GET /replies/inbox (replies plus opened-but-unanswered emails, bots ignored, one row per email, Replies visibility rule, "opened" filter) and the Inbox UI: Opened status, Unsubscribed for opted-out leads, blank Category. Link clicks are not stored, so no "Clicked". New backend and frontend tests. The OpenAPI file and generated client need regenerating.
+
+Status update: Completed (2026-12-30); not committed or pushed.
+
+## T-759: Switch the Inbox to the regenerated client (2026-12-30)
+
+Prompt: "I've regenerated openapi.json and the client. Delete lib/replies/inbox-api.ts, re-export listInboxRepliesInboxGet from lib/replies/api.ts, and update the imports and docs. Don't regenerate, run tests, commit or push."
+
+Status: Completed
+
+Summary: Deleted lib/replies/inbox-api.ts and re-exported the generated listInboxRepliesInboxGet and its types from lib/replies/api.ts; imports unchanged; docs updated. Nothing regenerated, no tests run.
+
+Status update: Completed (2026-12-30); not tested, committed or pushed.
+
+## T-760: Script to clear application data but keep user data (2026-12-30)
+
+Prompt (verbatim):
+
+> Write a script that clears application data from the database but keeps user data.
+> Delete: leads, campaigns, opt-outs/unsubscribes, and everything that depends on them (drafts, sent emails, replies, opens, related jobs and files).
+> Keep: users, logins, roles, permissions, profiles, preferences, signatures, app settings and the alembic version.
+> Check the models and foreign keys first. List any table you're unsure about (such as knowledge sources or templates) and keep it until I decide.
+> Default to a dry run that prints row counts per table, delete and keep. Delete only with --confirm, in one transaction.
+> Don't run it with --confirm, and don't commit or push. Give me the commands for the dry run and the real run.
+
+Status: Completed
+
+Summary: Added `app/clear_app_data.py`: dry run by default, `--confirm` deletes leads, campaigns, opt-outs and dependents in one transaction; keeps users, sessions, settings, mailboxes, compliance set-up and (until decided) knowledge, templates and reference tables. Tests added; dry run checked on the dev database, never run with --confirm.
+
+Status update: Completed (2026-12-30). Not committed or pushed.
+
+## T-761: Standard checkbox size across the app (2026-12-30)
+
+Prompt (verbatim):
+
+> On the import "Choose columns" table, the checkboxes are too small to click. Make all checkboxes in the app a standard size (about 18-20px as seen on screen, allowing for the app's reduced zoom) with at least a 32px click area on desktop and 44px on mobile. Fix it in one shared style, keep our theme, and show me screenshots. Don't commit or push.
+
+Status: Completed
+
+Summary: All checkboxes/radios now use one shared style in globals.css: 19px painted box and a 32px click area on screen (44px on phones), theme colours kept. Checked on the import Choose columns and Leads pages at desktop and 390px; frontend vitest passes.
+
+Status update: Completed (2026-12-30). Not committed or pushed.
+
+## T-762: Fix unclickable, oversized Choose-columns checkboxes (2026-12-30)
+
+Prompt (verbatim):
+
+> The checkboxes on the import "Choose columns" table are now too big, and I still can't click them.
+> 1. Find why clicking does nothing (check for overlapping elements, pointer-events, disabled state, app zoom and the onChange handler). Tell me the cause before fixing it.
+> 2. Make the visible box 16px as seen on screen, with a slightly larger invisible click area (about 32px desktop, 44px mobile). Apply it in the shared checkbox style and keep our theme.
+> 3. Verify with real mouse clicks in Playwright that each box ticks and unticks, not by setting the value in code. Show me a screenshot.
+> Don't commit or push.
+
+Status: Completed
+
+Summary: Real clicks already toggled enabled boxes; the unclickable ones were disabled (required or unmatched columns) yet looked active because the checked style hid the disabled look. Box is now 16px on screen with a 32/44px click area, and disabled boxes are faded. Verified with real Playwright clicks at 1440px and 390px.
+
+Status update: Completed (2026-12-30). Not committed or pushed.
+
+## T-763: Exact 16px checkboxes and Not-matched tooltip (2026-12-30)
+
+Prompt (verbatim):
+
+> Make checkboxes exactly 16px as seen on screen (they're about 23px now), keeping the larger invisible click area and our theme. On the import "Choose columns" table, when a box is disabled because the column is "Not matched", show a tooltip: "Choose a field under Import as first". Tell me the old and new CSS sizes and show a screenshot. Don't commit or push.
+
+Status: Completed
+
+Summary: Measured the checkbox in screenshots: exactly 16 CSS px (24 device px at 150% display scaling), so the shared CSS size was left unchanged. Added the Not matched tooltip and a test.
+
+Status update: Completed (2026-12-30). Not committed or pushed.
+
+## T-764: Checkbox 12px on screen (2026-12-30)
+
+Prompt (verbatim):
+
+> Make the visible checkbox 12px on screen (scale the tick to match). Keep the click area at 32px on desktop and 44px on phones, and keep our theme and the tooltip. Verify with a real mouse click, show a screenshot, and don't commit or push.
+
+Status: Completed
+
+Summary: Shared checkbox box is now 12px on screen (click area stays 32px desktop / 44px phone), tick scales with it. Verified with real mouse clicks at 1440px and 390px, including a click on the transparent area.
+
+Status update: Completed (2026-12-30). Not committed or pushed.
+
+## T-765: Diagnose import of contacts-clean-filled.xlsx (2026-12-30)
+
+Prompt (verbatim):
+
+> After importing contacts-clean-filled.xlsx: Nitya (Hospitality) and Varsharani (Software) both show industry "Retail Trade", Company Size shows "—" for values like SMB, and only 5 of 15 rows appear in Leads. Find the cause of each and tell me before changing any code. Don't delete data, commit or push.
+
+Status: Completed
+
+Summary: Diagnosis only, no code or data changed. (1) The four Alphaleo Tech rows share one company (same domain), and the last row's industry (Retail -> Retail Trade) wins for all. (2) Company Size is read as a whole number; SMB / MID MARKET / ENTERPRISE are not numbers, so employee_count stays empty. (3) All 15 rows were imported; only 5 are owned by rep@gmail.com, so 5 shows in a rep's Assigned view, while the all-leads search has no owner filter.
+
+Status update: Completed (2026-12-30). Waiting for the user's decision before any code change.

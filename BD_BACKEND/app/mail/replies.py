@@ -217,10 +217,13 @@ def _to_item(row: Row[Any]) -> ReplyListItem:
     )
 
 
-def list_replies(
-    db: Session, actor: User, filters: ReplyFilters, *, limit: int, offset: int
-) -> ReplyListResponse:
-    """One page of classified replies, newest first, limited to what the actor may see."""
+def to_list_item(row: Row[Any]) -> ReplyListItem:
+    """Map one row of `filtered_query` to a list item (shared with the Inbox, inbox.py)."""
+    return _to_item(row)
+
+
+def filtered_query(actor: User, filters: ReplyFilters) -> Select[Any]:
+    """The visible replies narrowed by the list filters (shared with the Inbox, inbox.py)."""
     query = _base_query(actor)
     if filters.campaign_id is not None:
         query = query.where(MailThread.campaign_id == filters.campaign_id)
@@ -232,6 +235,14 @@ def list_replies(
     if filters.needs_attention is not None:
         attention_clause = ReplyClassification.category.in_(NEEDS_ATTENTION_CATEGORIES)
         query = query.where(attention_clause if filters.needs_attention else ~attention_clause)
+    return query
+
+
+def list_replies(
+    db: Session, actor: User, filters: ReplyFilters, *, limit: int, offset: int
+) -> ReplyListResponse:
+    """One page of classified replies, newest first, limited to what the actor may see."""
+    query = filtered_query(actor, filters)
 
     total = db.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0
     rows = db.execute(
