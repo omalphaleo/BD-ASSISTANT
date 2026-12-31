@@ -60,8 +60,8 @@ export function setSalesforce(filters: FilterSet, value: boolean | null): Filter
   return next;
 }
 
-/** What the filter is called to users (T-749); the saved key stays `uses_salesforce`. */
-export const SALESFORCE_FILTER_NAME = "Prospects uses Salesforce";
+/** What the filter is called to users (T-749, renamed T-766); the saved key stays `uses_salesforce`. */
+export const SALESFORCE_FILTER_NAME = "Leads uses Salesforce";
 
 /** The Salesforce button's text: the name alone with no choice, else "name: Yes" or "name: No". */
 export function salesforceFilterLabel(value: boolean | null | undefined): string {

@@ -16,18 +16,26 @@ import ErrorState from "@/components/ui/ErrorState";
 import Skeleton from "@/components/ui/Skeleton";
 import StatCard from "@/components/ui/StatCard";
 import { getDashboardCampaignNotificationsDashboardCampaignsCampaignIdGet } from "@/lib/dashboard/api";
-import { dashboardHref, repliedListHref, testSendNote, type DashboardLocation } from "@/lib/dashboard/dashboard";
+import {
+  dashboardHref,
+  openedListHref,
+  repliedListHref,
+  testSendNote,
+  type DashboardLocation,
+} from "@/lib/dashboard/dashboard";
 import { hasReturnScroll, restoreDashboardScroll } from "@/lib/dashboard/return-scroll";
 import { useDashboardLoaded } from "@/lib/dashboard/use-dashboard";
 
 const CARDS: readonly {
-  key: "total_leads" | "sent" | "replied" | "not_replied";
+  key: "total_leads" | "sent" | "opened" | "replied" | "not_replied";
   label: string;
   icon: DashboardIconKey;
   tone: "info" | "ok" | "warn" | "accent";
 }[] = [
   { key: "total_leads", label: "Total leads", icon: "total_leads", tone: "accent" },
   { key: "sent", label: "Leads sent", icon: "emails_sent", tone: "info" },
+  // T-769: leads who opened at least one email of this campaign, replied or not.
+  { key: "opened", label: "Opened", icon: "opened", tone: "warn" },
   { key: "replied", label: "Replied", icon: "replies_received", tone: "ok" },
   { key: "not_replied", label: "Not replied", icon: "follow_ups_due", tone: "warn" },
 ];
@@ -91,15 +99,22 @@ export default function CampaignDetails({
       {error && !loading && <ErrorState title="Couldn't load this campaign" message={error} onRetry={reload} />}
       {data && (
         <>
-          <div className="dash-grid dash-grid-four">
+          <div className="dash-grid dash-grid-five">
             {CARDS.map((card) => (
               <StatCard
                 key={card.key}
                 label={card.label}
-                value={data[card.key]}
+                value={data[card.key] ?? 0}
                 hint={card.key === "sent" && data.test_sends > 0 ? testSendNote(data.test_sends) : "Now"}
                 // T-751: the Replied card shows the Replied leads of the list (test replies included).
-                href={card.key === "replied" && data.replied > 0 ? repliedListHref(here) : undefined}
+                // T-769: the Opened card does the same for Opened; with none it is not a link.
+                href={
+                  card.key === "replied" && data.replied > 0
+                    ? repliedListHref(here)
+                    : card.key === "opened" && (data.opened ?? 0) > 0
+                      ? openedListHref(here)
+                      : undefined
+                }
                 icon={<DashboardIcon name={card.icon} />}
                 tone={card.tone}
               />

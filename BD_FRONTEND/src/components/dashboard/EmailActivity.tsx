@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * "Overall Email Activity": leads approached, sent, follow-ups, failed and replies per day, 7-day
+ * "Overall Email Activity": leads approached, sent, follow-ups, failed, opened and replies per day, 7-day
  * week, month or year, as SVG lines (T-711, T-714, T-716, T-737). The legend names are buttons that
  * hide or show a line (one line always stays); the tooltip always lists every count.
  *
@@ -42,12 +42,23 @@ const LINES = [
   { key: "sent", label: "Sent" },
   { key: "follow_ups", label: "Follow-ups" },
   { key: "failed", label: "Failed" },
+  { key: "opened", label: "Opened" },
   { key: "replies", label: "Replies" },
 ] as const;
 
 type LineKey = (typeof LINES)[number]["key"];
 
 const LEADS_APPROACHED_NOTE = "Each lead is counted once per period, whether the email was sent or failed.";
+// T-769: opens are first opens, so one email is counted once, on the day it was first opened.
+const OPENED_NOTE = "Emails opened for the first time in this period. Some opens cannot be detected.";
+/** The note under the info icon of a legend entry; only some lines have one. */
+const LINE_NOTES: Partial<Record<LineKey, string>> = {
+  leads_approached: LEADS_APPROACHED_NOTE,
+  opened: OPENED_NOTE,
+};
+
+/** One point's count for a line; an answer without `opened` (an older server) counts as 0. */
+const countOf = (point: DashboardActivityPoint, key: LineKey): number => point[key] ?? 0;
 
 const PERIODS = [
   { key: "day", label: "Daily", range: "Last 7 days", empty: "No email activity in the last 7 days" },
@@ -79,7 +90,7 @@ function ActivityPlot({
 
   // The left axis fits the highest line that is shown.
   const drawn = LINES.filter(({ key }) => shown.has(key));
-  const step = axisStep(Math.max(...points.flatMap((point) => drawn.map(({ key }) => point[key]))), GRID_LINES);
+  const step = axisStep(Math.max(...points.flatMap((point) => drawn.map(({ key }) => countOf(point, key)))), GRID_LINES);
   const top = step * GRID_LINES;
   const axis = Math.max(32, top.toLocaleString("en-US").length * 8 + 12);
   const last = points.length - 1;
@@ -168,13 +179,13 @@ function ActivityPlot({
             key={key}
             className="dash-activity-line"
             data-line={key}
-            points={points.map((item, index) => `${x(index)},${y(item[key])}`).join(" ")}
+            points={points.map((item, index) => `${x(index)},${y(countOf(item, key))}`).join(" ")}
           />
         ))}
         {drawn.map(({ key }) =>
           points.map((item, index) =>
-            item[key] > 0 && (points.length <= MAX_DOTTED_POINTS || index === active) ? (
-              <circle key={`${key}${item.start}`} data-line={key} cx={x(index)} cy={y(item[key])} r={DOT_RADIUS} />
+            countOf(item, key) > 0 && (points.length <= MAX_DOTTED_POINTS || index === active) ? (
+              <circle key={`${key}${item.start}`} data-line={key} cx={x(index)} cy={y(countOf(item, key))} r={DOT_RADIUS} />
             ) : null,
           ),
         )}
@@ -231,7 +242,7 @@ export default function EmailActivity({
   const phrase = datesPhrase(shown.from, shown.to);
   const chosen = PERIODS.find(({ key }) => key === period)!;
   const stale = oldDates || (data !== null && data.period !== period);
-  const empty = data?.points.every((point) => LINES.every(({ key }) => point[key] === 0));
+  const empty = data?.points.every((point) => LINES.every(({ key }) => countOf(point, key) === 0));
 
   return (
     <section className="card dash-card dash-activity" aria-labelledby="dash-activity-heading">
@@ -267,8 +278,8 @@ export default function EmailActivity({
               </svg>
               {label}
             </button>
-            {key === "leads_approached" && (
-              <Tooltip text={LEADS_APPROACHED_NOTE} placement="below">
+            {LINE_NOTES[key] && (
+              <Tooltip text={LINE_NOTES[key]} placement="below">
                 <button type="button" className="dash-info" aria-label={`About ${label}`}>
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="9" />

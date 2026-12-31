@@ -24,8 +24,10 @@ import {
 } from "@/components/login/LoginIcons";
 import styles from "@/components/login/login.module.css";
 import { setCsrfToken } from "@/lib/csrf";
+import { DEFAULT_PAGE } from "@/lib/default-page";
 
-const AFTER_LOGIN_PATH = "/leads";
+// A temporary password must be replaced first (A7); everyone else opens the default page.
+const CHANGE_PASSWORD_PATH = "/change-password";
 const MESSAGE_BAD_CREDENTIALS = "Incorrect email or password.";
 // The backend's generic 401 sentence; any other 401 text is the "temporary password expired" one.
 const SERVER_GENERIC_401_DETAIL = "Invalid email or password";
@@ -33,7 +35,7 @@ const MESSAGE_REJECTED =
   "The request was rejected. Open the app at its configured address and try again.";
 const MESSAGE_UNREACHABLE = "Cannot reach the server. Please try again later.";
 
-/** Renders the login form and moves to the app shell after a successful login. */
+/** Renders the login form and opens the Dashboard (or the forced password change) after a successful login. */
 export default function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -56,7 +58,7 @@ export default function LoginForm() {
       setCsrfToken(result.data.csrf_token);
       // replace: Back must not return to the login form. refresh: re-run the server layout
       // so it sees the new session cookie.
-      router.replace(AFTER_LOGIN_PATH);
+      router.replace(result.data.must_change_password ? CHANGE_PASSWORD_PATH : DEFAULT_PAGE);
       router.refresh();
       return;
     }

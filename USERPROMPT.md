@@ -4566,3 +4566,78 @@ Status: Completed
 Summary: Diagnosis only, no code or data changed. (1) The four Alphaleo Tech rows share one company (same domain), and the last row's industry (Retail -> Retail Trade) wins for all. (2) Company Size is read as a whole number; SMB / MID MARKET / ENTERPRISE are not numbers, so employee_count stays empty. (3) All 15 rows were imported; only 5 are owned by rep@gmail.com, so 5 shows in a rep's Assigned view, while the all-leads search has no owner filter.
 
 Status update: Completed (2026-12-30). Waiting for the user's decision before any code change.
+
+## T-766: Rename "Prospects uses Salesforce" filter and keep it on one line (2026-12-31)
+
+Prompt (verbatim, condensed header; full text below):
+
+> TASK: On the Leads page, rename the filter "Prospects uses Salesforce" to "Leads uses Salesforce" and show the button text on one line.
+> CLEARANCE (this task only): edit the Leads page filter components, their styles and helpers under BD_FRONTEND/src, and tests for them, despite CLAUDE.local.md. Only the files needed.
+> RULES: no git write commands; do not run tests, lint, build, docker, alembic or npm; do not touch the backend, *.gen.ts or openapi.json; UTF-8 without BOM; no PowerShell Set-Content/Out-File/">".
+> PROBLEM: The button text wraps to two lines and makes the button too tall. Replaces earlier instructions about this button's name, wrapping, font size and padding.
+> RENAME: 1. Button says "Leads uses Salesforce", "Leads uses Salesforce: Yes" or "...: No" (exact wording). 2. Change the name everywhere shown: side menu title, filter chips, saved segment summaries, tooltips, aria-labels; no visible "Prospects uses Salesforce" or "Uses Salesforce" left for this filter. 3. Visible text only; do not rename URL parameters, API fields, variables or saved data.
+> ONE LINE: 4. white-space: nowrap, remove styles that allow wrapping. 5. Font size 85% of the "Filter by" button's font size, same in all three states; keep weight; letter-spacing -0.01em. 6. 6px left/right padding, 4px gap between text and arrow (N x --u sizing); no extra reserved space for the arrow. 7. "Leads uses Salesforce: Yes" fully visible: no ellipsis, cut-off or overlap. 8. Same height as "Filter by", text and arrow centred vertically. 9. Do not change panel width, colours, "Filter by", "Clear"/"Clear all", or how the filter works; if a component is shared, use an optional prop or class.
+> AFTER: update existing tests that check the old name; update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed); report files changed, every place the name changed, final font size and padding; no code pasted.
+
+Status: Completed
+
+Summary: Renamed the filter to "Leads uses Salesforce" (visible text only) and made its button one line: 85% of the Filter by font size, -0.01em letter-spacing, 6px side padding, 4px gap, same height as Filter by. Tests updated; not run, as instructed.
+
+Status update: Completed (2026-12-31). Not tested, committed or pushed.
+
+## T-767: Leads table tooltips only for cut-off text (2026-12-31)
+
+Prompt (verbatim, condensed; the numbered requirements are kept):
+
+> TASK: In the Leads table, show the full text on hover, but only when the text is cut off. This covers every column heading and every cell.
+> CLEARANCE (this task only): edit the Leads table, its styles and helpers under BD_FRONTEND/src, a shared tooltip component if needed, and tests, despite CLAUDE.local.md. Only the files needed.
+> RULES: no git write commands; do not run tests, lint, build, docker, alembic or npm; do not touch the backend, *.gen.ts or openapi.json; no new packages; do not change column widths, order, text, colours, sorting, row height or the Columns button; if the shared Table must change, use an optional prop.
+> PROBLEM: The heading "Company size" is cut to "COMPANY ..." and hovering does not show the full name. Long values in Industry, Technology, Location and other columns are cut too.
+> REQUIRED: 1. Cut heading/cell: hovering shows full text in a small tooltip (e.g. "COMPANY ..." shows "Company size"). 2. Fully visible text shows nothing ("Retail", "120"). 3. Decide by measuring full width vs visible width on hover or focus, not letter counts; correct after resize, zoom, column changes. 4. Technology: if any is hidden (by "..." or "+N") show the complete comma-separated list; if all visible, nothing. 5. All columns incl. optional ones; "—" never shows a tooltip. 6. One tooltip style; reuse the existing one; remove browser title attributes from these headings and cells. 7. Opens after ~300 ms, closes on mouse leave, Esc or scroll, wraps at max 360px on screen, stays inside the window, not cut by table edges or hidden behind fixed Name/Action columns. 8. Must not block clicks on sorting, checkboxes, links or rows. 9. Tab-reachable headings/cells show it on focus; no new Tab stops. 10. Tests: cut heading, cut cell, fully visible cell shows nothing, Technology with and without hidden names.
+> AFTER: update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed); report files changed, columns covered, anything left out and why; no code pasted.
+
+Status: Completed
+
+Summary: Added one cut-off tooltip to the shared DataTable (opt-in `cutOffTooltips`, on for the Leads table): measured on hover or focus, 300 ms delay, portal bubble inside the window, no pointer capture; Technology shows the full list when names hide behind +N. Tests added; nothing run, as instructed.
+
+Status update: Completed (2026-12-31). Not tested, committed or pushed.
+
+## T-768: Login opens the Dashboard for admin and rep (2026-12-31)
+
+Prompt (verbatim, condensed; the numbered requirements are kept):
+
+> TASK: Login still opens Leads. Make it open the Dashboard for both admin and rep.
+> CLEARANCE (this task only): edit the login, redirect, root page and logo link code under BD_FRONTEND, and tests, despite CLAUDE.local.md. Only the files needed.
+> RULES: no git write commands; do not run tests, lint, build, docker, alembic or npm; do not touch the backend, *.gen.ts or openapi.json (if the backend chooses the page after login, stop and tell where); UTF-8 without BOM; no PowerShell Set-Content/Out-File/">".
+> FIRST, FIND THE CAUSE: 1. An earlier task may have already changed this: check the code and say if done fully, partly or not at all; keep what is correct, finish the rest. 2. Follow the login step by step for admin and rep from the Sign in click to the first page (login form, "/", middleware or proxy, layouts and auth guards, next.config redirects, role-based redirects, change password page, sign out code, any return address in the URL, cookie, localStorage or sessionStorage). 3. Find the real Dashboard route and check both roles can open it; if a rep cannot, stop and tell; do not change permissions.
+> REQUIRED: 1. Login opens the Dashboard for admin and rep. 2. The Leads list page never counts as a return address (with or without filters); neither do "/", the login page or the change password page; open the Dashboard even if an old saved address says Leads. 3. If a signed-out user opened another specific page (one campaign or one lead) and the app already returns them there after login, keep that; if not today, do not build it. 4. Sign out clears any saved return address and does not put one in the login URL; next login opens the Dashboard. 5. "/" opens the Dashboard when signed in, login when signed out; the login page opens the Dashboard if already signed in and it redirects today. 6. A user who must change their password does that first, then gets the Dashboard. 7. If the logo links to Leads or "/", it opens the Dashboard. 8. Return addresses may only point inside this app; keep or add that check. 9. One shared constant for the default page; no permanent (301/308) redirects; no loops; Leads must not flash first.
+> KEEP: the Leads menu item, links that open Leads on purpose, page permissions, the look of every page.
+> TESTS: update tests that expect Leads after login; add tests for login as admin, login as rep, login with a saved return address of Leads, sign out then sign in, login after the forced password change.
+> AFTER: update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed); report whether the earlier task was done, the exact cause for admin and for rep, the Dashboard route, files changed, anything left out and why; no code pasted.
+
+Status: Completed
+
+Summary: Earlier work had not changed this: login, "/", the login page and the change-password page all hard-coded /leads. They now read one constant (/dashboard); a pending password change goes to /change-password first. The app keeps no return address, so none was built. Tests updated and added; nothing run, as instructed.
+
+Status update: Completed (2026-12-31). Not tested, committed or pushed.
+
+## T-769: Show opened emails on the Dashboard (2026-12-31)
+
+Prompt (verbatim, condensed; the numbered requirements are kept):
+
+> TASK: Show opened emails on the Dashboard: in "Overall Email Activity" and in the campaign details that open under "Campaign-wise Email Performance".
+> CLEARANCE (this task only): edit the Dashboard files under BD_FRONTEND/src (components/dashboard, lib/dashboard), the Dashboard endpoints, queries and schemas under BD_BACKEND/app/notifications, the code that reads email opens for the Inbox only to share its rule, and existing tests, despite CLAUDE.local.md. Only the files needed.
+> RULES: no git write commands; do not run tests, lint, build, docker, alembic or npm; do not edit *.gen.ts or openapi.json by hand; no migration; do not remove or change uncommitted work such as GET /replies/inbox; do not remove or rename schemas used by other cards; do not change how opens are recorded, the Inbox, sending or permissions; use existing colour tokens, icons and type scale.
+> PROBLEM: The Inbox shows when a lead opened an email, but the Dashboard does not.
+> FIRST, CHECK THE DATA: 1. Opens should be in outreach_message_opens: find what one row means and which time it keeps (first, last or every open). 2. Find the Inbox rule for "Opened"; put the shared part in one function and use it in both places, so an email is never opened in one place and not in the other.
+> HOW TO COUNT: 3. Opened = sent and at least one recorded open; several opens of one email count once. 4. In the graph count the email on the day of its FIRST open, not the day it was sent; if only the last open is stored, use that and report it. 5. Include opened emails whether or not the lead replied (the Inbox "Opened" list shows only unanswered ones, so it can be lower). 6. Do not mark an email opened only because the lead replied. 7. Same test send rule, user access scope, time zone and date range as the other numbers; count in the database.
+> OVERALL EMAIL ACTIVITY: 8. Add a line "Opened", 2px solid, in the existing amber "Paused" token; order in legend and tooltip: Leads approached, Sent, Follow-ups, Failed, Opened, Replies. 9. Works in Daily, Weekly, Monthly, Yearly and with the date picker; clicking its legend name hides/shows it like the others. 10. Tooltip line "Opened: 2"; info icon next to "Opened" in the legend: "Emails opened for the first time in this period. Some opens cannot be detected." 11. Opened can be higher than Sent on a day; do not limit it.
+> CAMPAIGN DETAILS: 12. New card "Opened" between "Leads sent" and "Replied": leads who opened at least one email of this campaign; small line "Now"; five equal cards, same style, eye icon. 13. Email Progress: under each email step with at least one sent email, an indented row "Opened" with "1 of 2 opened" and a thin amber bar; share is out of emails SENT in that step; not stacked on the green bar. 14. Leads List, Email progress column: an opened email shows an amber circle with an eye icon instead of the green check; tooltip and screen reader text "First email: sent 31 Dec 2026, 10:44 AM IST, opened 31 Dec 2026, 11:02 AM IST"; add "Opened" to the legend. 15. Add "Opened" to the status filter: leads with at least one opened email, including leads who replied; clicking the Opened card sets this filter like the Replied card; if 0, not clickable. 16. Do not change the Email status badges or the Replied and Not replied numbers.
+> TESTS: 17. no open, one open, several opens of one email, opened on a later day, opened and replied, replied without an open, a user without access.
+> AFTER: update USERPROMPT.md (and filedescription.md / FILE_STRUCTURE.md if needed); report which open time is used, whether our own views of a sent email (for example Outlook Sent Items) can count as an open, files changed, anything left alone and why; no code pasted.
+
+Status: Completed
+
+Summary: Opened emails now show on the Dashboard: an Opened line in Overall Email Activity (counted on the day of the first non-bot open, once per email), an Opened card, an Opened row in Email Progress, amber eye circles in the Leads List and an Opened status filter. One shared function holds the Inbox and Dashboard rule. Tests added; nothing run, as instructed. The API client must be regenerated.
+
+Status update: Completed (2026-12-31). Not tested, committed or pushed; openapi.json and the generated client still need exporting.

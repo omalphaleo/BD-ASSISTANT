@@ -671,7 +671,7 @@ describe("SearchScreen", () => {
       expect(within(panel).queryByLabelText(label)).not.toBeInTheDocument();
     }
     // The other controls are still there.
-    expect(within(panel).getByRole("button", { name: "Prospects uses Salesforce" })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Leads uses Salesforce" })).toBeInTheDocument();
   });
 
   it("an applied flag filter still shows as a removable chip, so none applies invisibly", async () => {
@@ -726,7 +726,7 @@ describe("SearchScreen", () => {
     for (const name of [/^Job title/, /^Company name/, /^Annual revenue/]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
-    expect(screen.getByRole("button", { name: "Prospects uses Salesforce" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Leads uses Salesforce" })).toBeInTheDocument();
     for (const label of ["Eligible only", "Show opted-out"]) {
       expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
     }
@@ -929,22 +929,22 @@ describe("SearchScreen", () => {
     return screen.getByRole("form", { name: "Search filters" });
   }
 
-  it("orders the box as Filter by, Apply and Clear all, then Prospects uses Salesforce", async () => {
+  it("orders the box as Filter by, Apply and Clear all, then Leads uses Salesforce", async () => {
     const form = await renderScreen();
     const inOrder = [
       within(form).getByRole("region", { name: "Filter options" }),
       within(form).getByRole("button", { name: "Apply filters" }),
       within(form).getByRole("button", { name: "Clear all" }),
-      within(form).getByRole("region", { name: "Prospect filters" }),
+      within(form).getByRole("region", { name: "Lead filters" }),
     ];
     for (let index = 1; index < inOrder.length; index += 1) {
       expect(inOrder[index - 1].compareDocumentPosition(inOrder[index])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     }
   });
 
-  /** The "Prospects uses Salesforce" button, whatever choice it shows. */
+  /** The "Leads uses Salesforce" button, whatever choice it shows. */
   const salesforceButton = () =>
-    within(screen.getByRole("form", { name: "Search filters" })).getByRole("button", { name: /^Prospects uses Salesforce/ });
+    within(screen.getByRole("form", { name: "Search filters" })).getByRole("button", { name: /^Leads uses Salesforce/ });
 
   async function chooseSalesforce(choice: "Yes" | "No") {
     await userEvent.click(salesforceButton());
@@ -956,14 +956,14 @@ describe("SearchScreen", () => {
     ["No", false],
   ] as const)("searches at once when %s is chosen, closes the menu and shows the choice", async (choice, value) => {
     await renderScreen();
-    expect(salesforceButton()).toHaveTextContent(/^Prospects uses Salesforce$/);
+    expect(salesforceButton()).toHaveTextContent(/^Leads uses Salesforce$/);
     expect(salesforceButton()).not.toHaveAttribute("data-highlighted");
 
     await chooseSalesforce(choice);
 
     await waitFor(() => expect(lastSearch()).toMatchObject({ filters: { uses_salesforce: value }, offset: 0 }));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(salesforceButton()).toHaveTextContent(`Prospects uses Salesforce: ${choice}`);
+    expect(salesforceButton()).toHaveTextContent(`Leads uses Salesforce: ${choice}`);
     expect(salesforceButton()).toHaveAttribute("data-highlighted");
     expect(salesforceButton()).toHaveFocus();
     expect(window.location.search).toBe(`?uses_salesforce=${value}`);
@@ -971,7 +971,7 @@ describe("SearchScreen", () => {
     // Choosing the current row again removes the filter.
     await chooseSalesforce(choice);
     await waitFor(() => expect(lastSearch().filters).toEqual({}));
-    expect(salesforceButton()).toHaveTextContent(/^Prospects uses Salesforce$/);
+    expect(salesforceButton()).toHaveTextContent(/^Leads uses Salesforce$/);
     expect(window.location.search).toBe("");
   });
 
@@ -1008,7 +1008,7 @@ describe("SearchScreen", () => {
     await openFilters();
     await userEvent.click(salesforceButton());
     expect(screen.getAllByRole("menu")).toHaveLength(1);
-    expect(screen.getByRole("menu")).toHaveAccessibleName("Prospects uses Salesforce");
+    expect(screen.getByRole("menu")).toHaveAccessibleName("Leads uses Salesforce");
 
     await userEvent.click(screen.getByRole("button", { name: "Filter by" }));
     expect(screen.getAllByRole("menu")).toHaveLength(1);
@@ -1052,14 +1052,14 @@ describe("SearchScreen", () => {
 
     await waitFor(() => expect(lastSearch()).toMatchObject({ filters: { lead_status: null, uses_salesforce: false }, offset: 0 }));
     expect(lastSearch().filters.industries).toBeUndefined();
-    expect(salesforceButton()).toHaveTextContent("Prospects uses Salesforce: No");
+    expect(salesforceButton()).toHaveTextContent("Leads uses Salesforce: No");
     expect(window.location.search).toBe("?uses_salesforce=false");
     await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     await waitFor(() => expect(lastSearch().filters.industries).toBeUndefined()); // Banking is gone too
   });
 
   const salesforceClear = () =>
-    within(within(screen.getByRole("form", { name: "Search filters" })).getByRole("region", { name: "Prospect filters" })).getByRole("button", { name: "Clear" });
+    within(within(screen.getByRole("form", { name: "Search filters" })).getByRole("region", { name: "Lead filters" })).getByRole("button", { name: "Clear" });
 
   it("Clear (Salesforce) is disabled with no choice, then removes only the Yes/No choice", async () => {
     await renderScreen();
@@ -1077,7 +1077,7 @@ describe("SearchScreen", () => {
 
     await waitFor(() => expect(lastSearch()).toMatchObject({ filters: { industries: ["Pharma"] }, offset: 0 }));
     expect(lastSearch().filters.uses_salesforce).toBeUndefined();
-    expect(salesforceButton()).toHaveTextContent(/^Prospects uses Salesforce$/);
+    expect(salesforceButton()).toHaveTextContent(/^Leads uses Salesforce$/);
     expect(salesforceClear()).toBeDisabled();
     expect(window.location.search).toBe("");
     // The unapplied Banking choice was not lost: Apply filters now applies it.

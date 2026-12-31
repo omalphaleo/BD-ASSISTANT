@@ -2095,6 +2095,10 @@ export type DashboardActivityPoint = {
      */
     leads_approached: number;
     /**
+     * Opened
+     */
+    opened?: number;
+    /**
      * Partial
      */
     partial: boolean;
@@ -2155,6 +2159,10 @@ export type DashboardCampaignItem = {
      * Not Sent
      */
     not_sent: number;
+    /**
+     * Opened
+     */
+    opened?: number;
     /**
      * Replied
      */
@@ -2406,6 +2414,10 @@ export type DashboardProgressCount = {
      */
     leads: number;
     /**
+     * Opened
+     */
+    opened?: number;
+    /**
      * Sent
      */
     sent: number;
@@ -2429,6 +2441,10 @@ export type DashboardProgressCount = {
  * The "Email Progress" card: every email step of the campaign and the replies.
  */
 export type DashboardProgressResponse = {
+    /**
+     * Opened
+     */
+    opened?: number;
     /**
      * Replied
      */
@@ -2457,6 +2473,10 @@ export type DashboardProgressStep = {
      * At
      */
     at: string | null;
+    /**
+     * Opened At
+     */
+    opened_at?: string | null;
     /**
      * Reason
      */
@@ -15518,6 +15538,10 @@ export type ListDashboardLeadsNotificationsDashboardCampaignsCampaignIdLeadsGetD
          * Status
          */
         status?: DashboardLeadStatus | null;
+        /**
+         * Opened
+         */
+        opened?: boolean;
         /**
          * Limit
          */

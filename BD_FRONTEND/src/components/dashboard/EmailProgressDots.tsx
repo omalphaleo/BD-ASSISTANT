@@ -4,7 +4,8 @@
  * One circle per email of a lead's sequence, joined by a thin line, then a Replied circle (T-738).
  *
  * Needed so the lead list shows at a glance which emails each lead got. Each circle has its state
- * as a mark inside it (check, cross, dash, reply arrow, or empty for waiting), never colour alone,
+ * as a mark inside it (check, cross, dash, reply arrow, eye for an opened email, or empty for
+ * waiting), never colour alone,
  * and its text ("First email: sent 28 Dec 2026, 11:40 AM IST") on hover and keyboard focus and to
  * screen readers. With more than six circles they are smaller so the column does not scroll.
  * Draws only what the server sends. T-751: with `reply` the Replied circle is a link that opens
@@ -22,6 +23,8 @@ const DENSE_FROM = 7;
 /** The mark drawn inside a circle of each state (waiting is empty). Also used by the legend. */
 export const STATE_MARKS: Record<string, string | null> = {
   sent: "M5 12.5l4.5 4.5L19 7.5",
+  // T-769: a sent email that was opened: an amber circle with an eye instead of the check.
+  opened: "M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12ZM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z",
   failed: "M7 7l10 10M17 7L7 17",
   stopped: "M7 12h10",
   replied: "M10 7L5 12l5 5M5 12h8a6 6 0 0 1 6 6",
@@ -55,7 +58,9 @@ export default function EmailProgressDots({
     <ul className="dash-progress" aria-label="Email progress" data-dense={steps.length >= DENSE_FROM || undefined}>
       {steps.map((step) => {
         const text = progressText(step);
-        const mark = STATE_MARKS[step.state];
+        // An opened email replaces the sent check by the eye; every other state is as the server says.
+        const state = step.state === "sent" && step.opened_at ? "opened" : step.state;
+        const mark = STATE_MARKS[state];
         if (reply && step.state === "replied") {
           const label = readReplyLabel(reply.name);
           return (
@@ -84,7 +89,7 @@ export default function EmailProgressDots({
         return (
           <li key={step.step}>
             <Tooltip text={text}>
-              <span className="dash-circle" data-state={step.state} role="img" aria-label={text} tabIndex={0}>
+              <span className="dash-circle" data-state={state} role="img" aria-label={text} tabIndex={0}>
                 {mark && (
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d={mark} />

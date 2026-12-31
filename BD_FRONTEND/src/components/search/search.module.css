@@ -1457,16 +1457,18 @@ tr.rowSelected {
   margin-top: calc(8 * var(--u));
 }
 
-/* T-749: "Prospects uses Salesforce: Yes" wraps to two lines inside the button (arrow stays on the
-   right) instead of being cut off; the panel does not widen. */
+/* T-766: "Leads uses Salesforce: Yes" stays on one line at 85% of the Filter by text size, in all
+   three states, with 6px side padding and a 4px gap to the arrow. The button keeps the height of
+   Filter by (from .cascadeTrigger); the panel does not widen. */
 .salesforceBox .cascadeTrigger {
-  height: auto;
-  padding-block: calc(4 * var(--u));
-  white-space: normal;
-  overflow-wrap: anywhere;
+  gap: calc(4 * var(--u));
+  padding-inline: calc(6 * var(--u));
+  font-size: calc(var(--text-sm) * 0.85);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
-.salesforceBox .cascadeTrigger > span:last-child {
+.salesforceBox .cascadeTrigger > span {
   flex: none;
 }
 

@@ -26,8 +26,11 @@ from sqlalchemy import (
     LargeBinary,
     Numeric,
     String,
+    Subquery,
     Text,
     UniqueConstraint,
+    func,
+    select,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -493,4 +496,25 @@ class OutreachMessageOpen(Base):
         in_check("client_kind", OpenClientKind, "ck_outreach_message_opens_client_kind_valid"),
         # "Opens of this email, oldest first" (first open, open count).
         Index("ix_outreach_message_opens_message_opened", "outreach_message_id", "opened_at"),
+    )
+
+
+def first_human_open_subquery() -> Subquery:
+    """Per sent email, the time of its first open that is not a bot: the one "opened" rule (T-769).
+
+    Every logo load is a row of `outreach_message_opens` and none is overwritten, so the first open
+    is the earliest `opened_at` of the email. Bot loads are left out; proxy loads count (they are
+    possible opens, see `OpenClientKind`). The Inbox "Opened" list and the Dashboard both read this
+    function, so an email is never opened in one place and unopened in the other. Columns:
+    `message_id` and `first_open`. Each call builds a new subquery, so one statement may join it
+    twice.
+    """
+    return (
+        select(
+            OutreachMessageOpen.outreach_message_id.label("message_id"),
+            func.min(OutreachMessageOpen.opened_at).label("first_open"),
+        )
+        .where(OutreachMessageOpen.client_kind != OpenClientKind.BOT)
+        .group_by(OutreachMessageOpen.outreach_message_id)
+        .subquery()
     )

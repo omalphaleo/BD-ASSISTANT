@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import LoginForm from "@/components/LoginForm";
 import { clearCsrfToken, getCsrfToken } from "@/lib/csrf";
+import { DEFAULT_PAGE } from "@/lib/default-page";
 
 // Stand-ins, created with vi.hoisted so the vi.mock factories below can use them:
 // loginMock replaces the generated login call, replaceMock/refreshMock replace the router.
@@ -90,7 +91,7 @@ describe("LoginForm", () => {
     expect(screen.queryByText("or")).not.toBeInTheDocument();
   });
 
-  it("successful login: sends the credentials, then replace('/leads') before refresh()", async () => {
+  it("successful login: sends the credentials, then replace('/dashboard') before refresh()", async () => {
     loginMock.mockResolvedValue({
       data: { id: "1", email: FAKE_EMAIL, role: "rep", csrf_token: "token-from-login" },
       response: { status: 200 },
@@ -98,7 +99,7 @@ describe("LoginForm", () => {
 
     await submitFakeCredentials();
 
-    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/leads"));
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/dashboard"));
     expect(loginMock).toHaveBeenCalledWith({
       body: { email: FAKE_EMAIL, password: FAKE_PASSWORD },
     });
@@ -107,6 +108,49 @@ describe("LoginForm", () => {
     expect(replaceMock.mock.invocationCallOrder[0]).toBeLessThan(
       refreshMock.mock.invocationCallOrder[0],
     );
+  });
+
+  it.each(["admin", "rep"])("login as %s opens the Dashboard, not Leads (T-768)", async (role) => {
+    loginMock.mockResolvedValue({
+      data: { id: "1", email: FAKE_EMAIL, role, csrf_token: "t", must_change_password: false },
+      response: { status: 200 },
+    });
+
+    await submitFakeCredentials();
+
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledTimes(1));
+    expect(replaceMock).toHaveBeenCalledWith(DEFAULT_PAGE);
+    expect(replaceMock).not.toHaveBeenCalledWith(expect.stringContaining("/leads"));
+  });
+
+  it("a saved return address of Leads (?next=/leads, old storage) is ignored: the Dashboard opens", async () => {
+    // The app keeps no return address today; this guards against one being read back in.
+    window.history.pushState({}, "", "/login?next=%2Fleads");
+    window.localStorage.setItem("returnTo", "/leads");
+    window.sessionStorage.setItem("returnTo", "/leads?industry=Retail");
+    loginMock.mockResolvedValue({
+      data: { id: "1", email: FAKE_EMAIL, role: "rep", csrf_token: "t", must_change_password: false },
+      response: { status: 200 },
+    });
+
+    await submitFakeCredentials();
+
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/dashboard"));
+    window.history.pushState({}, "", "/");
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  it("a user who must change the password goes there first, not to the Dashboard", async () => {
+    loginMock.mockResolvedValue({
+      data: { id: "1", email: FAKE_EMAIL, role: "rep", csrf_token: "t", must_change_password: true },
+      response: { status: 200 },
+    });
+
+    await submitFakeCredentials();
+
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/change-password"));
+    expect(replaceMock).not.toHaveBeenCalledWith("/dashboard");
   });
 
   it("successful login: remembers the CSRF token from the answer (in memory only)", async () => {

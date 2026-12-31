@@ -18,6 +18,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import Button from "@/components/ui/Button";
+import { CutOffTooltipContext, useCutOffTooltip } from "@/components/ui/CutOffTooltip";
 import EmptyState from "@/components/ui/EmptyState";
 import NumberedPager, { pageWindow } from "@/components/ui/NumberedPager";
 import Select from "@/components/ui/Select";
@@ -91,6 +92,11 @@ type Props<Row> = Readonly<{
   /** Inserts a group row before each run of rows with the same key; `label` gets the key and run size. */
   /** Hides the count line when the page shows the count itself (for example in its toolbar). */
   hideCount?: boolean;
+  /**
+   * Shows the full text of a cut-off heading or cell in one tooltip on hover or focus, and nothing
+   * when the text is fully visible (T-767). Off by default, so other tables stay as they are.
+   */
+  cutOffTooltips?: boolean;
   /** Fills the height its parent gives it (the rows scroll, the header and pager stay put) on window-fit screens. */
   fill?: boolean;
   groupBy?: Readonly<{ key: (row: Row) => string; label: (key: string, count: number) => ReactNode }>;
@@ -185,7 +191,9 @@ export default function DataTable<Row>({
   groupBy,
   hideCount = false,
   fill = false,
+  cutOffTooltips = false,
 }: Props<Row>) {
+  const cutOffTip = useCutOffTooltip();
   // A new page, filter or sort starts at the top left of the table.
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -235,7 +243,9 @@ export default function DataTable<Row>({
       {rows.length === 0 ? (
         (empty ?? <EmptyState title="Nothing to show" />)
       ) : (
-        <div className={styles.tableScroll} ref={scrollRef}>
+        <CutOffTooltipContext.Provider value={cutOffTooltips}>
+        <div className={styles.tableScroll} ref={scrollRef} {...(cutOffTooltips ? cutOffTip.scopeProps : {})}>
+          {cutOffTooltips && cutOffTip.bubble}
           <table
             className={styles.table}
             style={
@@ -349,6 +359,7 @@ export default function DataTable<Row>({
             </tbody>
           </table>
         </div>
+        </CutOffTooltipContext.Provider>
       )}
       {pagination && pagination.total > 0 && pagination.variant === "numbered" && (
         <NumberedPager pagination={pagination} noun={noun} />

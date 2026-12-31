@@ -8,7 +8,7 @@
  * number boxes for annual revenue, a three-way choice for Salesforce use, and the two view toggles
  * (D-024, D-025, D-106). Changes only edit a draft; "Apply filters" hands it
  * to the screen, so a click on a checkbox does not fire a search. The exception is "Uses
- * Salesforce", under Apply and Clear all, which the screen applies as soon as it is chosen (T-701; named "Prospects uses Salesforce" since T-749). The server still validates
+ * Salesforce", under Apply and Clear all, which the screen applies as soon as it is chosen (T-701; named "Leads uses Salesforce" since T-766). The server still validates
  * everything. The "Filter by" heading carries a chevron button that shows or hides the ten foldable
  * sections: Industry to Company size, Job title, Company name and Annual revenue (T-192, T-193,
  * T-195). Uses Salesforce (under its own always-open heading, T-196, renamed from "Prospects Uses Salesforce" in T-260), the two toggles and Apply/Clear stay visible. Each section also folds
@@ -105,7 +105,7 @@ export default function FilterPanel({
   onChange: (next: FilterSet) => void;
   onApply: (filters: FilterSet) => void;
   onClear: () => void;
-  /** "Prospects uses Salesforce" is not part of the draft-then-Apply flow. */
+  /** "Leads uses Salesforce" is not part of the draft-then-Apply flow. */
   onSalesforceChange: (value: boolean | null) => void;
   salesforceOpen: boolean;
   onToggleSalesforce: () => void;
@@ -286,7 +286,7 @@ export default function FilterPanel({
       </div>
       {/* Salesforce use, under Apply and Clear all (T-701): the same menu as Filter by (T-702),
           and a choice updates the list at once. */}
-      <section className={`${styles.cascadeBox} ${styles.salesforceBox}`} aria-label="Prospect filters">
+      <section className={`${styles.cascadeBox} ${styles.salesforceBox}`} aria-label="Lead filters">
         <FilterCascade
           label={salesforceLabel}
           open={salesforceOpen}

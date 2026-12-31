@@ -25,10 +25,10 @@ test.describe("login journey", () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test("rep: lands on /leads, sees Setup in the Settings menu and no Users link", async ({ page }) => {
+  test("rep: lands on /dashboard, sees Setup in the Settings menu and no Users link", async ({ page }) => {
     await submitLoginForm(page, readCredentials("rep"));
 
-    await expect(page).toHaveURL(/\/leads$/);
+    await expect(page).toHaveURL(/\/dashboard$/);
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link", { name: "Leads" })).toBeVisible();
     // T-547: Setup is open to reps, inside the Settings menu (closed until opened).
@@ -40,7 +40,7 @@ test.describe("login journey", () => {
   test("admin: sees the Setup and Users links", async ({ page }) => {
     await submitLoginForm(page, readCredentials("admin"));
 
-    await expect(page).toHaveURL(/\/leads$/);
+    await expect(page).toHaveURL(/\/dashboard$/);
     const nav = page.getByRole("navigation", { name: "Main" });
     // Phase 4: Setup (was Admin) sits in the Settings menu. (The Users link check below was already stale since
     // T-213 moved Users into an Admin tab; it is left as it was.)
@@ -51,7 +51,7 @@ test.describe("login journey", () => {
 
   test("logout: returns to /login and /leads then redirects back to /login", async ({ page }) => {
     await submitLoginForm(page, readCredentials("rep"));
-    await expect(page).toHaveURL(/\/leads$/);
+    await expect(page).toHaveURL(/\/dashboard$/);
 
     // Phase 4: Sign out is inside the user menu (the button showing the email and role).
     await page.getByRole("button", { name: /\(rep\)$/ }).click();
@@ -66,7 +66,7 @@ test.describe("login journey", () => {
     page,
   }) => {
     await submitLoginForm(page, readCredentials("rep"));
-    await expect(page).toHaveURL(/\/leads$/);
+    await expect(page).toHaveURL(/\/dashboard$/);
 
     // A raw browser call: the right origin and the session cookie, but no X-CSRF-Token header,
     // which is what a forged cross-site request would look like.

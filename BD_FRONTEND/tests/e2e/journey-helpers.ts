@@ -58,7 +58,7 @@ export function buildJourneyLeads(run: string): JourneyLeads {
   };
 }
 
-/** Signs in through the form and waits for the Leads page, the landing page after login. */
+/** Signs in through the form and waits for the Dashboard, the landing page after login. */
 export async function loginAs(page: Page, credentials: Credentials): Promise<void> {
   await submitLoginForm(page, credentials);
   await expect(page).toHaveURL(/\/(leads|dashboard)/);

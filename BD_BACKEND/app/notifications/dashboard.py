@@ -48,6 +48,7 @@ from app.mail.models import (
     MailThread,
     ReplyCategory,
     ReplyClassification,
+    first_human_open_subquery,
 )
 from app.notifications.dashboard_leads import (
     SendMode,
@@ -451,7 +452,7 @@ def _period_starts(
 def _activity_events(
     owner: ColumnElement[bool], mode: SendMode, window: DateRange
 ) -> list[Select[Any]]:
-    """The events inside `window`: sent, failed, replies, leads approached, follow-ups.
+    """The events inside `window`: sent, failed, replies, leads approached, follow-ups, opened.
 
     Sent is dated by `sent_at`, failed by the last send attempt of a row that is `failed`, and a
     reply by `received_at`; bounce notices are not replies. Leads approached (`person_id` as well
@@ -523,7 +524,29 @@ def _activity_events(
             *window.within(OutreachMessage.sent_at),
         )
     )
-    return [sent, failed, replies, select(approached.c.at, approached.c.person_id), follow_ups]
+    # T-769: a sent email counts once, on the day of its FIRST open (the Inbox rule), whenever it
+    # was sent; the window applies to that open time, so it can exceed the sent count of a day.
+    first_open = first_human_open_subquery()
+    opened = (
+        select(first_open.c.first_open.label("at"))
+        .select_from(OutreachMessage)
+        .join(first_open, first_open.c.message_id == OutreachMessage.id)
+        .join(Campaign, Campaign.id == OutreachMessage.campaign_id)
+        .where(
+            owner,
+            OutreachMessage.status == OutreachMessageStatus.SENT,
+            counts_as_sent(mode),
+            *window.within(first_open.c.first_open),
+        )
+    )
+    return [
+        sent,
+        failed,
+        replies,
+        select(approached.c.at, approached.c.person_id),
+        follow_ups,
+        opened,
+    ]
 
 
 def get_activity(
@@ -578,6 +601,7 @@ def get_activity(
                 replies=counts[2].get(start, 0),
                 leads_approached=counts[3].get(start, 0),
                 follow_ups=counts[4].get(start, 0),
+                opened=counts[5].get(start, 0),
                 first_day=first_day,
                 last_day=last_day,
                 partial=dates.is_set

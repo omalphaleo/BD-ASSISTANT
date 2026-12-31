@@ -812,6 +812,21 @@ table.bandTable thead th {
   left: auto;
 }
 
+/* The cut-off tooltip of a table (CutOffTooltip.tsx): the same bubble, but drawn by a portal at the
+   page level, so table edges and pinned columns never hide it. It never takes the pointer, so
+   clicks go through to sort buttons, checkboxes, links and rows. Placed by the script; 360px on
+   screen is 360 / --page-zoom page pixels. */
+.cutOffTip {
+  position: fixed;
+  top: 0;
+  right: auto;
+  bottom: auto;
+  left: 0;
+  z-index: 1000;
+  max-width: calc(360px / var(--page-zoom));
+  pointer-events: none;
+}
+
 .tooltipBelow {
   top: calc(100% + var(--space-1));
   bottom: auto;

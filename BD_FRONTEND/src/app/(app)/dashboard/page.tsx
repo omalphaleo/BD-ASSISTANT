@@ -7,8 +7,7 @@
  */
 import Dashboard from "@/components/dashboard/Dashboard";
 import type { ReplyCategory } from "@/lib/dashboard/api";
-import { LEAD_STATUS_LABELS, REPLY_LABELS } from "@/lib/dashboard/dashboard";
-import type { DashboardLeadStatus } from "@/lib/dashboard/api";
+import { LEAD_FILTER_LABELS, REPLY_LABELS, type LeadFilter } from "@/lib/dashboard/dashboard";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ID = /^[0-9a-f-]{36}$/i;
@@ -38,7 +37,7 @@ export default async function DashboardPage({
       reply={reply && Object.hasOwn(REPLY_LABELS, reply) ? (reply as ReplyCategory) : undefined}
       replyCampaign={read("replyCampaign", ID)}
       replyLead={read("replyLead", ID)}
-      leadStatus={leadStatus && Object.hasOwn(LEAD_STATUS_LABELS, leadStatus) ? (leadStatus as DashboardLeadStatus) : undefined}
+      leadStatus={leadStatus && Object.hasOwn(LEAD_FILTER_LABELS, leadStatus) ? (leadStatus as LeadFilter) : undefined}
       leadSearch={leadSearch || undefined}
       leadPage={Number(read("leadPage", /^[1-9]\d{0,5}$/) ?? "1")}
     />

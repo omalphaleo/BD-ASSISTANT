@@ -46,6 +46,7 @@ from app.mail.models import (
     MailThread,
     OutboxMessage,
     ReplyClassification,
+    first_human_open_subquery,
 )
 from app.notifications.dashboard_range import ALL_TIME, DateRange
 from app.notifications.schemas import (
@@ -166,6 +167,49 @@ def is_real_reply(
     return exists().where(*conditions)
 
 
+def has_opened_email(
+    mode: SendMode,
+    campaign_id: ColumnElement[uuid.UUID] | uuid.UUID,
+    person_id: ColumnElement[uuid.UUID] | uuid.UUID,
+) -> ColumnElement[bool]:
+    """The person opened at least one email of the campaign that counts as sent (T-769).
+
+    "Opened" is the shared rule `first_human_open_subquery` (the Inbox reads it too): a recorded
+    open that is not a bot. A reply does not make an email opened, and an opened lead who also
+    replied still counts here (the Inbox "Opened" list leaves such leads out; this one does not).
+    """
+    first_open = first_human_open_subquery()
+    return exists().where(
+        first_open.c.message_id == OutreachMessage.id,
+        OutreachMessage.campaign_id == campaign_id,
+        OutreachMessage.person_id == person_id,
+        OutreachMessage.status == OutreachMessageStatus.SENT,
+        counts_as_sent(mode),
+    )
+
+
+def count_opened_leads(
+    db: Session, mode: SendMode, campaign_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    """Per campaign, how many leads opened at least one email (zero-filled)."""
+    counts = {key: 0 for key in campaign_ids}
+    if not campaign_ids:
+        return counts
+    first_open = first_human_open_subquery()
+    rows = db.execute(
+        select(OutreachMessage.campaign_id, func.count(func.distinct(OutreachMessage.person_id)))
+        .join(first_open, first_open.c.message_id == OutreachMessage.id)
+        .where(
+            OutreachMessage.campaign_id.in_(campaign_ids),
+            OutreachMessage.status == OutreachMessageStatus.SENT,
+            counts_as_sent(mode),
+        )
+        .group_by(OutreachMessage.campaign_id)
+    ).all()
+    counts.update(dict(rows))
+    return counts
+
+
 def lead_statuses(mode: SendMode, owner: ColumnElement[bool]) -> Subquery:
     """One row per campaign lead of the matching campaigns with its status.
 
@@ -233,6 +277,7 @@ def _status_counts(
     for campaign_id, status, count, test_count in rows:
         counts[campaign_id][status] = count
         tests[campaign_id] += test_count
+    opened = count_opened_leads(db, mode, campaign_ids)
     replied = {key: counts[key].get(DashboardLeadStatus.REPLIED, 0) for key in campaign_ids}
     not_replied = {
         key: counts[key].get(DashboardLeadStatus.NOT_REPLIED, 0) for key in campaign_ids
@@ -248,6 +293,7 @@ def _status_counts(
             not_sent=counts[key].get(DashboardLeadStatus.NOT_SENT, 0),
             failed=counts[key].get(DashboardLeadStatus.FAILED, 0),
             test_sends=tests[key],
+            opened=opened[key],
         )
         for key in campaign_ids
     }
@@ -337,8 +383,12 @@ def list_leads(
     status: DashboardLeadStatus | None,
     limit: int,
     offset: int,
+    opened_only: bool = False,
 ) -> DashboardLeadListResponse:
     """One page of a campaign's leads by name, optionally searched and filtered by status.
+
+    `opened_only` keeps the leads with at least one opened email, replied or not (T-769); it
+    combines with `status` and `search` like any other filter.
 
     Raises:
         CampaignNotFoundError: no such campaign, or it is another rep's.
@@ -383,6 +433,8 @@ def list_leads(
         )
     if status is not None:
         query = query.where(leads.c.status == status.value)
+    if opened_only:
+        query = query.where(has_opened_email(mode, campaign.id, leads.c.person_id))
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows = db.execute(
         query.order_by(Person.last_name, Person.first_name, leads.c.person_id)

@@ -187,13 +187,21 @@ def list_dashboard_leads(
     db: Db,
     search: Annotated[str | None, Query(max_length=MAX_SEARCH_LENGTH)] = None,
     status: DashboardLeadStatus | None = None,
+    opened: bool = False,
     limit: Annotated[int, Query(ge=1, le=MAX_LIST_LIMIT)] = CAMPAIGN_PAGE_SIZE,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Any:
-    """One page of a campaign's leads with their email status."""
+    """One page of a campaign's leads with their email status; `opened` keeps leads who opened."""
     try:
         page = dashboard_leads.list_leads(
-            db, viewer, campaign_id, search=search, status=status, limit=limit, offset=offset
+            db,
+            viewer,
+            campaign_id,
+            search=search,
+            status=status,
+            opened_only=opened,
+            limit=limit,
+            offset=offset,
         )
         # The email progress of the leads on this page (T-738), from the same campaign.
         return dashboard_progress.attach_progress(db, viewer, campaign_id, page)
