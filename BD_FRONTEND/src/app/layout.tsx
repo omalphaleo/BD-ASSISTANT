@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 // T-638: Inter, bundled with the app (served from our own files; no request to Google or any other site).
 import "@fontsource-variable/inter";
 import "./globals.css";
+import "./mobile.css"; // phone-only rules, after the shared styles
 
 import { PRODUCT_NAME } from "@/lib/brand";
 

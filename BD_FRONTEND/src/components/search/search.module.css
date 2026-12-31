@@ -1251,7 +1251,7 @@ tr.rowSelected {
 /* The results table is one rounded card; the shared pager is its footer. */
 .tableCard {
   /* T-237: the one place to change the size of the lead rows. 1.1 = 10% bigger than the shared
-     table; it scales the body cells' text, padding, checkbox and the owner, status and campaign
+     table; it scales the body cells' text, padding and the owner, status and campaign
      chips. The header row does not use it. */
   --leads-scale: 1.1;
   overflow: hidden;
@@ -1282,11 +1282,6 @@ tr.rowSelected {
 .tableCard .noClip {
   overflow: visible;
   text-overflow: clip;
-}
-
-.tableCard table td input[type="checkbox"] {
-  width: calc(var(--check-size) * var(--leads-scale));
-  height: calc(var(--check-size) * var(--leads-scale));
 }
 
 /* The Action column's eye icon: a quiet icon button in the accent colour. */

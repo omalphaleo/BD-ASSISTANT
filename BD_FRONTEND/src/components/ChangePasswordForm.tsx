@@ -7,11 +7,14 @@
  * backend refuses every other call until they do. It calls the generated change-password function
  * and then enters the app. The server checks the current password and the 12 to 1024 character
  * rule (D8); the only check here is that the two new-password boxes match, so a typo is caught
- * before sending. Passwords are never stored, logged or shown.
+ * before sending. Passwords are never stored, logged or shown. The look (T-757) is the login
+ * card's: it reuses login.module.css and the login icons, inside the LoginShell frame.
  */
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { ArrowRightIcon, LockIcon } from "@/components/login/LoginIcons";
+import styles from "@/components/login/login.module.css";
 import { changePasswordAuthChangePasswordPost } from "@/lib/api-client";
 
 const AFTER_CHANGE_PATH = "/leads";
@@ -70,56 +73,65 @@ export default function ChangePasswordForm() {
     }
   }
 
+  /** One password field in the login card's field style; the behaviour is unchanged. */
+  function field(
+    id: string,
+    label: string,
+    name: string,
+    autoComplete: string,
+    value: string,
+    onChange: (value: string) => void,
+    extra: { minLength?: number; hint?: string } = {},
+  ) {
+    return (
+      <>
+        <label className={styles.label} htmlFor={id}>
+          {label}
+        </label>
+        <div className={styles.inputBox}>
+          <LockIcon size={28} />
+          <input
+            id={id}
+            className={styles.input}
+            type="password"
+            name={name}
+            autoComplete={autoComplete}
+            required
+            minLength={extra.minLength}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+          />
+        </div>
+        {extra.hint && <small className={styles.hint}>{extra.hint}</small>}
+      </>
+    );
+  }
+
   return (
-    <form className="auth-card" onSubmit={handleSubmit} aria-label="Choose a new password">
-      <div className="auth-brand">
-        <h1>Choose a new password</h1>
-        <p className="auth-tagline">
-          Enter the temporary password from your invite email, then pick your own.
-        </p>
-      </div>
-      <label className="field">
-        <span>Temporary password</span>
-        <input
-          type="password"
-          name="current-password"
-          autoComplete="current-password"
-          required
-          value={current}
-          onChange={(event) => setCurrent(event.target.value)}
-        />
-      </label>
-      <label className="field">
-        <span>New password</span>
-        <input
-          type="password"
-          name="new-password"
-          autoComplete="new-password"
-          required
-          minLength={MIN_PASSWORD_LENGTH}
-          value={next}
-          onChange={(event) => setNext(event.target.value)}
-        />
-        <small>At least {MIN_PASSWORD_LENGTH} characters.</small>
-      </label>
-      <label className="field">
-        <span>Confirm new password</span>
-        <input
-          type="password"
-          name="confirm-password"
-          autoComplete="new-password"
-          required
-          value={confirm}
-          onChange={(event) => setConfirm(event.target.value)}
-        />
-      </label>
+    <form className={styles.card} onSubmit={handleSubmit} aria-label="Choose a new password">
+      <h2 className={styles.title}>Choose a new password</h2>
+      <p className={styles.subtitle}>
+        Enter the temporary password from your invite email, then pick your own.
+      </p>
+      {field("cp-current", "Temporary password", "current-password", "current-password", current, setCurrent)}
+      {field("cp-new", "New password", "new-password", "new-password", next, setNext, {
+        minLength: MIN_PASSWORD_LENGTH,
+        hint: `At least ${MIN_PASSWORD_LENGTH} characters.`,
+      })}
+      {field("cp-confirm", "Confirm new password", "confirm-password", "new-password", confirm, setConfirm)}
       {error && (
-        <p className="form-error" role="alert">
+        <p className={styles.error} role="alert">
           {error}
         </p>
       )}
-      <button className="button button-block" type="submit" disabled={submitting}>
-        {submitting ? "Saving…" : "Save new password"}
+      <button className={styles.submit} type="submit" disabled={submitting}>
+        {submitting ? (
+          "Saving…"
+        ) : (
+          <>
+            Save new password <ArrowRightIcon size={29} />
+          </>
+        )}
       </button>
     </form>
   );

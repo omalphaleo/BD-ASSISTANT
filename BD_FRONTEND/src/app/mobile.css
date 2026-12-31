@@ -1,0 +1,81 @@
+/*
+ * Phone layout (360px to 430px wide windows): the one place for the rules that only apply there.
+ *
+ * Needed because the shared styles were drawn for desktop and tablet: below 686px the sidebar
+ * already turns into the menu drawer (globals.css), but the controls stay at desktop size, the
+ * dashboard cards stay two per row and the table pages squeeze their first column. Everything
+ * here sits inside one media query, so the desktop and tablet layouts are untouched.
+ *
+ * 482px is "720 x --ui-scale", the app's existing phone breakpoint (see tests/unit/ui-scale.test.ts).
+ * The page is drawn at --page-zoom, so a length of N real pixels is written N / --page-zoom.
+ * The !important flags are deliberate: the control sizes live in many CSS modules (one rule per
+ * component) that a plain selector here could not out-rank without naming every hashed class.
+ */
+@media (max-width: 482px) {
+  :root {
+    /* The smallest comfortable touch target: 44 real pixels. */
+    --tap: calc(44px / var(--page-zoom));
+  }
+
+  /* Taps: buttons, tabs, fields and the links that look like buttons or tabs are at least 44px tall. */
+  button,
+  summary,
+  select,
+  textarea,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"]),
+  a[class*="tab" i],
+  a[class*="button" i],
+  a:has(> svg:only-child),
+  a[class*="chip" i],
+  a[class*="link" i]:not(p a),
+  td a,
+  .drawer-nav a {
+    min-height: var(--tap) !important;
+  }
+
+  /* Links and buttons that hold only text sit centred in their 44px box. */
+  td a,
+  a[class*="chip" i] {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* Icon-only buttons (the menu, the bell, calendar and eye buttons) are also 44px wide. */
+  button,
+  [role="button"],
+  [role="tab"],
+  a[class*="tab" i],
+  a[class*="button" i],
+  a:has(> svg:only-child),
+  .icon-button,
+  .bell-button {
+    min-width: var(--tap) !important;
+  }
+
+  /* Check boxes and radio buttons keep the shared 12px box; only the click area grows to 44px. */
+  :root {
+    --check-hit: var(--tap);
+  }
+
+  /* Table cells holding a check box get the 44px row height, so the tap lands on the right row. */
+  td:has(> input[type="checkbox"]),
+  th:has(> input[type="checkbox"]) {
+    min-height: var(--tap);
+  }
+
+  /* Dashboard: one card per row instead of two. */
+  .dash-grid,
+  .dash-grid.dash-grid-four {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Campaign list: the name column keeps a readable width; the table scrolls sideways inside its card. */
+  .camp-page table th:first-child:not(.camp-col-fit),
+  .camp-page table td:first-child:not(.camp-col-fit) {
+    min-width: calc(190px / var(--page-zoom));
+  }
+}

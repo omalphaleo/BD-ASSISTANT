@@ -3278,3 +3278,73 @@ T-705: "Replies by category" is a donut with all nine categories (`ReplyCategori
 | `BD_FRONTEND/src/app/t/o/[file]/route.ts` (new) | `GET` forwards the tracking image request, path unchanged. | A recipient's mail client can reach only the frontend. |
 | `BD_FRONTEND/tests/unit/open-tracking-proxy.test.ts` (new) | Path, User-Agent and image headers pass through. | Opens are recorded only if they do. |
 | `docker-compose.yml`, `.env.example` (edited) | `OPEN_TRACKING_ENABLED`, `OPEN_TRACKING_BASE_URL`, `OPEN_TRACKING_SECRET` reach `api` and `worker`; off by default. | Compose did not pass them. |
+
+### T-756: Phone layout
+
+| File | Change |
+|---|---|
+| `BD_FRONTEND/src/app/mobile.css` (new) | Phone-only rules inside `@media (max-width: 482px)` (the existing 720 x --ui-scale phone breakpoint): `--tap` (44 real px), 44px minimum height and width for buttons, tabs, fields, chips and link buttons, larger check boxes, one dashboard card per row, a wider name column in the campaign list. Desktop and tablet are untouched. |
+| `BD_FRONTEND/src/app/layout.tsx` | Imports `mobile.css` after `globals.css`. |
+
+### T-757: Change-password page in the login style
+
+| File | Change |
+|---|---|
+| `BD_FRONTEND/src/app/change-password/page.tsx` | Wraps the form in `LoginShell` (background, brand, animation, footer) instead of the plain `auth-page`. |
+| `BD_FRONTEND/src/components/ChangePasswordForm.tsx` | Same fields, validation and calls; the markup now uses the login card styles and icons (`login.module.css`, `LockIcon`, `ArrowRightIcon`) through a small `field()` helper. |
+| `BD_FRONTEND/src/components/login/login.module.css` | New `.hint` class for the "At least 12 characters" line. |
+
+### T-758: Opened emails in the Inbox
+
+| File | Purpose / change |
+|---|---|
+| `BD_BACKEND/app/mail/inbox.py` (new) | `list_inbox`: one newest-first list of reply rows and "opened" rows (a sent email with a non-bot open and no reply in its thread, one row per email, first open time). `InboxFilters` says which kinds a filter allows; `_opened_query` applies the Replies visibility rule; an opted-out lead is flagged `unsubscribed`. Link clicks are not stored, so there is no "Clicked". |
+| `BD_BACKEND/app/mail/reply_schemas.py` | New `InboxItem` and `InboxListResponse`. |
+| `BD_BACKEND/app/mail/replies.py` | `filtered_query` (the list filters, now shared) and `to_list_item`; `list_replies` unchanged in behaviour. |
+| `BD_BACKEND/app/mail/replies_api.py` | New `GET /replies/inbox` (permission view_replies) with an extra `opened` query flag. |
+| `BD_BACKEND/tests/test_mail_inbox.py` (new), `matrix_routes_m6_a.py` | Tests of the route and its permission entry. |
+| `BD_FRONTEND/src/lib/replies/{api,replies,use-replies}.ts` | Status filter gains "opened"; `inboxState` gives "Opened <time>" or "Unsubscribed"; the list hook calls the Inbox route. |
+| `BD_FRONTEND/src/components/replies/ReplyList.tsx` | "Opened" status option; opened rows are plain (no link), category blank. |
+| `BD_FRONTEND/tests/unit/ReplyList.test.tsx` | Mock renamed; tests for opened rows, Unsubscribed and the filter. |
+
+### T-759: Inbox on the generated client
+
+| File | Change |
+|---|---|
+| `BD_FRONTEND/src/lib/replies/api.ts` | Now re-exports the generated `listInboxRepliesInboxGet`, `InboxItem` and `InboxListResponse`; `lib/replies/inbox-api.ts` (the T-758 stand-in) is deleted. |
+
+### T-760: Clear application data, keep users
+
+| File | Change |
+|---|---|
+| `BD_BACKEND/app/clear_app_data.py` | New command. `classify` sorts tables into DELETE / KEEP / UNSURE (kept) / UNCLASSIFIED (kept); `blocking_foreign_keys` refuses if a kept table points at a deleted one; `print_report` is the dry run (row counts per table); `clear_data` deletes in one transaction (owned `stored_files`, queue jobs of deleted work, then one TRUNCATE without CASCADE) and rolls back if any kept table's count changes; `main` needs `--confirm` to delete and refuses in production. |
+| `BD_BACKEND/tests/test_clear_app_data.py` | Every model table is classified; users/settings never in the delete list; clear removes a company and keeps a user. |
+
+### T-761: One standard checkbox size
+
+| File | Change |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` | Shared checkbox/radio rule rebuilt: `--check-size` (19px on screen), `--check-hit` (32px click area), `--check-border`, `--check-pad`, all divided by `--page-zoom`. Transparent padding border + inset shadow keep the painted box small while the input is the full click area; hover/focus rules adjusted; `.mapping-check input` margin override removed. |
+| `BD_FRONTEND/src/app/mobile.css` | Replaced the 24px phone override with `--check-hit: var(--tap)` (44px click area, same 19px box). |
+| `BD_FRONTEND/src/components/search/search.module.css` | Removed the leads table's 1.1x checkbox override so it uses the shared size. |
+
+### T-762: Checkbox 16px and visible disabled state
+
+| File | Change |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` | `--check-size` is now 16px on screen (exact 8px/14px click-area padding, so Chrome's border rounding no longer enlarges it); disabled checkboxes/radios are faded with a not-allowed cursor. |
+| `BD_FRONTEND/src/app/mobile.css` | Comment updated to the 16px box (44px click area unchanged). |
+
+### T-763: Not-matched checkbox tooltip
+
+| File | Change |
+|---|---|
+| `BD_FRONTEND/src/components/import/MappingStep.tsx` | New `NOT_MATCHED_TOOLTIP`; the `.mapping-check` wrapper of a Not matched column gets it as `title` (disabled inputs show no tooltip themselves). |
+| `BD_FRONTEND/tests/unit/import-mapping.test.tsx` | New test: tooltip only on the Not matched column's box. |
+
+### T-764: Checkbox 12px
+
+| File | Change |
+|---|---|
+| `BD_FRONTEND/src/app/globals.css` | `--check-size` 16px -> 12px on screen (exact 10px / 16px click-area pad), line 1.5px, corner radius 3px; the tick scales with the box (percentage size). |
+| `BD_FRONTEND/src/app/mobile.css` | Comment updated to the 12px box. |

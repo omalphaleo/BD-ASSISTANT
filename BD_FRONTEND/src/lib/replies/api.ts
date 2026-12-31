@@ -11,14 +11,16 @@ import "@/lib/api-client";
 export {
   getReplyRepliesReplyIdGet,
   labelReplyRepliesReplyIdLabelPost,
+  listInboxRepliesInboxGet,
   listOutboxOutboxGet,
-  listRepliesRepliesGet,
   markReplyHandledRepliesReplyIdHandledPost,
   simulateReplyRepliesSimulatePost,
 } from "@/lib/api/sdk.gen";
 export type {
   CampaignListResponse,
   HandleRequest,
+  InboxItem,
+  InboxListResponse,
   OutboxItem,
   OutboxListResponse,
   SimulateAccepted,

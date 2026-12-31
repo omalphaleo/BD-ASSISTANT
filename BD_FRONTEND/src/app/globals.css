@@ -148,7 +148,12 @@
   --field-border-top-width: 1px;
   --field-padding: 8px 12px;
   --field-font-size: var(--text-input); /* 17.6px (+10%) */
-  --check-size: 20px;
+  /* The one checkbox/radio size (T-761). Sizes are screen pixels divided by --page-zoom, so the box
+     reads 12px and the click area 32px on screen whatever the app's reduced zoom. */
+  --check-size: calc(12px / var(--page-zoom));
+  --check-hit: calc(32px / var(--page-zoom));
+  --check-border: calc(1.5px / var(--page-zoom));
+  --check-pad: calc((var(--check-hit) - var(--check-size)) / 2);
   --radius-card: var(--radius-lg);
   --radius-pill: 999px;
   --header-height: 64px; /* T-209: standard navbar height (was 56px) */
@@ -495,19 +500,28 @@ textarea:disabled {
   cursor: not-allowed;
 }
 
-/* Checkboxes and radios (T-217): 20px with a 2px border, drawn by CSS so the border is visible. */
+/* Checkboxes and radios (T-217, T-761): the one shared style. The input is as big as its click
+   area (--check-hit, 32px on screen; 44px on phones in mobile.css). Chrome rounds border widths
+   down to whole device pixels, so 12px and 32px/44px are chosen to give an exact 10px / 16px pad. A transparent border as wide as
+   the padding keeps the painted box (background-clip: padding-box) at --check-size, and an inset
+   shadow draws its border. The negative margin gives the extra hit area back, so layouts keep the
+   spacing they had around a plain 19px box. */
 input[type="checkbox"],
 input[type="radio"] {
+  --check-line: var(--input-border);
   flex: none;
-  width: var(--check-size);
-  height: var(--check-size);
-  margin: 0;
+  box-sizing: border-box;
+  width: var(--check-hit);
+  height: var(--check-hit);
+  margin: calc(var(--check-pad) * -1);
   vertical-align: middle;
   appearance: none;
   -webkit-appearance: none;
   background-color: var(--input-bg);
-  border: var(--field-border-width) solid var(--input-border);
-  border-radius: 5px;
+  background-clip: padding-box;
+  border: var(--check-pad) solid transparent;
+  border-radius: calc(var(--check-pad) + 3px / var(--page-zoom));
+  box-shadow: inset 0 0 0 var(--check-border) var(--check-line);
   cursor: pointer;
 }
 
@@ -518,32 +532,55 @@ input[type="radio"] {
 input[type="checkbox"]:checked,
 input[type="radio"]:checked,
 input[type="checkbox"]:indeterminate {
+  --check-line: var(--accent-primary);
   background-color: var(--accent-primary);
-  border-color: var(--accent-primary);
 }
 
 input[type="checkbox"]:checked {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5'/%3E%3C/svg%3E");
   background-position: center;
   background-repeat: no-repeat;
-  background-size: 14px 14px;
+  background-size: 74% 74%;
 }
 
 input[type="checkbox"]:indeterminate {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E");
   background-position: center;
   background-repeat: no-repeat;
-  background-size: 14px 14px;
+  background-size: 74% 74%;
+}
+
+/* A disabled box (a required column, or one with no field chosen yet) is faded and not-allowed, so
+   it never looks clickable; the checked style above would otherwise hide that it is disabled. */
+input[type="checkbox"]:disabled,
+input[type="radio"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 input[type="radio"]:checked {
   background-image: radial-gradient(circle, #ffffff 0 32%, transparent 36%);
 }
 
+/* The generic input hover and focus rules recolour or thicken the border; here the border is the
+   transparent click-area padding, so hover darkens the painted line instead and focus keeps it. */
+input[type="checkbox"]:hover:not(:disabled, :checked, :indeterminate),
+input[type="radio"]:hover:not(:disabled, :checked) {
+  --check-line: var(--border-strong);
+}
+
+input[type="checkbox"]:hover:not(:disabled),
+input[type="radio"]:hover:not(:disabled),
 input[type="checkbox"]:focus-visible,
 input[type="radio"]:focus-visible {
+  border-color: transparent;
+}
+
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  border-width: var(--check-pad);
   outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline-offset: calc(2px - var(--check-pad)); /* hugs the painted box, not the click area */
 }
 
 .form-error {
@@ -2053,11 +2090,6 @@ input[type="radio"]:focus-visible {
   min-height: 1lh;
 }
 
-.mapping-check input {
-  flex: none;
-  margin: 0;
-}
-
 .mapping-table th {
   font-size: var(--table-head-font); /* T-647: one table header size */
   background: var(--bg-elevated);
@@ -3435,7 +3467,7 @@ form.profile-dialog-form .editable-field textarea[readonly] {
   border-radius: 8px;
 }
 
-/* Only the text box grows; the checkboxes inside the pills keep their own 16px size. */
+/* Only the text box grows; the checkboxes inside the pills keep the shared size. */
 .ai-prompt-row input[type="text"] {
   flex: 1 1 auto;
   min-width: 0;

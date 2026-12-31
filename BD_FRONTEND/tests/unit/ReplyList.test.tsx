@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
 }));
 
-vi.mock("@/lib/replies/api", () => ({ listRepliesRepliesGet: mocks.list }));
+vi.mock("@/lib/replies/api", () => ({ listInboxRepliesInboxGet: mocks.list }));
 vi.mock("@/lib/outbox/api", () => ({
   listCampaignsCampaignsGet: mocks.campaigns,
   getOutboxMessageOutboxMessageIdGet: vi.fn(),
@@ -52,16 +52,21 @@ const ALL: ReplyFilters = { needsLabel: false, page: 0 };
 
 function reply(overrides: Record<string, unknown> = {}) {
   return {
+    kind: "reply",
     reply_id: "r1",
+    message_id: null,
     campaign_id: "c1",
     campaign_name: "Q1 push",
     lead_name: "Jane Doe",
-    from_address: "jane@example.com",
+    lead_email: "jane@example.com",
     subject: "Re: Hello",
     category: "interested",
     method: "ai",
     confidence: 0.9,
     received_at: "2031-03-10T04:00:00Z",
+    opened_at: null,
+    unsubscribed: false,
+    auto_opted_out: false,
     handled_at: null,
     needs_attention: false,
     is_simulated: false,
@@ -103,6 +108,64 @@ describe("ReplyList", () => {
     expect(badge("Needs a label")).toBeInTheDocument();
     expect(badge("Not handled")).toBeInTheDocument();
     expect(badge("Simulated")).toBeInTheDocument();
+  });
+
+  /** An email the lead opened without replying (T-758): no reply id, no category. */
+  function opened(overrides: Record<string, unknown> = {}) {
+    return reply({
+      kind: "opened",
+      reply_id: null,
+      message_id: "m1",
+      subject: "Exact subject we sent",
+      category: null,
+      method: "none",
+      confidence: null,
+      received_at: null,
+      opened_at: "2031-03-10T04:00:00Z",
+      ...overrides,
+    });
+  }
+
+  it("shows an opened email with its time in IST, a blank category and no link", async () => {
+    mocks.list.mockResolvedValue({
+      data: { items: [opened(), reply({ reply_id: "r2", subject: "Re: Other" })], total: 2, limit: 50, offset: 0 },
+    });
+    render(<ReplyList filters={ALL} />);
+
+    const row = (await screen.findByText("Exact subject we sent")).closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("Jane Doe");
+    expect(row).toHaveTextContent("jane@example.com");
+    expect(row).toHaveTextContent("Q1 push");
+    // 04:00 UTC is 09:30 in India.
+    expect(row).toHaveTextContent("Opened 10 Mar 2031, 9:30 AM IST");
+    expect(row.querySelector("a")).toBeNull();
+    expect(row.querySelectorAll("td")[3]).toHaveTextContent(/^$/);
+    // A click on the row opens nothing, while a reply row still does.
+    fireEvent.click(row);
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: /Re: Other/ })).toHaveAttribute("href", "/replies/r2");
+  });
+
+  it("reads Unsubscribed, not Opened, for an opted-out lead", async () => {
+    mocks.list.mockResolvedValue({
+      data: { items: [opened({ unsubscribed: true })], total: 1, limit: 50, offset: 0 },
+    });
+    render(<ReplyList filters={ALL} />);
+    expect(await screen.findByText("Unsubscribed")).toBeInTheDocument();
+    expect(screen.queryByText(/^Opened /)).not.toBeInTheDocument();
+  });
+
+  it("offers Opened in the status filter and asks the API for opened emails only", async () => {
+    mocks.list.mockResolvedValue({ data: { items: [], total: 0, limit: 50, offset: 0 } });
+    render(<ReplyList filters={{ status: "opened", needsLabel: false, page: 0 }} />);
+    await screen.findByText("No replies match these filters.");
+    expect(screen.getByRole("option", { name: "Opened" })).toBeInTheDocument();
+    const query = mocks.list.mock.calls[0][0].query;
+    expect(query.opened).toBe(true);
+    expect(query.handled).toBeUndefined();
+
+    await userEvent.selectOptions(screen.getByLabelText("Status"), "opened");
+    expect(mocks.replace).toHaveBeenCalledWith("/replies?status=opened");
   });
 
   it("asks the API for the filters given, mapping Not handled to handled=false", async () => {

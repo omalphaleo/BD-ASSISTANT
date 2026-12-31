@@ -58,6 +58,8 @@ type Props = Readonly<{
 const NOT_MATCHED = "";
 const NO_HEADER_LABEL = "(no header)";
 const NO_SAMPLE = "—";
+// Shown over the disabled box of a column with no field, so the user knows what unlocks it.
+const NOT_MATCHED_TOOLTIP = "Choose a field under Import as first";
 
 /** Renders the profile bar, the column table and the Import, Reset to default and Cancel buttons. */
 export default function MappingStep({
@@ -269,7 +271,8 @@ export default function MappingStep({
               return (
                 <tr key={column.column_index}>
                   <td>
-                    <div className="mapping-check">
+                    {/* The wrapper carries the tooltip: a disabled input shows none in every browser. */}
+                    <div className="mapping-check" title={notMatched ? NOT_MATCHED_TOOLTIP : undefined}>
                       <input
                         type="checkbox"
                         aria-label={`Import column ${column.column_index + 1}: ${label}`}

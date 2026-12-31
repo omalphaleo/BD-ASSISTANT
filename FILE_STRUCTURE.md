@@ -298,3 +298,10 @@ Names inside `BD_BACKEND/app/` and `BD_FRONTEND/src/` are proposals from the pla
 - `BD_FRONTEND/src/lib/brand.ts` (exists, T-744): the shared product-name constant.
 - `BD_FRONTEND/src/lib/dashboard/return-scroll.ts`, `BD_FRONTEND/tests/unit/DashboardReplyLinks.test.tsx` (exist, T-751): scroll memory for coming back from a reply, and the tests of the reply links.
 - `BD_FRONTEND/src/lib/login/loginAnimation.ts`, `BD_FRONTEND/src/components/login/LoginAnimation.tsx` (exist, T-752): the login page's envelope-to-plane animation and its host.
+
+- `BD_FRONTEND/src/app/mobile.css` (exists, T-756): phone-only layout rules (touch target size, one card per row) in one media query.
+
+- `BD_BACKEND/app/mail/inbox.py` (exists, T-758): the Inbox list, replies plus opened-but-unanswered emails.
+- `BD_BACKEND/tests/test_mail_inbox.py` (exists, T-758): tests of `GET /replies/inbox`.
+- `BD_BACKEND/app/clear_app_data.py` (exists, T-760): `python -m app.clear_app_data` deletes leads, campaigns, opt-outs and dependents but keeps users and settings; dry run by default, `--confirm` deletes.
+- `BD_BACKEND/tests/test_clear_app_data.py` (exists, T-760): tests of the clear command (all tables classified, users kept).

@@ -7,7 +7,7 @@
  * label does (D-093, D-105); nothing here checks a role or a rule.
  */
 import { formatDateTimeIST } from "@/lib/datetime";
-import type { ReplyCategory, ReplyListItem } from "@/lib/replies/api";
+import type { InboxItem, ReplyCategory, ReplyListItem } from "@/lib/replies/api";
 import { toneBadgeClass, type StatusTone } from "@/lib/status";
 
 /** Rows per Replies page (same as the Outbox). */
@@ -48,10 +48,13 @@ const METHOD_LABELS: Record<string, string> = {
   none: "Not classified yet",
 };
 
-/** The status filter of the list: only open replies, or only handled ones (none means all). */
-export type HandledFilter = "open" | "handled";
+/**
+ * The status filter of the list: only open replies, only handled ones, or only emails that were
+ * opened without a reply (T-758); none means all.
+ */
+export type HandledFilter = "open" | "handled" | "opened";
 
-const HANDLED_FILTERS: readonly HandledFilter[] = ["open", "handled"];
+const HANDLED_FILTERS: readonly HandledFilter[] = ["open", "handled", "opened"];
 
 /** The label of a category, or the raw value if this build does not know it. */
 export function categoryLabel(category: string): string {
@@ -128,6 +131,23 @@ export function replyState(
     return { label: "Needs a label", badgeClass: toneBadgeClass("warning") };
   }
   return { label: "Not handled", badgeClass: toneBadgeClass("neutral") };
+}
+
+/**
+ * The state shown for an Inbox row (T-758): a reply keeps `replyState`; an email that was only
+ * opened reads "Opened <first open time>", or "Unsubscribed" when the lead opted out. "Clicked" is
+ * not offered because link clicks are not stored.
+ */
+export function inboxState(
+  item: Pick<InboxItem, "kind" | "opened_at" | "unsubscribed" | "handled_at" | "needs_attention"> &
+    Partial<Pick<InboxItem, "auto_opted_out">>,
+): { label: string; badgeClass: string } {
+  if (item.kind === "opened") {
+    return item.unsubscribed
+      ? { label: "Unsubscribed", badgeClass: toneBadgeClass("neutral") }
+      : { label: `Opened ${formatWhen(item.opened_at)}`, badgeClass: toneBadgeClass("info") };
+  }
+  return replyState(item);
 }
 
 /** Who handled a reply and how, e.g. "Handled manually by Asha: Interested". */

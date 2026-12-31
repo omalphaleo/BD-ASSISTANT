@@ -20,7 +20,8 @@ from sqlalchemy.orm import Session
 from app.core.models import User
 from app.core.permissions import Permission, require_permission
 from app.db import get_session
-from app.mail import replies
+from app.mail import inbox, replies
+from app.mail.inbox import InboxFilters
 from app.mail.models import ReplyCategory
 from app.mail.replies import (
     InvalidHandlingError,
@@ -35,6 +36,7 @@ from app.mail.replies import (
 )
 from app.mail.reply_schemas import (
     HandleRequest,
+    InboxListResponse,
     LabelRequest,
     ReplyDetail,
     ReplyListResponse,
@@ -121,6 +123,36 @@ def list_replies(
         needs_attention=needs_attention,
     )
     return replies.list_replies(db, viewer, filters, limit=limit, offset=offset)
+
+
+@router.get("/inbox", response_model=InboxListResponse)
+def list_inbox(
+    viewer: Viewer,
+    db: Db,
+    campaign_id: Annotated[uuid.UUID | None, Query()] = None,
+    category: Annotated[ReplyCategory | None, Query()] = None,
+    handled: Annotated[bool | None, Query()] = None,
+    needs_attention: Annotated[
+        bool | None, Query(description="True: unclear or unclassified replies only.")
+    ] = None,
+    opened: Annotated[
+        bool | None,
+        Query(description="True: only sent emails the lead opened and has not replied to."),
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> Any:
+    """The Inbox: replies plus opened-but-unanswered emails, newest first, same visibility."""
+    filters = InboxFilters(
+        replies=ReplyFilters(
+            campaign_id=campaign_id,
+            category=category,
+            handled=handled,
+            needs_attention=needs_attention,
+        ),
+        opened_only=bool(opened),
+    )
+    return inbox.list_inbox(db, viewer, filters, limit=limit, offset=offset)
 
 
 @router.post(
